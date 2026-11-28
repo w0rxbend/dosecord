@@ -1450,6 +1450,8 @@ export interface components {
             from?: string;
             /** Format: date */
             to?: string;
+            includeNames?: boolean;
+            month?: string;
         };
         /**
          * ExportKindWire
@@ -1459,6 +1461,7 @@ export interface components {
         /** ExportList */
         ExportList: {
             items?: components["schemas"]["ExportView"][];
+            discreet: boolean;
         };
         /**
          * ExportState

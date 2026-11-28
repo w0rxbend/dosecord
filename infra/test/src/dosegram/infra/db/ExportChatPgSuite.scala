@@ -104,7 +104,7 @@ class ExportChatPgSuite extends PgSuite:
     val rig = Rig(seeded().account)
     val card = rig.command()
     assert(text(card).contains(ExportCopy.confirm), text(card))
-    assertEquals(labels(card), List("Export my data", "Record summary"))
+    assertEquals(labels(card), List("Export my data", "Record summary (PDF)"))
     assertEquals(rig.jobs, Nil)
 
   test("the tap is the confirmation: the worker makes the archive and the chat hears that it is ready"):
@@ -196,11 +196,12 @@ class ExportChatPgSuite extends PgSuite:
     val rig = Rig(fixture.account)
     val period = DateRange.endingOn(LocalDate.ofInstant(now, zone), 30)
     val document = rig.uow.transaction(rig.summaries.document(_, fixture.account, period, zone, now))
-    val words = document.sections.flatMap(section =>
+    val words = document.cover ++ document.sections.flatMap(section =>
       section.heading :: section.blocks.flatMap:
         case SummaryBlock.Paragraph(text)            => List(text)
         case SummaryBlock.Subheading(text)           => List(text)
         case SummaryBlock.Table(header, rows, _) => header ++ rows.flatten
+        case SummaryBlock.Figure(page)           => List(page.altText)
     )
     assertEquals(document.title, "Record summary")
     assertEquals(document.notice, "Recorded entries only. Not medical advice.")
@@ -225,7 +226,7 @@ class ExportChatPgSuite extends PgSuite:
     val rig = Rig(Fixtures(dataSource).account())
     val period = DateRange.endingOn(LocalDate.ofInstant(now, zone), 30)
     val document = rig.uow.transaction(rig.summaries.document(_, rig.account, period, zone, now))
-    val bodies = document.sections.drop(1).dropRight(1).map(_.blocks)
+    val bodies = document.sections.dropRight(1).map(_.blocks)
     assert(bodies.forall(_ == List(SummaryBlock.Paragraph(ExportCopy.notShownWithoutConsent))), bodies)
 
   test("the worker makes a record summary as a PDF named for its day"):
@@ -236,4 +237,99 @@ class ExportChatPgSuite extends PgSuite:
     assertEquals(job.status, ExportStatus.Ready)
     assertEquals(job.fileName, Some("dosegram-report-20261112.pdf"))
     assertEquals(job.period.map(_.days), Some(90))
+  // ---------- version 2 of the record summary (supervisor decision, 2026-11-28) ----------
+
+  private def discreet(account: UUID): Unit =
+    PgUnitOfWork(dataSource, () => now, DataKeys.development).transaction: tx =>
+      val settings = tx.accounts.settingsOf(account).get
+      tx.accounts.saveSettings(account, settings.copy(isDiscreet = true), now)
+
+  private def actions(reply: Reply): List[String] =
+    (reply.replace.toList ++ reply.followUps).flatMap(_.blocks).flatMap:
+      case Block.Choices(set) =>
+        set.choices.flatMap(choice => codec.decode(choice.action match
+          case ChoiceAction.Callback(data) => data
+          case other                       => fail(s"not a callback: $other")
+        ).toOption).map(_.action.name)
+      case _ => Nil
+
+  test("the record summary offers 30, 90 and 365 days and a month of the last twelve; a month is made whole"):
+    val rig = Rig(seeded().account)
+    val choice = rig.tap("export.summary", rig.account, 0L)
+    assertEquals(labels(choice), List("Last 30 days", "Last 90 days", "Last 12 months", "Pick a month"))
+    assert(choice.replace.isDefined, "the choice replaces the /export card")
+    val months = rig.tap("export.summary_month", rig.account, 0L)
+    assert(text(months).contains(ExportCopy.monthChoice), text(months))
+    assertEquals(labels(months).size, 12)
+    assertEquals(labels(months).take(2), List("Nov 2026", "Oct 2026"))
+    val made = rig.tap("export.summary_make", rig.account, 202610L)
+    assert(text(made).contains(ExportCopy.preparing), text(made))
+    val job = rig.jobs.head
+    assertEquals(job.period, Some(DateRange.between(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31"))))
+    assertEquals(job.withNames, false)
+    rig.clock.advance(Duration.ofMinutes(1))
+    val current = rig.tap("export.summary_make", rig.account, 202611L)
+    assert(text(current).contains(ExportCopy.preparing), text(current))
+    assertEquals(rig.jobs.head.period, Some(DateRange.between(LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-12"))),
+      "the current month ends today")
+    assertEquals(rig.tap("export.summary_make", rig.account, 202510L).toast, Some(dosegram.core.domain.copy.ReminderCopy.staleControlToast),
+      "a month the picker does not offer")
+    assertEquals(rig.jobs.size, 2)
+
+  test("from /stats the period choice comes as a new message under the statistics"):
+    val rig = Rig(seeded().account)
+    val choice = rig.tap("export.summary", rig.account, 1L)
+    assertEquals(choice.replace, None)
+    assertEquals(labels(choice), List("Last 30 days", "Last 90 days", "Last 12 months", "Pick a month"))
+
+  test("with discreet reminders on, a period asks about the names, and the answer is kept, sealed, with the job"):
+    val rig = Rig(seeded().account)
+    assertEquals(actions(rig.tap("export.summary", rig.account, 0L)).take(3).distinct, List("export.summary_make"))
+    discreet(rig.account)
+    val choice = rig.tap("export.summary", rig.account, 0L)
+    assertEquals(actions(choice).take(3).distinct, List("export.summary_names"))
+    assertEquals(actions(rig.tap("export.summary_month", rig.account, 0L)).distinct, List("export.summary_names"))
+    val question = rig.tap("export.summary_names", rig.account, 30L)
+    assert(text(question).contains(ExportCopy.namesChoice), text(question))
+    assertEquals(labels(question), List("Leave names out", "Include names"))
+    assertEquals(rig.tap("export.summary_names", rig.account, 31L).toast,
+      Some(dosegram.core.domain.copy.ReminderCopy.staleControlToast), "not a period")
+    rig.tap("export.summary_make", rig.account, 30L + (1L << 32))
+    assertEquals(rig.jobs.map(_.withNames), List(true))
+    rig.clock.advance(Duration.ofMinutes(1))
+    rig.tap("export.summary_make", rig.account, 30L)
+    assertEquals(rig.jobs.map(_.withNames), List(false, true))
+    assertEquals(withConnection { conn =>
+      given Connection = conn
+      sql"SELECT count(*) FROM export_jobs WHERE account_id = ${rig.account} AND params IS NOT NULL".queryOne[Long]()
+    }, Some(0L), "the choice is sealed with the period")
+
+  test("in discreet mode the record summary numbers the medications and leaves their instructions out, unless named"):
+    val instructions = "Canary-with-breakfast"
+    val fixture = ExportFixture(dataSource, now, zone, instructions = Some(instructions)).seed()
+    val rig = Rig(fixture.account)
+    val period = DateRange.endingOn(LocalDate.ofInstant(now, zone), 30)
+    def words(withNames: Boolean): List[String] =
+      val document = rig.uow.transaction(rig.summaries.document(_, fixture.account, period, zone, now, withNames))
+      document.cover ++ document.sections.flatMap(section =>
+        section.heading :: section.blocks.flatMap:
+          case SummaryBlock.Paragraph(text)        => List(text)
+          case SummaryBlock.Subheading(text)       => List(text)
+          case SummaryBlock.Table(header, rows, _) => header ++ rows.flatten
+          case SummaryBlock.Figure(page)           => List(page.altText)
+      )
+    val plain = words(withNames = false)
+    assert(plain.exists(_.contains(fixture.medicationName)) && plain.exists(_.contains(instructions)),
+      "without discreet reminders the names are shown")
+    discreet(fixture.account)
+    val numbered = words(withNames = false)
+    assert(!numbered.exists(_.contains(fixture.medicationName)), numbered)
+    assert(!numbered.exists(_.contains(instructions)), numbered)
+    assert(numbered.contains("Item 1"), numbered)
+    assert(numbered.contains("Item 1 10 mg"), numbered)
+    assert(numbered.contains(ExportCopy.namesLeftOut), "the cover says why")
+    assert(!numbered.contains("Instructions"), "the instructions column is left out")
+    val named = words(withNames = true)
+    assert(named.exists(_.contains(fixture.medicationName)) && named.exists(_.contains(instructions)), named)
+    assert(!named.contains(ExportCopy.namesLeftOut))
 end ExportChatPgSuite

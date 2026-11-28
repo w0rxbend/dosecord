@@ -15,11 +15,13 @@ import dosegram.core.chat.CallbackKeys
 import dosegram.core.chat.CallbackMode
 import dosegram.core.chat.CapabilityProfiles
 import dosegram.core.domain.copy.ConsentCopy
+import dosegram.core.domain.copy.ExportCopy
 import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.Labels
 import dosegram.core.domain.copy.PrivacyCopy
 import dosegram.core.domain.copy.PromptCopy
 import dosegram.core.domain.copy.ReminderCopy
+import dosegram.core.domain.copy.SettingsCopy
 import dosegram.core.domain.copy.WaterCopy
 import dosegram.core.domain.copy.WizardCopy
 import dosegram.core.ports.ConsentPurpose
@@ -72,7 +74,8 @@ class ProductionPathSuite extends PgSuite:
     sessionSweepPeriod = Duration.ofMillis(100),
     rollupIdlePoll = Duration.ofMillis(100),
     imagePurgePeriod = Duration.ofMillis(100),
-    ownerAlertPeriod = Duration.ofMillis(100)
+    ownerAlertPeriod = Duration.ofMillis(100),
+    exportIdlePoll = Duration.ofMillis(100)
   )
 
   override def beforeEach(context: BeforeEach): Unit =
@@ -219,16 +222,28 @@ class ProductionPathSuite extends PgSuite:
   /** The timeline of every callback answer of the suite, by query id: a failed wait for a toast prints it. */
   protected val ackTrace: RecordingAckTrace = RecordingAckTrace()
 
-  protected def launched[A](clock: SteppedClock)(test: Chat => A): A =
+  /** The launched process on the fake wire. `drawing` is the rasteriser and font pack of a process that draws its
+    * images and record summaries (`RESVG_PATH`, `RENDER_FONTS_DIR`); `log` receives what the process logs.
+    */
+  protected def launched[A](
+      clock: SteppedClock,
+      drawing: Option[(dosegram.render.Rasteriser, String)] = None,
+      log: String => Unit = _ => ()
+  )(test: Chat => A): A =
     val wire = FakeTelegramTransport(clock)
     supervised:
-      val config = settings
+      val config = settings.copy(render = drawing.map((_, fonts) => dosegram.infra.RenderSettings("resvg", fonts)))
+      // As Launch.Parts.production: the adapters send the export files from the same store as the images.
+      val images = drawing.fold(StatusImages.textOnly): (rasteriser, _) =>
+        val stores = StatusImages.Stores.inMemory
+        val files = ExportAssetStore(PgUnitOfWork(dataSource, clock, DataKeys(config.kek, clock)), clock, stores.assets)
+        StatusImages.over(rasteriser, stores.copy(assets = files), log)
       val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(
-        StatusImages.textOnly,
+        images,
         Some(PgInboundInbox(dataSource, DataKeys.development)),
         ackTrace
       )
-      Launch.start(config, dataSource, Launch.Parts(clock, Map("telegram" -> adapter), fast), log = _ => ())
+      Launch.start(config, dataSource, Launch.Parts(clock, Map("telegram" -> adapter), fast, images), log)
       test(Chat(clock, wire, config.healthPort))
 
   protected def strings(query: String): List[String] = withConnection { conn =>
@@ -587,6 +602,113 @@ class ProductionPathSuite extends PgSuite:
       "the WAL holds a canary")
     assert(strings("SELECT id::text FROM rendered_messages WHERE choice_map_enc IS NOT NULL").nonEmpty,
       "the /meds toggles are kept, sealed")
+
+  // ---------- The record summary, version 2 (VISUALS DOC-01; supervisor decision, 2026-11-28) ----------
+
+  /** The pinned resvg of this machine; absent only where the pixel tests may skip. */
+  private def resvgOfThisMachine(): java.nio.file.Path =
+    val binary = sys.env
+      .get("DOSEGRAM_RESVG")
+      .map(java.nio.file.Path.of(_))
+      .orElse(sys.env.getOrElse("PATH", "").split(':').iterator.filter(_.nonEmpty).map(java.nio.file.Path.of(_, "resvg"))
+        .find(java.nio.file.Files.isExecutable(_)))
+    if sys.env.get("DOSEGRAM_REQUIRE_RESVG").contains("true") then assert(binary.isDefined, "no resvg on the PATH")
+    else assume(binary.isDefined, "no resvg on the PATH")
+    binary.get
+
+  /** Every line logged while `run` runs: the process's own log and every library line through the root logger. */
+  private def logged[A](run: (String => Unit) => A): (A, List[String]) =
+    val lines = java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val writer = new scribe.writer.Writer:
+      override def write(record: scribe.LogRecord, output: scribe.output.LogOutput,
+          outputFormat: scribe.output.format.OutputFormat): Unit = lines.add(output.plainText)
+    val previous = scribe.Logger.root
+    scribe.Logger.root.clearHandlers().withMinimumLevel(scribe.Level.Trace)
+      .withHandler(dosegram.infra.Telemetry.handler(LogFormat.Plain, writer, scribe.Level.Trace)).replace()
+    try
+      val result = run(line => lines.add(line))
+      (result, scala.jdk.CollectionConverters.IterableHasAsScala(lines).asScala.toList)
+    finally previous.replace()
+
+  test("a record summary from /stats in discreet mode: a tagged PDF of the cards, sent as a document, no name logged"):
+    // Two medications typed in the chat, discreet reminders turned on in /settings, then "Record summary (PDF)" on
+    // /stats: the period, the names question, the export queue, the worker that draws the cards with the pinned
+    // resvg, the ready message, the warning and the file in the chat. Nothing is seeded.
+    val medicationName = "CanaryPdfPill"
+    val instructions = "canary-pdf-instructions"
+    val fonts = sys.env("DOSEGRAM_FONTS_DIR")
+    val rasteriser = dosegram.render.resvg.ResvgRasteriser(
+      dosegram.render.resvg.ResvgConfig
+        .standard(resvgOfThisMachine(), java.nio.file.Path.of(fonts), java.nio.file.Files.createTempDirectory("resvg-empty"))
+        .copy(timeoutMillis = 60000)
+    )
+    val clock = SteppedClock(start)
+    val (pdf, lines) = logged: log =>
+      launched(clock, drawing = Some(rasteriser -> fonts), log = log): chat =>
+        onboard(chat)
+        chat.say("/meds", "Add medication")
+        chat.tapLabel("Add medication", WizardCopy.fieldName)
+        chat.say(medicationName, WizardCopy.fieldDose)
+        chat.say("2 tablets", WizardCopy.timesPrompt)
+        chat.say("09:00", WizardCopy.instructionsPrompt)
+        chat.say(instructions, WizardCopy.daysPrompt)
+        chat.tapLabel(WizardCopy.everyDay, Labels.Create)
+        chat.tapLabel(Labels.Create, "")
+        eventually("the schedule exists")(strings("SELECT status FROM medication_schedules") == List("active"))
+        turnOnHourlyWater(chat)
+        chat.say("/settings", SettingsCopy.DiscreetButton(false))
+        chat.tapLabel(SettingsCopy.DiscreetButton(false), SettingsCopy.DiscreetButton(true))
+        chat.say("/stats", ExportCopy.RecordSummaryPdf)
+        chat.tapLabel(ExportCopy.RecordSummaryPdf, ExportCopy.summaryChoice)
+        chat.tapLabel(ExportCopy.Last30Days, ExportCopy.namesChoice)
+        chat.tapLabel(ExportCopy.LeaveNamesOut, ExportCopy.preparing)
+        eventually(s"the summary is made: ${strings("SELECT status FROM export_jobs")}"):
+          clock.advance(Duration.ofSeconds(1))
+          strings("SELECT status FROM export_jobs") == List("ready")
+        eventually("the ready message is sent"):
+          clock.advance(Duration.ofSeconds(1))
+          chat.messages.exists(call => chat.body(call).contains(ExportCopy.summaryReady))
+        chat.tapLabel(ExportCopy.SendHere, ExportCopy.IUnderstand)
+        chat.tapLabel(ExportCopy.IUnderstand, ExportCopy.SendFile)
+        chat.tapLabel(ExportCopy.SendFile, ExportCopy.sending)
+        eventually("the file is sent as a document"):
+          clock.advance(Duration.ofSeconds(1))
+          chat.wire.calls("sendDocument").nonEmpty
+        val document = chat.wire.calls("sendDocument").head
+        val file = document.request.files.headOption.getOrElse(fail("the document carries its file"))
+        assertEquals(file.fileName, "record-summary.pdf")
+        assertEquals(file.mimeType, "application/pdf")
+        assert(document.text("caption").exists(_.startsWith("Your record summary for 23 Aug 2026 to 21 Sep 2026.")),
+          document.text("caption").toString)
+        // The file lives 15 minutes, then the deleting job empties it, as every export file.
+        clock.advance(Duration.ofMinutes(16))
+        eventually("the file is purged")(strings("SELECT id::text FROM export_jobs WHERE content_enc IS NOT NULL").isEmpty)
+        file.bytes
+    sys.env.get("DOSEGRAM_PDF_PREVIEW").foreach(file => java.nio.file.Files.write(java.nio.file.Path.of(file), pdf))
+    assert(pdf.length <= PdfRecordSummaryRenderer.MaxBytes, s"${pdf.length} bytes")
+    val loaded = org.apache.pdfbox.Loader.loadPDF(pdf)
+    try
+      assertEquals(loaded.getNumberOfPages, 7, "the cover, a page per chart, the medication pages")
+      // The text layer with its line breaks as spaces, as a sentence reads across a wrapped line.
+      val text = org.apache.pdfbox.text.PDFTextStripper().getText(loaded).replaceAll("\\s+", " ")
+      List(ExportCopy.summaryTitle, "23 Aug 2026 to 21 Sep 2026", ExportCopy.namesLeftOut, ExportCopy.chartWeek,
+        ExportCopy.chartMedications, "Item 1", "Page 7 of 7").foreach(expected =>
+        assert(text.contains(expected), s"'$expected' in the PDF:\n$text")
+      )
+      List(medicationName, "Vitamin", instructions, OwnerName).foreach(canary =>
+        assert(!text.contains(canary), s"'$canary' in the PDF")
+      )
+      val catalog = loaded.getDocumentCatalog
+      assert(catalog.getMarkInfo.isMarked, "a tagged PDF")
+      assertEquals(catalog.getLanguage, "en")
+      val images = scala.jdk.CollectionConverters.IterableHasAsScala(loaded.getPages).asScala.toList.flatMap: page =>
+        val resources = page.getResources
+        scala.jdk.CollectionConverters.IterableHasAsScala(resources.getXObjectNames).asScala.toList.map(resources.getXObject)
+      assert(images.size >= 2, s"the week at a glance and the medication strip are drawn: ${images.size}")
+    finally loaded.close()
+    val canaries = List(medicationName, instructions, OwnerName)
+    assert(lines.nonEmpty, "the process logged")
+    canaries.foreach(canary => assertEquals(lines.filter(_.contains(canary)), Nil, s"a log line holds '$canary'"))
 
   // ---------- Operations on the launched process ----------
 

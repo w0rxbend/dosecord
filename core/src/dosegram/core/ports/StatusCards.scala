@@ -190,10 +190,21 @@ final case class WeekHighlightsView(from: LocalDate, rows: List[DayHighlight], o
 
 /** How the account wants its images drawn: the image theme (VISUALS_AND_ANALYTICS section 3.3.3), discreet mode
   * (VA-PV-03) and whether a mood answer moves (VISUALS section 4.6). All are account settings the Mini App changes.
+  * `isNamed` draws medication names (privacy L3), which only the record summary asks for (VISUALS DOC-01); a chat image
+  * never does.
   */
-final case class CardLook(theme: ImageTheme, isDiscreet: Boolean, isAnimated: Boolean = false)
+final case class CardLook(
+    theme: ImageTheme,
+    isDiscreet: Boolean,
+    isAnimated: Boolean = false,
+    isNamed: Boolean = false
+):
+  require(!(isNamed && isDiscreet), "a discreet card names nothing")
 
 object CardLook:
+
+  /** The record summary's cards (VISUALS DOC-01): light theme only, still, named when the user's names are shown. */
+  def document(withNames: Boolean): CardLook = CardLook(ImageTheme.Light, isDiscreet = false, isNamed = withNames)
 
   /** Discreet mode keeps every image still (supervisor decision, 2026-11-28): a moving picture draws the eye to a chat
     * the user asked to keep quiet, so the still card is sent as before.

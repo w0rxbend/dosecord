@@ -53,6 +53,23 @@ object ExportCopy:
   def Last90Days = tr("Last 90 days", "Останні 90 днів")
   def Last12Months = tr("Last 12 months", "Останні 12 місяців")
 
+  // Version 2 of the record summary (supervisor decision, 2026-11-28): reached from /stats and /export, a month of the
+  // last twelve, and the choice to keep medication names when discreet reminders are on.
+  def RecordSummaryPdf = tr("Record summary (PDF)", "Зведення записів (PDF)")
+  def PickMonth = tr("Pick a month", "Обрати місяць")
+  def LeaveNamesOut = tr("Leave names out", "Без назв")
+  def IncludeNames = tr("Include names", "Із назвами")
+
+  /** A month of the picker: "Nov 2026". */
+  def monthLabel(month: java.time.YearMonth): String =
+    DateTimeFormatter.ofPattern("LLL yyyy", Formats.locale).format(month.atDay(1))
+  def monthChoice = tr("Record summary: which month?", "Зведення записів: за який місяць?")
+  def namesChoice =
+    tr(
+      "Discreet reminders are on, so the file numbers your medications instead of naming them. Include the names?",
+      "Стримані нагадування увімкнено, тож у файлі ліки пронумеровано замість назв. Додати назви?"
+    )
+
   def preparing = tr(
     "Preparing your file. A message follows when it is ready.",
     "Готую ваш файл. Коли він буде готовий, надійде повідомлення."
@@ -145,6 +162,33 @@ object ExportCopy:
   def sectionWater = tr("Water", "Вода")
   def sectionFood = tr("Food", "Їжа")
   def sectionDefinitions = tr("Definitions", "Визначення")
+  def sectionCharts = tr("Charts", "Графіки")
+
+  // The charts of the record summary: the chat's cards, each followed by the same figures in words.
+  def chartWeek = tr("Week at a glance", "Тиждень одним поглядом")
+  def chartMonth = tr("The month in one image", "Місяць на одному зображенні")
+  def chartTrends = tr("Trends", "Тенденції")
+  def chartCompare = tr("Two periods side by side", "Два періоди поруч")
+  def chartRhythm = tr("The rhythm of the day", "Ритм дня")
+  def chartMedications = tr("By medication, last 14 days", "За ліками, останні 14 днів")
+  def chartOmitted =
+    tr(
+      "This chart could not be drawn here. Its figures follow in words.",
+      "Цей графік не вдалося намалювати. Його дані наведено нижче словами."
+    )
+
+  /** A medication in the file when its name is left out: the same words as the numbered rows of the image. */
+  def item(position: Int): String = tr(s"Item $position", s"Позиція $position")
+  def namesLeftOut =
+    tr(
+      "Medication names are left out because discreet reminders are on. Medications are numbered in the same order " +
+        "in every table and chart, and their instructions are not included.",
+      "Назви ліків не включено, бо стримані нагадування увімкнено. Ліки пронумеровано в тому самому порядку в усіх " +
+        "таблицях і графіках, а інструкції до них не включено."
+    )
+
+  /** The language tag of the document, the account's language. */
+  def languageTag: String = Lang.current.code
 
   def noMedications = tr("No medication was recorded in this period.", "За цей період ліків не записано.")
   def noRecords = tr("No entry was recorded in this period.", "За цей період записів немає.")
@@ -154,6 +198,9 @@ object ExportCopy:
     List("Medication", "Dose", "Schedule", "Status", "Instructions"),
     List("Ліки", "Доза", "Розклад", "Стан", "Інструкції")
   )
+
+  /** The medication table without names: the instructions, written by the user, are left out with them. */
+  def numberedMedicationHeader = medicationHeader.init
   def doseHeader = tr(
     List("Month", "Scheduled", "On time", "Late", "Skipped", "Not confirmed", "No record"),
     List("Місяць", "Заплановано", "Вчасно", "Пізніше", "Пропущено", "Не підтверджено", "Немає запису")
@@ -214,7 +261,9 @@ object ExportCopy:
     "Вода: сума записів кожного дня. Дні без записів не рахуються як нуль.",
     "Настрій: позначки так, як їх записано, за п’ятьма рівнями від «Дуже неприємно» до «Дуже приємно».",
     "Їжа: записані прийоми їжі охоплюють кожен запис, перекуси теж. День зі сніданком, обідом чи вечерею має " +
-      "щонайменше один запис цього прийому їжі. Що саме ви їли, у зведення не входить."
+      "щонайменше один запис цього прийому їжі. Що саме ви їли, у зведення не входить.",
+    "Графіки: ті самі картки, що й у чаті, з тих самих записів. Після кожного графіка його дані наведено словами. " +
+      "Графік показує число лише тоді, коли записів досить, а інакше повідомляє, що їх замало."
   )
 
   private val EnglishDefinitions: List[String] = List(
@@ -228,7 +277,9 @@ object ExportCopy:
     "Water: the sum of the entries of each day. Days without an entry are not counted as zero.",
     "Mood: check-ins as recorded, on the five steps from Very unpleasant to Very pleasant.",
     "Food: meals logged counts every meal entry, snacks included. A breakfast, lunch or dinner day has at least one " +
-      "entry of that meal. What was eaten is not part of this summary."
+      "entry of that meal. What was eaten is not part of this summary.",
+    "Charts: the same cards as in the chat, drawn from the same records. Each chart is followed by its figures in " +
+      "words. A chart shows a figure only when enough days are recorded, and says so when there are too few."
   )
 
   def entries: List[CopyEntry] = List(
@@ -263,7 +314,19 @@ object ExportCopy:
     CopyEntry("doc.record_summary.status.archived", statusArchived),
     CopyEntry("doc.record_summary.no_medications", noMedications),
     CopyEntry("doc.record_summary.no_records", noRecords),
-    CopyEntry("doc.record_summary.consent_off", notShownWithoutConsent)
+    CopyEntry("doc.record_summary.consent_off", notShownWithoutConsent),
+    CopyEntry("privacy.export.month_choice", monthChoice),
+    CopyEntry("privacy.export.names_choice", namesChoice),
+    CopyEntry("doc.record_summary.section.charts", sectionCharts),
+    CopyEntry("doc.record_summary.chart.week", chartWeek),
+    CopyEntry("doc.record_summary.chart.month", chartMonth),
+    CopyEntry("doc.record_summary.chart.trends", chartTrends),
+    CopyEntry("doc.record_summary.chart.compare", chartCompare),
+    CopyEntry("doc.record_summary.chart.rhythm", chartRhythm),
+    CopyEntry("doc.record_summary.chart.medications", chartMedications),
+    CopyEntry("doc.record_summary.chart_omitted", chartOmitted),
+    CopyEntry("doc.record_summary.item", item(1)),
+    CopyEntry("doc.record_summary.names_left_out", namesLeftOut)
   ) ++ List(
     "export_my_data" -> ExportMyData,
     "record_summary" -> RecordSummary,
@@ -271,7 +334,11 @@ object ExportCopy:
     "download_in_the_app" -> DownloadInApp,
     "send_the_file_to_this_chat" -> SendHere,
     "i_understand" -> IUnderstand,
-    "send_the_file" -> SendFile
+    "send_the_file" -> SendFile,
+    "record_summary_pdf" -> RecordSummaryPdf,
+    "pick_a_month" -> PickMonth,
+    "leave_names_out" -> LeaveNamesOut,
+    "include_names" -> IncludeNames
   ).map((key, label) => CopyEntry(s"privacy.export.button.$key", label)) ++ definitions.zipWithIndex.map(
     (text, index) => CopyEntry(s"doc.record_summary.definition.$index", text)
   )

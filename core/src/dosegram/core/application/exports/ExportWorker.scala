@@ -81,7 +81,7 @@ final class ExportWorker(
 
   private def summary(tx: Tx, job: ExportJob, period: DateRange, now: Instant): Either[String, ExportFile] =
     val zone = ZoneId.of(tx.accounts.timezoneOf(job.accountId).getOrElse("UTC"))
-    val document = summaries.document(tx, job.accountId, period, zone, now)
+    val document = summaries.document(tx, job.accountId, period, zone, now, job.withNames)
     renderer
       .render(document)
       .map(pdf =>

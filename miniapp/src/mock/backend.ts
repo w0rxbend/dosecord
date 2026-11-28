@@ -3,6 +3,7 @@ import { ApiError, type ApiClient, type FieldError } from '../api/client';
 import type {
   DeletionRequest,
   ExportItem,
+  ExportRequest,
   InventoryView,
   Medication,
   MedicationDraft,
@@ -78,6 +79,8 @@ export class MockBackend implements ApiClient {
   private nextId = 1;
   /** The exports, newest first. Tests confirm one with `confirmExport`, as the chat would. */
   exportItems: ExportItem[] = [];
+  /** Every export request as the app sent it, oldest first. */
+  exportRequests: ExportRequest[] = [];
   /** The imports (ROADMAP G10.5): tests read the batches the server received and turn the consent off. */
   importState!: MockImports;
 
@@ -527,7 +530,11 @@ export class MockBackend implements ApiClient {
 
   // ---------- exports (MINI_APP S-14) ----------
 
-  exports: ApiClient['exports'] = () => this.respond('exports', () => [...this.exportItems]);
+  exports: ApiClient['exports'] = () =>
+    this.respond('exports', () => ({
+      items: [...this.exportItems],
+      discreet: this.tracking.notificationSettings().discreet,
+    }));
 
   /** The deletion requests the app sent (MA-SET-7): each waits for its confirmation in the chat. */
   deletionRequests: readonly string[] = [];
@@ -551,6 +558,7 @@ export class MockBackend implements ApiClient {
         const since = this.now().getTime() - 24 * 3_600_000;
         const recent = this.exportItems.filter((item) => Date.parse(item.createdAt) > since);
         if (recent.length >= 3) throw new ApiError('rate_limited', 'MOCK-0429', [], 3600);
+        this.exportRequests = [...this.exportRequests, request];
         const item: ExportItem = {
           id: `export-${this.nextId++}`,
           kind: request.kind,

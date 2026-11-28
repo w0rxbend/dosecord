@@ -2,12 +2,14 @@ package dosegram.core.application.capture
 
 import dosegram.contracts.Choice
 import dosegram.contracts.Reply
+import dosegram.core.application.exports.ExportActions
 import dosegram.core.application.insights.PeriodSummary
 import dosegram.core.application.insights.ReportViews
 import dosegram.core.application.insights.TrendsView
 import dosegram.core.application.nutrition.FoodViews
 import dosegram.core.domain.EntryDay
 import dosegram.core.domain.copy.CompareCopy
+import dosegram.core.domain.copy.ExportCopy
 import dosegram.core.domain.copy.ReminderCopy
 import dosegram.core.domain.copy.ReportCopy
 import dosegram.core.domain.copy.RhythmCopy
@@ -37,7 +39,10 @@ private[capture] final class StatsChat(parts: CaptureParts, tokens: Tokens, shar
     parts.stats.summary(turn.tx, turn.accountId, period) match
       case Left(_)        => turn.toast(ReminderCopy.staleControlToast)
       case Right(summary) =>
-        turn.show(turn.message("stats.card", summary.lines, rows(turn, period) :+ more(turn, summary.window.end)))
+        val summaryRow = List(recordSummary(turn))
+        turn.show(
+          turn.message("stats.card", summary.lines, rows(turn, period) :+ more(turn, summary.window.end) :+ summaryRow)
+        )
 
   /** The tap on a period button; the value is the number of days of the period. */
   def show(turn: Turn, days: Long): Reply =
@@ -239,6 +244,13 @@ private[capture] final class StatsChat(parts: CaptureParts, tokens: Tokens, shar
         StatsCardCopy.ByMedication,
         tokens.direct(CaptureActions.StatsMeds, turn.accountId, MedsChat.DefaultDays.toLong)
       )
+    )
+
+  /** The record summary of a period as a PDF (VISUALS DOC-01, version 2): its period choice comes as a new message. */
+  private def recordSummary(turn: Turn): Choice =
+    Choice.callback(
+      ExportCopy.RecordSummaryPdf,
+      tokens.direct(ExportActions.Summary, turn.accountId, ExportActions.FromStats)
     )
 
 private[capture] object StatsChat:

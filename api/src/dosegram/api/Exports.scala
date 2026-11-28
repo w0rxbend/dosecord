@@ -25,6 +25,7 @@ import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.Base64
 import java.util.UUID
 import scala.util.Try
@@ -52,14 +53,18 @@ object ExportState:
   given ReadWriter[ExportState] = ApiJson.wireEnum(values, _.wire)
   given Schema[ExportState] = Schema.derivedEnumeration[ExportState](encode = Some(_.wire))
 
-/** A request: the full export, or the record summary of the last `days` days in the account's zone, or of `from` to
-  * `to` (both or neither); with none of them, the last 90 days.
+/** A request: the full export, or the record summary of the calendar `month` (`2026-11`, the current one or one of the
+  * eleven before it; the current one ends today), of the last `days` days in the account's zone, or of `from` to `to`
+  * (both or neither); with none of them, the last 90 days. `includeNames` keeps the medication names in a record
+  * summary made while discreet reminders are on, which otherwise numbers the medications (VISUALS DOC-01).
   */
 final case class ExportInput(
     kind: ExportKindWire,
     days: Option[Int] = None,
     from: Option[LocalDate] = None,
-    to: Option[LocalDate] = None
+    to: Option[LocalDate] = None,
+    includeNames: Option[Boolean] = None,
+    month: Option[String] = None
 ) derives ReadWriter,
       Schema
 
@@ -76,7 +81,11 @@ final case class ExportView(
 ) derives ReadWriter,
       Schema
 
-final case class ExportList(items: List[ExportView]) derives ReadWriter, Schema
+/** The account's latest exports. `discreet`: discreet reminders are on, so a record summary numbers the medications
+  * unless it is asked with `includeNames` (VISUALS DOC-01); the reports screen reads it here, with no request of its
+  * own.
+  */
+final case class ExportList(items: List[ExportView], discreet: Boolean) derives ReadWriter, Schema
 
 /** `url` is fetched by the Telegram client with `downloadFile` (MA-NATIVE-13); the ticket in it is its only credential.
   */
@@ -101,19 +110,31 @@ final class Exports(uow: UnitOfWork, clock: Clock, requests: ExportRequests):
       val order = input.kind match
         case ExportKindWire.FullZip          => Right(ExportOrder.FullArchive)
         case ExportKindWire.RecordSummaryPdf =>
+          val names = input.includeNames.contains(true)
+          def refused(refusal: ExportRefusal) = refusalOf(refusal, clock.now())
           (input.from, input.to) match
+            case _ if input.month.isDefined =>
+              input.month
+                .flatMap(raw => Try(YearMonth.parse(raw)).toOption)
+                .toRight(ApiFailure.invalid("month", "invalid"))
+                .flatMap(requests.month(tx, accountId, _, names).left.map {
+                  case ExportRefusal.PeriodOutOfRange => ApiFailure.invalid("month", "out_of_range")
+                  case other                          => refused(other)
+                })
             case (None, None) =>
               val days = input.days.getOrElse(DefaultSummaryDays)
-              requests.lastDays(tx, accountId, days).left.map(refusalOf(_, clock.now()))
+              requests.lastDays(tx, accountId, days, names).left.map(refusalOf(_, clock.now()))
             case (Some(from), Some(to)) if !to.isBefore(from) =>
-              requests.between(tx, accountId, DateRange.between(from, to)).left.map(refusalOf(_, clock.now()))
+              requests.between(tx, accountId, DateRange.between(from, to), names).left.map(refusalOf(_, clock.now()))
             case (Some(_), Some(_)) => Left(ApiFailure.invalid("to", "before_from"))
             case (Some(_), None)    => Left(ApiFailure.invalid("to", "required"))
             case (None, Some(_))    => Left(ApiFailure.invalid("from", "required"))
       order.flatMap(requests.fromApp(tx, accountId, _).left.map(refusalOf(_, clock.now()))).map(viewOf)
 
   def list(accountId: UUID): ExportList =
-    ExportList(uow.transactionAs(accountId)(_.exports.recent(accountId, ListLimit)).map(viewOf))
+    uow.transactionAs(accountId): tx =>
+      val discreet = tx.accounts.settingsOf(accountId).exists(_.isDiscreet)
+      ExportList(tx.exports.recent(accountId, ListLimit).map(viewOf), discreet)
 
   def get(accountId: UUID, id: UUID): Either[ApiFailure, ExportView] =
     uow.transactionAs(accountId)(_.exports.find(accountId, id)).map(viewOf).toRight(ApiFailure.notFound())

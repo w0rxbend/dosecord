@@ -31,6 +31,7 @@ import type {
   DeletionDomain,
   DeletionRequest,
   ExportItem,
+  ExportList,
   ExportRequest,
   ExportTicket,
   ImportBatch,
@@ -235,7 +236,7 @@ export interface ApiClient {
   insightRhythm(): Promise<InsightRhythm>;
 
   // exports (MINI_APP S-14): a request is confirmed in the chat before anything is made (MA-STEP-1).
-  exports(): Promise<readonly ExportItem[]>;
+  exports(): Promise<ExportList>;
   exportItem(id: string): Promise<ExportItem>;
   requestExport(request: ExportRequest, idempotencyKey: string): Promise<ExportItem>;
   downloadTicket(id: string): Promise<ExportTicket>;

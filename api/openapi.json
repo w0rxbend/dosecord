@@ -6444,6 +6444,12 @@
           "to" : {
             "type" : "string",
             "format" : "date"
+          },
+          "includeNames" : {
+            "type" : "boolean"
+          },
+          "month" : {
+            "type" : "string"
           }
         }
       },
@@ -6458,12 +6464,18 @@
       "ExportList" : {
         "title" : "ExportList",
         "type" : "object",
+        "required" : [
+          "discreet"
+        ],
         "properties" : {
           "items" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ExportView"
             }
+          },
+          "discreet" : {
+            "type" : "boolean"
           }
         }
       },

@@ -456,7 +456,10 @@ export function createHttpApi(config: HttpApiConfig): HttpApi {
       await request<Wire['ReportCardDelivery']>(`report-cards/${id(kind)}/deliveries`, { method: 'POST', body, headers: command(key) });
     },
 
-    exports: async () => ((await request<Wire['ExportList']>('exports')).items ?? []).map(toExportItem),
+    exports: async () => {
+      const list = await request<Wire['ExportList']>('exports');
+      return { items: (list.items ?? []).map(toExportItem), discreet: list.discreet };
+    },
     exportItem: async (exportId) => toExportItem(await request<Wire['ExportView']>(`exports/${id(exportId)}`)),
     requestExport: async (input, key) => {
       const body: Wire['ExportInput'] = { ...input };

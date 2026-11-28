@@ -1,25 +1,26 @@
 <script lang="ts">
   import { ApiError, newIdempotencyKey, toApiError } from '../../api/client';
-  import type { ExportItem, ExportRequest } from '../../api/types';
+  import type { ExportItem, ExportList, ExportRequest } from '../../api/types';
   import { useApp } from '../../app/context';
   import { dateLocale, t as en, errorText } from '../../i18n/index.svelte';
   import { Resource } from '../../state/resource.svelte';
   import AsyncView from '../../ui/AsyncView.svelte';
   import LinkRow from '../../ui/LinkRow.svelte';
   import Screen from '../../ui/Screen.svelte';
+  import SummaryForm from './SummaryForm.svelte';
 
   /** MA-REP-5: while a file waits or is made, the page asks again on this period. */
   const POLL_MS = 3000;
-  const SUMMARY_DAYS: readonly number[] = [30, 90, 365];
 
   const { api, tg, toasts } = useApp();
-  const items = new Resource<readonly ExportItem[]>(() => api.exports());
-  let days = $state(90);
+  const items = new Resource<ExportList>(() => api.exports());
+  // Discreet reminders number the medications in the file unless the person includes their names (VISUALS DOC-01).
+  const discreet = $derived(items.data?.discreet ?? false);
   let busy = $state(false);
   let notice = $state<string | null>(null);
 
   const pending = $derived(
-    (items.data ?? []).some((item) => item.state === 'awaiting_confirmation' || item.state === 'preparing'),
+    (items.data?.items ?? []).some((item) => item.state === 'awaiting_confirmation' || item.state === 'preparing'),
   );
 
   // The confirmation happens in the chat: the page refreshes on return and while something is underway.
@@ -97,23 +98,7 @@
     <h2 class="section-title" id="summary-title">{en.reports.summaryTitle}</h2>
     <div class="section-body pad stack">
       <p>{en.reports.summaryText}</p>
-      <fieldset>
-        <legend class="muted">{en.reports.period}</legend>
-        <div class="chips">
-          {#each SUMMARY_DAYS as option (option)}
-            <label class="chip">
-              <input type="radio" name="summary-days" value={option} bind:group={days} />
-              <span>{en.reports.days(option)}</span>
-            </label>
-          {/each}
-        </div>
-      </fieldset>
-      <button
-        class="btn btn-tinted"
-        type="button"
-        disabled={busy}
-        onclick={() => request({ kind: 'record_summary_pdf', days })}>{en.reports.makeSummary}</button
-      >
+      <SummaryForm {discreet} {busy} onrequest={(input) => void request(input)} />
     </div>
   </section>
 
@@ -140,11 +125,11 @@
     <h2 class="section-title" id="files-title">{en.reports.listTitle}</h2>
     <AsyncView resource={items} loadingLabel={en.reports.loading} skeletonRows={2}>
       {#snippet children(data)}
-        {#if data.length === 0}
+        {#if data.items.length === 0}
           <p class="section-body pad muted">{en.reports.none}</p>
         {:else}
           <ul class="section-body">
-            {#each data as item (item.id)}
+            {#each data.items as item (item.id)}
               <li class="row">
                 <span class="text">
                   <span>{titleOf(item)}</span>
@@ -167,14 +152,6 @@
     display: grid;
     gap: var(--dg-space-3);
     justify-items: start;
-  }
-
-  fieldset {
-    border: 0;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: var(--dg-space-2);
   }
 
   .row {

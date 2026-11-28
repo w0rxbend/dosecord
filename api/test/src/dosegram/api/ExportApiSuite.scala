@@ -146,4 +146,38 @@ class ExportApiSuite extends ApiSuite:
     val lastYear = post("/api/v1/exports", ujson.Obj("kind" -> "record_summary_pdf", "days" -> 365), token, newKey())
     assertEquals(lastYear.status, 202, lastYear.body)
     assertEquals(lastYear.json("from").str, today.minusDays(364).toString)
+
+  test("a record summary of a picked month is the month, the current one to today; the names choice is kept"):
+    val (account, token) = accountWithChat()
+    val today = clock.now().atZone(java.time.ZoneOffset.UTC).toLocalDate
+    val current = java.time.YearMonth.from(today)
+    val previous = current.minusMonths(1)
+    val whole = post(
+      "/api/v1/exports",
+      ujson.Obj("kind" -> "record_summary_pdf", "month" -> previous.toString, "includeNames" -> true),
+      token,
+      newKey()
+    )
+    assertEquals(whole.status, 202, whole.body)
+    assertEquals((whole.json("from").str, whole.json("to").str), (previous.atDay(1).toString, previous.atEndOfMonth.toString))
+    clock.advance(Duration.ofMinutes(1))
+    val sofar = post("/api/v1/exports", ujson.Obj("kind" -> "record_summary_pdf", "month" -> current.toString), token,
+      newKey())
+    assertEquals((sofar.json("from").str, sofar.json("to").str), (current.atDay(1).toString, today.toString))
+    val names = uow.transaction(_.exports.recent(account.accountId, 5)).map(_.withNames)
+    assertEquals(names, List(false, true), "the names choice of each request, newest first")
+    val tooOld = post("/api/v1/exports", ujson.Obj("kind" -> "record_summary_pdf", "month" -> current.minusMonths(12)
+      .toString), token, newKey())
+    assertEquals(tooOld.fieldErrors, List("month" -> "out_of_range"))
+    val unreadable = post("/api/v1/exports", ujson.Obj("kind" -> "record_summary_pdf", "month" -> "November"), token,
+      newKey())
+    assertEquals(unreadable.fieldErrors, List("month" -> "invalid"))
+
+  test("the export list says whether discreet reminders would number the medications of a record summary"):
+    val (account, token) = accountWithChat()
+    assertEquals(get("/api/v1/exports", token).json("discreet").bool, false)
+    uow.transaction: tx =>
+      val settings = tx.accounts.settingsOf(account.accountId).get
+      tx.accounts.saveSettings(account.accountId, settings.copy(isDiscreet = true), clock.now())
+    assertEquals(get("/api/v1/exports", token).json("discreet").bool, true)
 end ExportApiSuite

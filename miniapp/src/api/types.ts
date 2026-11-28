@@ -975,12 +975,22 @@ export interface ExportItem {
   readonly expiresAt?: string;
 }
 
+/** The latest exports; `discreet` says a record summary numbers the medications unless `includeNames` is sent. */
+export interface ExportList {
+  readonly items: readonly ExportItem[];
+  readonly discreet: boolean;
+}
+
 export interface ExportRequest {
   readonly kind: ExportKind;
   /** The record summary of the last so many days, in the account's time zone. */
   readonly days?: number;
   readonly from?: LocalDate;
   readonly to?: LocalDate;
+  /** The record summary of a calendar month, `2026-11`: the current one (to today) or one of the eleven before it. */
+  readonly month?: string;
+  /** Keep the medication names while discreet reminders are on; otherwise the file numbers the medications. */
+  readonly includeNames?: boolean;
 }
 
 /** `url` is absolute: the Telegram client fetches it with downloadFile (MA-NATIVE-13). */

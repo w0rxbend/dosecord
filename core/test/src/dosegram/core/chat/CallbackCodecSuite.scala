@@ -339,7 +339,11 @@ class CallbackCodecSuite extends munit.ScalaCheckSuite:
         578 -> "stats.compare_pick",
         // The rhythm of the day (supervisor decision, 2026-11-28).
         589 -> "stats.rhythm",
-        590 -> "stats.rhythm_image"
+        590 -> "stats.rhythm_image",
+        // The record summary, version 2 (supervisor decision, 2026-11-28).
+        601 -> "export.summary_month",
+        602 -> "export.summary_names",
+        603 -> "export.summary_make"
       )
     )
 
