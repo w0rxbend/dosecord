@@ -22,7 +22,8 @@
   const { api, tg, router, toasts } = useApp();
   const day = new Resource<TodayView | Off>(() => unlessOff(api.today(date)));
   const tracking = new Resource<DayTracking>(() => readTracking(api, date));
-  const isToday = $derived(date === undefined || (day.data !== undefined && day.data !== OFF && day.data.isToday));
+  // A day opened by its date lists every entry with its edit sheet, in a chunk of its own (MINI_APP S-13).
+  const records = () => import('../day');
 
   // Without a change feed, the visible screen is fetched again when the app returns (8.7).
   $effect(() =>
@@ -169,14 +170,17 @@
         {/if}
         {#if date === undefined}<SetupCard />{/if}
         <div class="section section-body pad"><DayLine marks={[...view.dayLine, ...trackingMarks(tracking.data)]} nowMinute={view.nowMinute} /></div>
-        <TodayBody {view} onAction={act} />
+        <TodayBody {view} onAction={act} onCorrected={(occurrence) => (show(occurrence), void day.load())} />
       {:else if everythingOff(view)}
         <div class="section">
           <EmptyState message={en.log.empty} actionLabel={en.log.choose} onAction={() => router.navigate('/settings/privacy')} art="all" />
         </div>
       {/if}
-      {#if tracking.data}
-        <DayTrackers tracking={tracking.data} {isToday} onAddWater={addWater} onLogMeal={logMeal} onMoodRecorded={() => void tracking.load()} />
+      {#if tracking.data && date === undefined}
+        <DayTrackers tracking={tracking.data} onAddWater={addWater} onLogMeal={logMeal} onMoodRecorded={() => void tracking.load()} />
+      {:else if tracking.data}
+        {@const data = tracking.data}
+        {#await records() then chunk}<chunk.DayRecords tracking={data} onChanged={() => void tracking.load()} />{/await}
       {/if}
     {/snippet}
   </AsyncView>

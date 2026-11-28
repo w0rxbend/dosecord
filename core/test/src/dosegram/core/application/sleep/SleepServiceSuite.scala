@@ -272,4 +272,15 @@ class SleepServiceSuite extends munit.FunSuite:
     rig.service.napStart(rig.tx, rig.input("nap"))
     rig.clock.set(Instant.parse("2026-11-12T14:30:00Z"))
     assert(rig.service.wakeUp(rig.tx, rig.input("up")).exists(_.isInstanceOf[WokeUp.NeedsBedtime]))
+  test("a deleted night comes back once with its times, unless another night took its place"):
+    val rig = Rig()
+    val night = rig.night()
+    assertEquals(rig.service.delete(rig.tx, account, night.id), Right(true))
+    val back = rig.service.restore(rig.tx, rig.input("undo-1"), night.id).toOption.get.episode
+    assertEquals((back.interval, back.supersedesId), (night.interval, Some(night.id)))
+    assertEquals(rig.service.restore(rig.tx, rig.input("undo-2"), night.id), Left(SleepRefusal.UnknownEpisode))
+    assertEquals(rig.service.delete(rig.tx, account, back.id), Right(true))
+    val other = rig.service.enter(rig.tx, rig.entered("2026-11-11T23:00:00Z", "2026-11-12T06:00:00Z", "again"))
+    assert(other.isRight, other.toString)
+    assert(rig.service.restore(rig.tx, rig.input("undo-3"), back.id).isLeft, "the night of that day is taken")
 end SleepServiceSuite

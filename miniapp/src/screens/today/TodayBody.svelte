@@ -10,9 +10,10 @@
   interface Props {
     view: TodayView;
     onAction: (occurrence: Occurrence, action: OccurrenceAction) => void;
+    onCorrected: (occurrence: Occurrence) => void;
   }
 
-  let { view, onAction }: Props = $props();
+  let { view, onAction, onCorrected }: Props = $props();
   const { router } = useApp();
   let openId = $state<string | undefined>(undefined);
   const opened = $derived(view.occurrences.find((occurrence) => occurrence.id === openId));
@@ -35,5 +36,11 @@
 {/if}
 <AsNeededSheet {namesWithDoses} />
 {#if opened}
-  <OccurrenceSheet occurrence={opened} onAction={view.readOnly ? undefined : onAction} onClose={() => (openId = undefined)} />
+  <OccurrenceSheet
+    occurrence={opened}
+    date={view.date}
+    onAction={view.readOnly ? undefined : onAction}
+    onCorrected={view.answerInChat ? undefined : onCorrected}
+    onClose={() => (openId = undefined)}
+  />
 {/if}

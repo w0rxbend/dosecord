@@ -60,6 +60,10 @@ import type {
   MealInput,
   MealKind,
   MealRecorded,
+  MealChange,
+  MoodChange,
+  SleepChange,
+  WaterChange,
   ReportCards,
   Medication,
   MedicationDraft,
@@ -149,6 +153,17 @@ export interface ApiClient {
   sleepCheckIn(kind: SleepCheckinKind, idempotencyKey: string): Promise<SleepStatus>;
   sleepSettings(): Promise<SleepSettings>;
   saveSleepSettings(goalMinutes: number | undefined, version: number): Promise<SleepSettings>;
+
+  // corrections of the day detail (MINI_APP S-13): a change replaces the entry by a new one, and the Undo of a delete
+  // brings a deleted entry back as a new one; each carries the key made when the person saved or tapped Undo.
+  changeWater(id: string, input: WaterChange, idempotencyKey: string): Promise<WaterLogged>;
+  restoreWater(id: string, idempotencyKey: string): Promise<WaterLogged>;
+  changeCheckin(id: string, input: MoodChange, idempotencyKey: string): Promise<MoodRecorded>;
+  restoreCheckin(id: string, idempotencyKey: string): Promise<MoodRecorded>;
+  changeSleep(id: string, input: SleepChange, idempotencyKey: string): Promise<SleepEpisode>;
+  restoreSleep(id: string, idempotencyKey: string): Promise<SleepEpisode>;
+  changeMeal(id: string, input: MealChange, idempotencyKey: string): Promise<MealRecorded>;
+  restoreMeal(id: string, idempotencyKey: string): Promise<MealRecorded>;
 
   // food (MINI_APP 7.8): a write carries the key made when the person acted; an edit names the meal it replaces.
   /** The week ending on `to`; without a range, the last seven days ending today in the account zone. */

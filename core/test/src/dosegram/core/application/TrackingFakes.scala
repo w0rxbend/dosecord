@@ -9,6 +9,7 @@ import dosegram.core.domain.insights.RollupDomain
 import dosegram.core.domain.insights.RollupKey
 import dosegram.core.domain.insights.RollupMetrics
 import dosegram.core.domain.mood.MoodCheckin
+import dosegram.core.domain.mood.MoodNote
 import dosegram.contracts.AccountId
 import dosegram.contracts.IdentityId
 import dosegram.core.ports.*
@@ -83,6 +84,9 @@ final class SequentialIds extends IdSource:
 final class InMemoryTracking(zones: Map[UUID, ZoneId]) extends TrackingRepositories:
   val entries: mutable.LinkedHashMap[UUID, HydrationEntry] = mutable.LinkedHashMap.empty
   val checkins: mutable.LinkedHashMap[UUID, MoodCheckin] = mutable.LinkedHashMap.empty
+
+  /** The notes of the check-ins, as the sealed column holds them once opened. */
+  val notes: mutable.Map[UUID, MoodNote] = mutable.Map.empty
   val doses: mutable.ListBuffer[(UUID, DoseRecord)] = mutable.ListBuffer.empty
   val stored: mutable.Map[RollupKey, RollupMetrics] = mutable.Map.empty
   val dirty: mutable.LinkedHashSet[RollupKey] = mutable.LinkedHashSet.empty
@@ -135,6 +139,9 @@ final class InMemoryTracking(zones: Map[UUID, ZoneId]) extends TrackingRepositor
           true
         case None => false
 
+    override def supersededBy(accountId: UUID, id: UUID): Boolean =
+      entries.values.exists(entry => entry.accountId == accountId && entry.supersedesId.contains(id))
+
     override def listLive(accountId: UUID, range: DateRange): List[HydrationEntry] =
       entries.values.filter(e => e.accountId == accountId && e.isLive && range.contains(e.localDate)).toList
 
@@ -153,10 +160,11 @@ final class InMemoryTracking(zones: Map[UUID, ZoneId]) extends TrackingRepositor
     override def replacePresets(accountId: UUID, amountsMl: List[Int]): Unit = presetAmounts(accountId) = amountsMl
 
   override val mood: MoodRepository = new MoodRepository:
-    override def insert(checkin: MoodCheckin): Boolean =
+    override def insert(checkin: MoodCheckin, note: Option[MoodNote]): Boolean =
       val taken = checkin.clientKey.exists(key => findByClientKey(checkin.accountId, key).isDefined)
       if !taken then
         checkins(checkin.id) = checkin
+        note.foreach(InMemoryTracking.this.notes(checkin.id) = _)
         dirty += RollupKey(checkin.accountId, checkin.localDate, RollupDomain.Mood)
       !taken
 
@@ -173,6 +181,12 @@ final class InMemoryTracking(zones: Map[UUID, ZoneId]) extends TrackingRepositor
           dirty += RollupKey(accountId, checkin.localDate, RollupDomain.Mood)
           true
         case None => false
+
+    override def notes(accountId: UUID, ids: List[UUID]): Map[UUID, MoodNote] =
+      ids.flatMap(id => get(accountId, id).flatMap(_ => InMemoryTracking.this.notes.get(id)).map(id -> _)).toMap
+
+    override def supersededBy(accountId: UUID, id: UUID): Boolean =
+      checkins.values.exists(checkin => checkin.accountId == accountId && checkin.supersedesId.contains(id))
 
     override def listLive(accountId: UUID, range: DateRange): List[MoodCheckin] =
       checkins.values.filter(c => c.accountId == accountId && c.isLive && range.contains(c.localDate)).toList

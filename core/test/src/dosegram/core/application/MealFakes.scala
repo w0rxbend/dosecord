@@ -49,6 +49,9 @@ final class InMemoryMeals(dirty: mutable.LinkedHashSet[RollupKey]) extends MealR
         true
       case None => false
 
+  override def supersededBy(accountId: UUID, id: UUID): Boolean =
+    entries.values.exists(entry => entry.accountId == accountId && entry.supersedesId.contains(id))
+
   override def listLive(accountId: UUID, range: DateRange): List[MealEntry] =
     entries.values
       .filter(e => e.accountId == accountId && e.isLive && range.contains(e.localDate))

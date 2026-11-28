@@ -28,7 +28,8 @@ import java.util.UUID
 
 /** The sleep resources (ARCHITECTURE section 9.5, MINI_APP section 7.10): episodes, the two check-ins, the user's own
   * goal and the days of a range. Every call goes through the sleep use cases, which refuse without the `sleep` consent
-  * (API-19). Episodes are never updated: a delete voids one. No answer depends on how long or how well the user slept.
+  * (API-19). Episodes are never updated in place: a change replaces one by a new episode that names it (R-SLP-6), a
+  * delete voids one, and both are audited by code only. No answer depends on how long or how well the user slept.
   */
 final class Sleep(uow: UnitOfWork, tracking: TrackingUseCases, clock: Clock):
   import Sleep.*
@@ -74,9 +75,47 @@ final class Sleep(uow: UnitOfWork, tracking: TrackingUseCases, clock: Clock):
   def remove(accountId: UUID, episodeId: UUID): Either[ApiFailure, SleepStatusView] =
     uow.transactionAs(accountId): tx =>
       for
-        _ <- tracking.sleep.delete(tx, accountId, episodeId).left.map(refusal)
+        voided <- tracking.sleep.delete(tx, accountId, episodeId).left.map(refusal)
         status <- statusOf(tx, accountId)
-      yield statusView(status)
+      yield
+        if voided then EntryEdits.audit(tx, accountId, AuditObject, episodeId, "delete")
+        statusView(status)
+
+  /** Corrects both times of a night or nap of any age as a new revision (R-SLP-6). `key` makes it once. */
+  def change(
+      accountId: UUID,
+      episodeId: UUID,
+      key: UUID,
+      input: SleepEpisodeChange
+  ): Either[ApiFailure, SleepEpisodeView] =
+    uow.transactionAs(accountId): tx =>
+      for
+        original <- EntryEdits.editable(statusOf(tx, accountId), tx.tracking.sleep.episode(accountId, episodeId))(
+          _.source
+        )
+        kind = original.fold(SleepKind.Main)(_.kind)
+        command = EnterSleep(inputOf(accountId, key), kind, input.onsetAt, input.wakeAt)
+        done <- tracking.sleep.replace(tx, command, episodeId).left.map(refusal)
+      yield
+        if !done.replayed then
+          val fields = original.toList.flatMap: before =>
+            EntryEdits.changed(
+              ("onset_at", before.interval.onset.at, done.episode.interval.onset.at),
+              ("wake_at", before.interval.wake.at, done.episode.interval.wake.at)
+            )
+          EntryEdits.audit(tx, accountId, AuditObject, done.episode.id, "update", fields)
+        episodeView(done.episode)
+
+  /** The Undo of a delete: the episode deleted less than 15 minutes ago comes back. `key` makes it once. */
+  def restore(accountId: UUID, episodeId: UUID, key: UUID): Either[ApiFailure, SleepEpisodeView] =
+    uow.transactionAs(accountId): tx =>
+      tracking.sleep
+        .restore(tx, inputOf(accountId, key), episodeId)
+        .left
+        .map(refusal)
+        .map: done =>
+          if !done.replayed then EntryEdits.audit(tx, accountId, AuditObject, done.episode.id, "restore")
+          episodeView(done.episode)
 
   def settings(accountId: UUID): Either[ApiFailure, SleepSettings] =
     uow.transactionAs(accountId)(tx => statusOf(tx, accountId).map(settingsOf))
@@ -123,6 +162,7 @@ final class Sleep(uow: UnitOfWork, tracking: TrackingUseCases, clock: Clock):
 
 object Sleep:
   private val DefaultSummaryDays = 7
+  private val AuditObject = "sleep_episode"
 
   val Limits: SleepLimits = SleepLimits(SleepBounds.MinGoalMinutes, SleepBounds.MaxGoalMinutes)
 

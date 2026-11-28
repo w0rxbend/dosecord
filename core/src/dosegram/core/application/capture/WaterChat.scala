@@ -115,8 +115,10 @@ private[capture] final class WaterChat(
       case HydrationRefusal.UndoWindowPassed         => WaterCopy.undoWindowPassed
       case HydrationRefusal.UnknownEntry             => WaterCopy.unknownEntry
       case HydrationRefusal.GoalOutOfBounds(_, _)    => WaterCopy.usage
-      // The consent was withdrawn, or the account is gone, after the button was sent.
-      case HydrationRefusal.ConsentMissing | HydrationRefusal.UnknownAccount | HydrationRefusal.PresetsInvalid =>
+      // The consent was withdrawn, or the account is gone, after the button was sent. A corrected time is the Mini
+      // App's alone.
+      case HydrationRefusal.ConsentMissing | HydrationRefusal.UnknownAccount | HydrationRefusal.PresetsInvalid |
+          HydrationRefusal.InFuture =>
         ReminderCopy.staleControlToast
 
   /** Undo for the entry just made, the quick-add amounts, then the image and the goal. */

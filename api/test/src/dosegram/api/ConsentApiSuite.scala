@@ -132,7 +132,9 @@ object ConsentApiSuite:
         "deleteMeal",
         "getNutritionSummary",
         "getNutritionSettings",
-        "updateNutritionSettings"
+        "updateNutritionSettings",
+        "updateMeal",
+        "restoreMeal"
       ) ++
       // The reminders routes check the consent of the plan's own domain, and the timeline shows doses only with the
       // medication consent (ReminderApiSuite).

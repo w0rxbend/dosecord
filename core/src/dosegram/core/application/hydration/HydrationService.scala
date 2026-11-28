@@ -17,6 +17,7 @@ import dosegram.core.ports.IdSource
 import dosegram.core.ports.Tx
 
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -25,6 +26,18 @@ import java.util.UUID
   * the same key records at most once per account.
   */
 final case class LogWater(accountId: UUID, amount: WaterAmount, day: EntryDay, source: EntrySource, clientKey: String)
+
+/** A correction of a recorded drink (PRODUCT_SPEC R-HYD-12): the amount and the time the user gave. The entry is
+  * replaced by a new one that names it; `clientKey` makes the same request correct it once.
+  */
+final case class ChangeWater(
+    accountId: UUID,
+    entryId: UUID,
+    amount: WaterAmount,
+    at: Instant,
+    source: EntrySource,
+    clientKey: String
+)
 
 /** Why a hydration request changed nothing. None of these is a comment on the amount the user drinks. */
 enum HydrationRefusal:
@@ -36,6 +49,9 @@ enum HydrationRefusal:
   /** The account already has `limit` entries on that local day (R-HYD-12). */
   case DailyLimitReached(limit: Int)
   case UndoWindowPassed
+
+  /** A corrected time later than now. */
+  case InFuture
 
   /** A goal outside `min` to `max` millilitres (R-HYD-2). */
   case GoalOutOfBounds(min: Int, max: Int)
@@ -77,6 +93,42 @@ final class HydrationService(clock: Clock, ids: IdSource):
   /** Deletes an entry of any age (the entry list of the Mini App; "void of an entry of today" in chat). */
   def delete(tx: Tx, accountId: UUID, entryId: UUID): Either[HydrationRefusal, WaterRemoved] =
     remove(tx, EntryRef(accountId, entryId), VoidReason.Deleted, None)
+
+  /** Replaces a live entry by a corrected copy: entries are immutable, so the old one is voided as superseded. The new
+    * entry keeps the zone of the old one and lands on the local day of its own time.
+    */
+  def change(tx: Tx, command: ChangeWater): Either[HydrationRefusal, WaterLogged] =
+    consented(tx, command.accountId): _ =>
+      tx.tracking.hydration.findByClientKey(command.accountId, command.clientKey) match
+        case Some(existing) => Right(replay(tx, existing))
+        case None           =>
+          tx.tracking.hydration.get(command.accountId, command.entryId).filter(_.isLive) match
+            case None           => Left(HydrationRefusal.UnknownEntry)
+            case Some(original) => supersede(tx, original, command)
+
+  /** The Undo of a delete in the Mini App: an entry deleted less than 15 minutes ago comes back as a new entry with its
+    * amount, time and source, which names the deleted one. An entry that is live, or already back, changes nothing.
+    */
+  def restore(tx: Tx, accountId: UUID, entryId: UUID, clientKey: String): Either[HydrationRefusal, WaterLogged] =
+    consented(tx, accountId): _ =>
+      val now = clock.now()
+      tx.tracking.hydration.findByClientKey(accountId, clientKey) match
+        case Some(existing) => Right(replay(tx, existing))
+        case None           =>
+          tx.tracking.hydration.get(accountId, entryId) match
+            case Some(entry) if !entry.isLive && !tx.tracking.hydration.supersededBy(accountId, entryId) =>
+              if entry.voidedAt.exists(at => Duration.between(at, now).compareTo(HydrationBounds.UndoWindow) > 0) then
+                Left(HydrationRefusal.UndoWindowPassed)
+              else
+                val copy = entry.copy(
+                  id = ids.next(now),
+                  clientKey = Some(clientKey),
+                  createdAt = now,
+                  voidedAt = None,
+                  supersedesId = Some(entry.id)
+                )
+                Right(stored(tx, copy))
+            case _ => Left(HydrationRefusal.UnknownEntry)
 
   /** Sets the user's own goal from today on, or removes it with `None`. Past days keep their goal. */
   def setGoal(tx: Tx, accountId: UUID, targetMl: Option[Int]): Either[HydrationRefusal, WaterDayView] =
@@ -151,6 +203,39 @@ final class HydrationService(clock: Clock, ids: IdSource):
           .findByClientKey(command.accountId, command.clientKey)
           .getOrElse(throw IllegalStateException(s"hydration entry ${entry.id} conflicted without a client-key twin"))
         Right(replay(tx, winner))
+
+  private def supersede(tx: Tx, original: HydrationEntry, command: ChangeWater): Either[HydrationRefusal, WaterLogged] =
+    val now = clock.now()
+    val date = LocalDays.dateOf(command.at, original.zone)
+    val others = tx.tracking.hydration.listLive(command.accountId, DateRange.single(date)).count(_.id != original.id)
+    if command.at.isAfter(now.plus(HydrationBounds.FutureSkew)) then Left(HydrationRefusal.InFuture)
+    else if others >= HydrationBounds.MaxEntriesPerDay then
+      Left(HydrationRefusal.DailyLimitReached(HydrationBounds.MaxEntriesPerDay))
+    // The void is the fence: of two concurrent corrections of one entry, only the one that voids it may replace it.
+    else if !tx.tracking.hydration.void(command.accountId, original.id, VoidReason.Superseded, now) then
+      Left(HydrationRefusal.UnknownEntry)
+    else
+      val amended = original.copy(
+        id = ids.next(now),
+        occurredAt = command.at,
+        localDate = date,
+        amount = command.amount,
+        source = command.source,
+        clientKey = Some(command.clientKey),
+        createdAt = now,
+        supersedesId = Some(original.id)
+      )
+      Right(stored(tx, amended))
+
+  /** Inserts a corrected or restored entry; a concurrent request with the same client key answers with its entry. */
+  private def stored(tx: Tx, entry: HydrationEntry): WaterLogged =
+    if tx.tracking.hydration.insert(entry) then
+      WaterLogged(entry, dayView(tx, entry.accountId, entry.localDate, entry.zone), goalReachedNow = false, false)
+    else
+      val winner = entry.clientKey
+        .flatMap(tx.tracking.hydration.findByClientKey(entry.accountId, _))
+        .getOrElse(throw IllegalStateException(s"hydration entry ${entry.id} conflicted without a client-key twin"))
+      replay(tx, winner)
 
   private def replay(tx: Tx, existing: HydrationEntry): WaterLogged =
     val day = dayView(tx, existing.accountId, existing.localDate, existing.zone)

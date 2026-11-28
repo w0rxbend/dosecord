@@ -30,12 +30,23 @@ test('no serious accessibility finding on any screen, in the light and the dark 
   test.setTimeout(240_000);
   const page = await app.launch({ scheme: 'light' });
   const found: string[] = [];
+  // One water entry of today, so the day detail has a row whose edit sheet is scanned (MINI_APP S-13).
+  await routeTo(page, '/log/water');
+  await page.getByRole('button', { name: /^Add \d+ ml$/ }).first().click();
+  await expect(page.getByText(/^Added \d+ ml$/)).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
     await setScheme(page, scheme);
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme ?? 'light')).toBe(scheme);
     for (const [name, path] of SCREENS) {
       await routeTo(page, path);
       found.push(...(await findings(page, `${scheme} ${name}`)));
+      if (name === '15-day') {
+        // The edit sheet of an entry is a state of the day detail, not a route: its fields are scanned open.
+        await page.getByRole('region', { name: 'Water' }).getByRole('button', { name: /^\d\d:\d\d Water, / }).first().click();
+        await expect(page.getByRole('dialog', { name: 'Water entry' })).toBeVisible();
+        found.push(...(await findings(page, `${scheme} ${name}-edit-sheet`)));
+        continue;
+      }
       if (path !== '/insights') continue;
       // The Year tab of Insights is a state of its screen, not a route (supervisor decision, 2026-11-28): one more
       // read, so the scan stays inside the 120 reads a minute of a session (ARCHITECTURE API-18).

@@ -45,7 +45,16 @@ final class NutritionApiSuite extends ApiSuite:
     "getNutritionSettings" -> (token => get("/api/v1/nutrition/settings", token)),
     "updateNutritionSettings" -> (token =>
       patch("/api/v1/nutrition/settings", ujson.Obj("planned" -> ujson.Arr()), token, Map("If-Match" -> "\"v1\""))
-    )
+    ),
+    "updateMeal" -> (token =>
+      patch(
+        s"/api/v1/meals/${java.util.UUID.randomUUID()}",
+        ujson.Obj("mealType" -> "lunch", "occurredAt" -> clock.now().toString),
+        token,
+        newKey()
+      )
+    ),
+    "restoreMeal" -> (token => post(s"/api/v1/meals/${java.util.UUID.randomUUID()}/restorations", ujson.Obj(), token, newKey()))
   )
 
   test("without the nutrition consent every meal route answers consent_required and stores nothing"):

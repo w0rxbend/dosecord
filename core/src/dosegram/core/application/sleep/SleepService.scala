@@ -236,6 +236,35 @@ final class SleepService(clock: Clock, ids: IdSource):
         case Some(episode) =>
           Right(episode.isLive && tx.tracking.sleep.voidEpisode(accountId, episodeId, VoidReason.Deleted, clock.now()))
 
+  /** The Undo of a delete in the Mini App: an episode deleted less than 15 minutes ago comes back as a new episode with
+    * its times, rating and source, which names the deleted one, unless another episode took its place meanwhile.
+    */
+  def restore(tx: Tx, input: SleepInput, episodeId: UUID): Either[SleepRefusal, SleepRecorded] =
+    consented(tx, input.accountId): _ =>
+      val now = clock.now()
+      tx.tracking.sleep.episodeByClientKey(input.accountId, input.clientKey) match
+        case Some(existing) => Right(SleepRecorded(existing, replayed = true))
+        case None           =>
+          tx.tracking.sleep.episode(input.accountId, episodeId) match
+            case Some(episode)
+                if !episode.isLive && !tx.tracking.sleep.episodeSupersededBy(input.accountId, episodeId) =>
+              if episode.voidedAt.exists(at => Duration.between(at, now).compareTo(SleepBounds.UndoWindow) > 0) then
+                Left(SleepRefusal.UndoWindowPassed)
+              else
+                val draft = Draft(input, episode.kind, episode.interval, episode.origin, episode.quality)
+                free(tx, draft, replaces = None).map: _ =>
+                  store(
+                    tx,
+                    episode.copy(
+                      id = ids.next(now),
+                      clientKey = Some(input.clientKey),
+                      supersedesId = Some(episode.id),
+                      createdAt = now,
+                      voidedAt = None
+                    )
+                  )
+            case _ => Left(SleepRefusal.UnknownEpisode)
+
   /** One live episode of the account, as "Adjust times" shows it before Save. */
   def episodeOf(tx: Tx, accountId: UUID, episodeId: UUID): Either[SleepRefusal, SleepEpisode] =
     consented(tx, accountId)(_ => live(tx, accountId, episodeId))

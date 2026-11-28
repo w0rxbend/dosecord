@@ -1,15 +1,19 @@
 <script lang="ts">
-  import type { Occurrence, OccurrenceAction } from '../../api/types';
+  import type { LocalDate, Occurrence, OccurrenceAction } from '../../api/types';
   import { doseStatusText, t as en } from '../../i18n/index.svelte';
 
   interface Props {
     occurrence: Occurrence;
     /** Absent on a read-only day: the sheet shows the record and no corrections. */
     onAction?: (occurrence: Occurrence, action: OccurrenceAction) => void;
+    /** A resolved dose's taken time is corrected in a sheet loaded on demand (MINI_APP S-13, R-INT-7). */
+    onCorrected?: (occurrence: Occurrence) => void;
+    date?: LocalDate;
     onClose: () => void;
   }
 
-  let { occurrence, onAction, onClose }: Props = $props();
+  let { occurrence, onAction, onCorrected, date, onClose }: Props = $props();
+  const correction = () => import('../day');
 
   const openForAnswer = $derived(occurrence.state === 'due' || occurrence.state === 'pending' || occurrence.state === 'snoozed');
   const record = $derived(recordedAction(occurrence));
@@ -69,6 +73,11 @@
       {/if}
       <!-- MA-TODAY-6: the standing sentence, and nothing else about what to do. -->
       {#if showSafety}<p>{en.todaySheet.safety}</p>{/if}
+    {/if}
+    {#if onCorrected && date && !openForAnswer}
+      {#key `${occurrence.state} ${occurrence.resolvedTime}`}
+        {#await correction() then chunk}<chunk.DoseCorrection {occurrence} {date} offerSkip={!onAction} {onCorrected} />{/await}
+      {/key}
     {/if}
     <button type="button" class="btn" onclick={onClose}>{en.todaySheet.close}</button>
   </div>

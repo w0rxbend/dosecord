@@ -4,6 +4,7 @@ import dosegram.core.application.nutrition.ChangeMeal
 import dosegram.core.application.nutrition.LogMeal
 import dosegram.core.application.nutrition.MealDayView
 import dosegram.core.application.nutrition.MealInput as MealCommand
+import dosegram.core.application.nutrition.MealRecorded
 import dosegram.core.application.nutrition.MealRefusal
 import dosegram.core.domain.EntrySource
 import dosegram.core.domain.copy.FoodCopy
@@ -64,7 +65,55 @@ final class Nutrition(uow: UnitOfWork, tracking: TrackingUseCases):
         .delete(tx, accountId, mealId)
         .left
         .map(refusal)
-        .flatMap(removed => dayOf(tx, accountId, removed.day))
+        .flatMap: removed =>
+          if removed.changed then EntryEdits.audit(tx, accountId, AuditObject, mealId, "delete")
+          dayOf(tx, accountId, removed.day)
+
+  /** Corrects the type, the time and the words of a meal of any age (R-NUT-10); the words are sealed as on a new meal.
+    * `key` makes it once.
+    */
+  def change(accountId: UUID, mealId: UUID, key: UUID, input: MealChange): Either[ApiFailure, MealRecordedView] =
+    for
+      text <- MealText
+        .of(input.description.getOrElse(""))
+        .left
+        .map(_ => ApiFailure.invalid("description", "text_too_long"))
+      command = ChangeMeal(
+        accountId,
+        mealId,
+        MealCommand(mealTypeOf(input.mealType), text, Some(input.occurredAt)),
+        EntrySource.MiniApp,
+        s"api:$key"
+      )
+      view <- uow.transactionAs(accountId): tx =>
+        for
+          original <- EntryEdits.editable(todayOf(tx, accountId), tx.tracking.meals.get(accountId, mealId))(_.source)
+          done <- tracking.nutrition.change(tx, command).left.map(refusal)
+          view <- recordedView(tx, accountId, done)
+        yield
+          if !done.replayed then
+            val fields = original.toList.flatMap: before =>
+              EntryEdits.changed(
+                ("meal_type", before.mealType, done.entry.mealType),
+                ("occurred_at", before.occurredAt, done.entry.occurredAt),
+                ("description", before.text.map(_.value), done.entry.text.map(_.value))
+              )
+            EntryEdits.audit(tx, accountId, AuditObject, done.entry.id, "update", fields)
+          view
+    yield view
+
+  /** The Undo of a delete: the meal deleted less than 15 minutes ago comes back with its words. `key` makes it once. */
+  def restore(accountId: UUID, mealId: UUID, key: UUID): Either[ApiFailure, MealRecordedView] =
+    uow.transactionAs(accountId): tx =>
+      for
+        done <- tracking.nutrition.restore(tx, accountId, mealId, s"api:$key").left.map(refusal)
+        view <- recordedView(tx, accountId, done)
+      yield
+        if !done.replayed then EntryEdits.audit(tx, accountId, AuditObject, done.entry.id, "restore")
+        view
+
+  private def recordedView(tx: Tx, accountId: UUID, done: MealRecorded): Either[ApiFailure, MealRecordedView] =
+    dayOf(tx, accountId, done.day).map(day => MealRecordedView(mealView(done.entry), day))
 
   def recent(accountId: UUID, mealType: MealKind): Either[ApiFailure, MealRecent] =
     uow
@@ -122,6 +171,7 @@ final class Nutrition(uow: UnitOfWork, tracking: TrackingUseCases):
 
 object Nutrition:
   private val DefaultSummaryDays = 7
+  private val AuditObject = "meal"
 
   def mealTypeOf(kind: MealKind): MealType = MealType.fromOrdinal(kind.ordinal)
 

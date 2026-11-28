@@ -2,6 +2,9 @@
 // tests. Sentences follow the server's (api/src/dosegram/api), but the server stays the authority.
 import { ApiError } from '../api/client';
 import type {
+  MoodChange,
+  MoodRecorded,
+  WaterChange,
   AccountSettings,
   AccountSettingsInput,
   BlobAsset,
@@ -73,12 +76,20 @@ interface StoredMood extends MoodCheckin {
   readonly minute: number;
 }
 
+/** The local date and minute of an instant the app sent: the wall clock it was made from (forms/instant). */
+function wallClock(instant: string): { date: LocalDate; minute: number } {
+  return { date: instant.slice(0, 10), minute: Number(instant.slice(11, 13)) * 60 + Number(instant.slice(14, 16)) };
+}
+
 export class MockTracking {
   private readonly consented = new Set<TrackedDomain>(['medication', 'hydration', 'mood', 'sleep', 'nutrition']);
   readonly sleep: MockSleep;
   readonly food: MockFood;
   private water: StoredWater[] = [];
   private moods: StoredMood[] = [];
+  /** Deleted entries by id, for the Undo of a delete. */
+  private readonly deletedWater = new Map<string, StoredWater>();
+  private readonly deletedMoods = new Map<string, StoredMood>();
   private goals: { from: LocalDate; goalMl: number | undefined }[] = [];
   private presets: readonly number[] = HYDRATION_PRESETS_ML;
   private waterVersion = 1;
@@ -230,7 +241,39 @@ export class MockTracking {
     const entry = this.water.find((candidate) => candidate.id === id);
     if (!entry) throw new ApiError('not_found', 'MOCK-0404');
     this.water = this.water.filter((candidate) => candidate.id !== id);
+    this.deletedWater.set(id, entry);
     return this.waterDay(entry.date);
+  }
+
+  /** Adds an imported entry, for the tests of the delete-only rule (PRODUCT_SPEC R-IMX-10). */
+  importWater(date: LocalDate, minute: number, amountMl: number): WaterEntry {
+    const entry = { ...this.storeWater(date, minute, amountMl), imported: true };
+    this.water = [...this.water.filter((candidate) => candidate.id !== entry.id), entry];
+    return entry;
+  }
+
+  changeWater(id: string, input: WaterChange): WaterLogged {
+    this.gate('hydration');
+    const entry = this.water.find((candidate) => candidate.id === id);
+    if (!entry) throw new ApiError('not_found', 'MOCK-0404');
+    const refuse = (field: string, code: string) => new ApiError('validation', 'MOCK-0422', [{ field, code }]);
+    if (entry.imported) throw refuse('id', 'imported');
+    if (input.amountMl < LIMITS.entryMinMl || input.amountMl > LIMITS.entryMaxMl) throw refuse('amountMl', 'out_of_range');
+    const { date, minute } = wallClock(input.occurredAt);
+    if (date > this.today() || (date === this.today() && minute > this.minute() + 5)) throw refuse('occurredAt', 'in_future');
+    this.water = this.water.filter((candidate) => candidate.id !== id);
+    const changed = this.storeWater(date, minute, input.amountMl);
+    return { entry: changed, day: this.waterDay(date), goalReachedNow: false };
+  }
+
+  restoreWater(id: string): WaterLogged {
+    this.gate('hydration');
+    const entry = this.deletedWater.get(id);
+    if (!entry) throw new ApiError('not_found', 'MOCK-0404');
+    this.deletedWater.delete(id);
+    const back = { ...entry, id: `water-${this.nextId++}` };
+    this.water.push(back);
+    return { entry: back, day: this.waterDay(back.date), goalReachedNow: false };
   }
 
   waterSettings(): WaterSettings {
@@ -331,7 +374,33 @@ export class MockTracking {
     const checkin = this.moods.find((candidate) => candidate.id === id);
     if (!checkin) throw new ApiError('not_found', 'MOCK-0404');
     this.moods = this.moods.filter((candidate) => candidate.id !== id);
+    this.deletedMoods.set(id, checkin);
     return this.moodDay(checkin.date);
+  }
+
+  changeCheckin(id: string, input: MoodChange): MoodRecorded {
+    this.gate('mood');
+    const original = this.moods.find((candidate) => candidate.id === id);
+    if (!original) throw new ApiError('not_found', 'MOCK-0404');
+    const refuse = (field: string, code: string) => new ApiError('validation', 'MOCK-0422', [{ field, code }]);
+    if (original.imported) throw refuse('id', 'imported');
+    if (input.valence < 1 || input.valence > 5) throw refuse('valence', 'out_of_range');
+    const note = input.note?.trim() || undefined;
+    if (note !== undefined && [...note].length > 500) throw refuse('note', 'text_too_long');
+    this.moods = this.moods.filter((candidate) => candidate.id !== id);
+    const changed = { ...this.storeMood(original.date, original.minute, input.valence, original.energy), note };
+    this.moods = [...this.moods.filter((candidate) => candidate.id !== changed.id), changed];
+    return { checkin: changed, day: this.moodDay(changed.date) };
+  }
+
+  restoreCheckin(id: string): MoodRecorded {
+    this.gate('mood');
+    const checkin = this.deletedMoods.get(id);
+    if (!checkin) throw new ApiError('not_found', 'MOCK-0404');
+    this.deletedMoods.delete(id);
+    const back = { ...checkin, id: `mood-${this.nextId++}` };
+    this.moods.push(back);
+    return { checkin: back, day: this.moodDay(back.date) };
   }
 
   /** The mood chart of the insights overview. */

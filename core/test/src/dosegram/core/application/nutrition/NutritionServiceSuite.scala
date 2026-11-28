@@ -146,3 +146,20 @@ class NutritionServiceSuite extends munit.FunSuite:
     rig.log(MealType.Lunch, "k1")
     assertEquals(rig.service.list(rig.tx, account, DateRange.single(today)).map(_.size), Right(1))
     assert(rig.tables.dirty.exists(key => key.localDate == today && key.domain.dbValue == "nutrition"))
+
+  test("a deleted meal comes back once with its type, words, time and source, and names the deleted one"):
+    val rig = Rig()
+    val original = rig.service
+      .log(rig.tx, LogMeal(account, MealInput(MealType.Dinner, words("Soup"), None), EntrySource.MiniApp, "k1"))
+      .toOption
+      .get
+      .entry
+    assert(rig.service.delete(rig.tx, account, original.id).isRight)
+    val back = rig.service.restore(rig.tx, account, original.id, "undo-1").toOption.get.entry
+    assertEquals(
+      (back.mealType, back.text, back.occurredAt, back.source),
+      (MealType.Dinner, words("Soup"), noon, EntrySource.MiniApp)
+    )
+    assertEquals(back.supersedesId, Some(original.id))
+    assert(rig.service.restore(rig.tx, account, original.id, "undo-1").toOption.get.replayed)
+    assertEquals(rig.service.restore(rig.tx, account, original.id, "undo-2"), Left(MealRefusal.UnknownMeal))

@@ -102,6 +102,7 @@ final case class MoodScale(
 ) derives ReadWriter,
       Schema
 
+/** One check-in. `note` is its owner's own words, present only in the list of a range and in the answer to a change. */
 final case class MoodCheckinView(
     id: UUID,
     date: LocalDate,
@@ -111,7 +112,8 @@ final case class MoodCheckinView(
     label: String,
     blobState: String,
     energy: Option[Int] = None,
-    imported: Boolean
+    imported: Boolean,
+    note: Option[String] = None
 ) derives ReadWriter,
       Schema
 

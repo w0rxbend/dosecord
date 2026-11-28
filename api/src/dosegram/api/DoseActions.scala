@@ -17,6 +17,7 @@ import dosegram.core.ports.Tx
 import dosegram.core.ports.UnitOfWork
 import sttp.tapir.*
 
+import java.time.Duration
 import java.util.UUID
 
 /** The intake-log command of ARCHITECTURE section 9.5: `POST /occurrences/{id}/actions` (I). */
@@ -33,8 +34,9 @@ object DoseActionEndpoints:
       .out(jsonBody[OccurrenceActionResult])
       .name("actOnOccurrence")
       .description(
-        "Taken, skipped, snoozed or undo, through the use case the chat's buttons use; the reminder in the chat is " +
-          "closed through the outbox. A dose answered elsewhere first answers `already_resolved` with its state."
+        "Taken, skipped, snoozed, undo, or corrected with the time the user gave, through the use case the chat's " +
+          "buttons use; the reminder in the chat is closed through the outbox. A dose answered elsewhere first " +
+          "answers `already_resolved` with its state."
       )
 
   val documented: List[AnyEndpoint] = List(actOnOccurrence)
@@ -58,13 +60,15 @@ final class DoseActions(uow: UnitOfWork, clock: Clock):
       uow.transactionAs(accountId): tx =>
         tx.occurrences.lockById(occurrenceId).filter(_.accountId == accountId) match
           case None      => Left(ApiFailure.notFound())
-          case Some(occ) => Right(answer(tx, occ, userEvent, key))
+          case Some(occ) => withinCorrectionWindow(occ, userEvent).map(_ => answer(tx, occ, userEvent, key))
 
   private def answer(tx: Tx, occ: StoredOccurrence, userEvent: OccurrenceEvent, key: UUID): OccurrenceActionResult =
     val correlationId = s"${DoseCommands.MiniAppVendor}:$key"
     commands.answer(tx, occ, userEvent, DoseAttribution(correlationId, DoseCommands.MiniAppVendor)) match
       case DoseOutcome.Applied(_, events) =>
         events.foreach(append(tx, occ.accountId, correlationId, _))
+        if isCorrection(userEvent) then
+          EntryEdits.audit(tx, occ.accountId, "dose_occurrence", occ.id, "correct", List("status", "effective_at"))
         result(tx, occ.id, Recorded)
       case DoseOutcome.Unchanged(feedback) if answeredElsewhere(occ, feedback) =>
         result(tx, occ.id, AlreadyResolved).copy(resolvedIn = commands.answeredBy(tx, occ.id).map(surfaceOf))
@@ -102,15 +106,35 @@ object DoseActions:
   private val AlreadyResolved = "already_resolved"
   private val Refused = "refused"
 
+  /** How long before its scheduled time a correction may say a dose was taken (PRODUCT_SPEC R-INT-7, PROPOSED). */
+  private val CorrectionLead = Duration.ofHours(24)
+
   private def eventOf(input: OccurrenceActionInput): Either[ApiFailure, OccurrenceEvent] =
-    (input.kind, input.minutes) match
-      case ("taken", None)                           => Right(OccurrenceEvent.Taken)
-      case ("skipped", None)                         => Right(OccurrenceEvent.Skipped(reason = None))
-      case ("undo", None)                            => Right(OccurrenceEvent.Undo)
-      case ("snoozed", Some(minutes)) if minutes > 0 => Right(OccurrenceEvent.Snoozed(minutes))
-      case ("snoozed", _)                            => Left(ApiFailure.invalid("minutes", "invalid"))
-      case ("taken" | "skipped" | "undo", Some(_))   => Left(ApiFailure.invalid("minutes", "not_allowed"))
-      case _                                         => Left(ApiFailure.invalid("kind", "invalid"))
+    (input.kind, input.minutes, input.effectiveAt) match
+      case (_, _, Some(_)) if input.kind != "corrected" => Left(ApiFailure.invalid("effectiveAt", "not_allowed"))
+      case ("corrected", None, Some(at))                => Right(OccurrenceEvent.Corrected(at))
+      case ("corrected", None, None)                    => Left(ApiFailure.invalid("effectiveAt", "required"))
+      case ("taken", None, _)                           => Right(OccurrenceEvent.Taken)
+      case ("skipped", None, _)                         => Right(OccurrenceEvent.Skipped(reason = None))
+      case ("undo", None, _)                            => Right(OccurrenceEvent.Undo)
+      case ("snoozed", Some(minutes), _) if minutes > 0 => Right(OccurrenceEvent.Snoozed(minutes))
+      case ("snoozed", _, _)                            => Left(ApiFailure.invalid("minutes", "invalid"))
+      case ("taken" | "skipped" | "undo" | "corrected", Some(_), _) =>
+        Left(ApiFailure.invalid("minutes", "not_allowed"))
+      case _ => Left(ApiFailure.invalid("kind", "invalid"))
+
+  /** A correction says the dose was taken no earlier than 24 hours before its scheduled time; a time in the future is
+    * the use case's own refusal (`invalid_time`).
+    */
+  private def withinCorrectionWindow(occ: StoredOccurrence, event: OccurrenceEvent): Either[ApiFailure, Unit] =
+    event match
+      case OccurrenceEvent.Corrected(at) if at.isBefore(occ.state.scheduledFor.minus(CorrectionLead)) =>
+        Left(ApiFailure.invalid("effectiveAt", "too_early"))
+      case _ => Right(())
+
+  private def isCorrection(event: OccurrenceEvent): Boolean = event match
+    case OccurrenceEvent.Corrected(_) => true
+    case _                            => false
 
   /** A second answer to a dose its user resolved first, here or in the chat: Taken on a taken dose, Skip on a taken
     * one, Taken on a skipped one (which the chat turns into its correction prompt), Snooze on either.

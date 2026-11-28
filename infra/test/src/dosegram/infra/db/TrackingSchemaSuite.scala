@@ -12,6 +12,7 @@ import dosegram.core.domain.insights.HydrationDay
 import dosegram.core.domain.insights.RollupDomain
 import dosegram.core.domain.insights.RollupKey
 import dosegram.core.domain.insights.RollupMetrics
+import dosegram.infra.crypto.DataKeys
 
 import java.sql.Connection
 import java.sql.SQLException
@@ -179,6 +180,6 @@ class TrackingSchemaSuite extends PgSuite:
       rollups.put(key, RollupMetrics.Hydration(HydrationDay(300, 1, Some(2000))), at)
       rollups.remove(key)
       assert(hydration.void(account, entry.id, VoidReason.Deleted, at))
-      assert(PgMoodRepository(conn).listLive(account, DateRange.single(day)).isEmpty)
+      assert(PgMoodRepository(conn, DataKeys.development.on(conn)).listLive(account, DateRange.single(day)).isEmpty)
     }
 end TrackingSchemaSuite

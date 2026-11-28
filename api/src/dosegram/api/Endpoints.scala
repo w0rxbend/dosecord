@@ -582,4 +582,5 @@ object Endpoints:
     getNutritionSettings,
     updateNutritionSettings
   ) ++ ExportEndpoints.documented ++ MedicationDepthEndpoints.documented ++ DeletionEndpoints.documented ++
-    ImportEndpoints.documented ++ DoseActionEndpoints.documented ++ ReportCardEndpoints.documented
+    ImportEndpoints.documented ++ DoseActionEndpoints.documented ++ ReportCardEndpoints.documented ++
+    EntryEditEndpoints.documented

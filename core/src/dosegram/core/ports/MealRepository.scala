@@ -25,6 +25,9 @@ trait MealRepository:
   /** Voids a live entry; returns false when it is unknown or already voided. */
   def void(accountId: UUID, id: UUID, reason: VoidReason, now: Instant): Boolean
 
+  /** Whether an entry names `id` as the one it replaces: a changed or restored meal has a successor. */
+  def supersededBy(accountId: UUID, id: UUID): Boolean
+
   /** The live entries with a local date inside the range, oldest first. */
   def listLive(accountId: UUID, range: DateRange): List[MealEntry]
 

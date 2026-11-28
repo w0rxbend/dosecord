@@ -708,12 +708,77 @@ final class ApiModule(
             yield sent
   )
 
+  /** The corrections of past entries from the day detail (MINI_APP S-13): a change and the Undo of a delete, each once
+    * per key (API-16).
+    */
+  private val entryEditEndpoints: List[ServerEndpoint[Any, Identity]] = List(
+    EntryEditEndpoints.updateHydrationEntry
+      .handleSecurity(authenticate)
+      .handle(session =>
+        (id, key, input) =>
+          once(session, key, s"hydration/entries/$id", input)(hydration.change(session.accountId, id, _, input))
+      ),
+    EntryEditEndpoints.restoreHydrationEntry
+      .handleSecurity(authenticate)
+      .handle(session =>
+        (id, key) =>
+          once(session, key, s"hydration/entries/$id/restorations", id)(hydration.restore(session.accountId, id, _))
+      ),
+    EntryEditEndpoints.updateMoodCheckin
+      .handleSecurity(authenticate)
+      .handle(session =>
+        (id, key, input) =>
+          once(session, key, s"mood/checkins/$id", input)(mood.change(session.accountId, id, _, input))
+      ),
+    EntryEditEndpoints.restoreMoodCheckin
+      .handleSecurity(authenticate)
+      .handle(session =>
+        (id, key) => once(session, key, s"mood/checkins/$id/restorations", id)(mood.restore(session.accountId, id, _))
+      ),
+    EntryEditEndpoints.updateSleepEpisode
+      .handleSecurity(authenticate)
+      .handle(session =>
+        (id, key, input) =>
+          once(session, key, s"sleep/episodes/$id", input)(sleep.change(session.accountId, id, _, input))
+      ),
+    EntryEditEndpoints.restoreSleepEpisode
+      .handleSecurity(authenticate)
+      .handle(session =>
+        (id, key) => once(session, key, s"sleep/episodes/$id/restorations", id)(sleep.restore(session.accountId, id, _))
+      ),
+    EntryEditEndpoints.updateMeal
+      .handleSecurity(authenticate)
+      .handle(session =>
+        (id, key, input) => once(session, key, s"meals/$id", input)(nutrition.change(session.accountId, id, _, input))
+      ),
+    EntryEditEndpoints.restoreMeal
+      .handleSecurity(authenticate)
+      .handle(session =>
+        (id, key) => once(session, key, s"meals/$id/restorations", id)(nutrition.restore(session.accountId, id, _))
+      )
+  )
+
+  /** A write that a repeated key answers with its stored outcome, recording nothing (API-16). */
+  private def once[B: ApiJson.ReadWriter, A: ApiJson.ReadWriter](
+      session: Session,
+      key: Option[String],
+      route: String,
+      body: B
+  )(
+      run: UUID => Either[ApiFailure, A]
+  ): Either[ApiFailure, A] =
+    guarded:
+      for
+        parsedKey <- idempotencyKeyOf(key)
+        answer <- idempotency.once(session.accountId, parsedKey, hashOf(route, body))(run(parsedKey))
+      yield answer
+
   /** In mount order: the catch-all for unknown `/api` paths is last. */
   val endpoints: List[ServerEndpoint[Any, Identity]] =
     (sessionEndpoints ++ settingsEndpoints ++ dayEndpoints ++ medicationEndpoints ++ scheduleEndpoints ++
       hydrationEndpoints ++ moodEndpoints ++ sleepEndpoints ++ reminderEndpoints ++ calendarEndpoints ++ insightEndpoints ++
       nutritionEndpoints ++ exportEndpoints ++ medicationDepthEndpoints ++ deletionEndpoints ++ importEndpoints ++
-      reportCardEndpoints)
+      reportCardEndpoints ++ entryEditEndpoints)
       .map(localised) :+
       Endpoints.unknown.handleError(_ => ApiFailure.notFound())
 

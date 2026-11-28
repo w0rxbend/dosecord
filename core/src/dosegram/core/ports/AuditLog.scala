@@ -122,3 +122,18 @@ object SettingsAudit:
 /** `audit_log` (ROADMAP G2.16): append-only; a row is written on the transaction of the action it records. */
 trait AuditLog:
   def record(event: AuditEvent): Unit
+
+/** `record.updated` on an entry its owner changed, deleted or brought back in the Mini App (MINI_APP MA-DAY-4): the
+  * kind of record, the action and the names of the fields that changed, never their values (brief 06 section 10.1).
+  */
+object EntryAudit:
+  def of(accountId: UUID, objectType: String, objectId: UUID, action: String, fields: List[String] = Nil): AuditEvent =
+    AuditEvent.byUser(
+      AuditEventType.RecordUpdated,
+      accountId,
+      objectType,
+      Some(objectId),
+      action,
+      AuditChannel.MiniApp,
+      fields
+    )

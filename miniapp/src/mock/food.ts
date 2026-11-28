@@ -2,6 +2,7 @@
 // (api/src/dosegram/api/Nutrition.scala), but the server stays the authority.
 import { ApiError } from '../api/client';
 import type {
+  MealChange,
   LocalDate,
   Meal,
   MealInput,
@@ -33,6 +34,8 @@ interface Stored {
 
 export class MockFood {
   private meals: Stored[] = [];
+  /** Deleted meals by id, for the Undo of a delete. */
+  private readonly deleted = new Map<string, Stored>();
   private planned: readonly MealKind[] = MAIN;
   private version = 1;
   private nextId = 1;
@@ -152,7 +155,22 @@ export class MockFood {
     const found = this.meals.find((meal) => meal.id === id);
     if (!found) throw new ApiError('not_found', 'MOCK-0404');
     this.meals = this.meals.filter((meal) => meal !== found);
+    this.deleted.set(id, found);
     return this.day(found.date);
+  }
+
+  /** A correction from the day detail: the meal is replaced by a new one, as the server does. */
+  change(id: string, input: MealChange): MealRecorded {
+    return this.add({ ...input, supersedes: id });
+  }
+
+  restore(id: string): MealRecorded {
+    this.gate();
+    const found = this.deleted.get(id);
+    if (!found) throw new ApiError('not_found', 'MOCK-0404');
+    this.deleted.delete(id);
+    const stored = this.store(found.date, found.minute, found.mealType, found.description);
+    return { meal: this.view(stored), day: this.day(stored.date) };
   }
 
   recent(mealType: MealKind): readonly string[] {

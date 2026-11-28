@@ -3,6 +3,7 @@ package dosegram.core.ports
 import dosegram.core.domain.VoidReason
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.mood.MoodCheckin
+import dosegram.core.domain.mood.MoodNote
 
 import java.time.Instant
 import java.util.UUID
@@ -12,10 +13,18 @@ import java.util.UUID
   */
 trait MoodRepository:
 
-  /** Inserts the check-in unless the account already has one with the same client key; returns whether a row was
-    * written.
+  /** Inserts the check-in, with its note sealed, unless the account already has one with the same client key; returns
+    * whether a row was written.
     */
-  def insert(checkin: MoodCheckin): Boolean
+  def insert(checkin: MoodCheckin, note: Option[MoodNote] = None): Boolean
+
+  /** The notes of the given check-ins of the account, opened, for the owner's own views; a check-in without a note is
+    * absent. No statistic calls this.
+    */
+  def notes(accountId: UUID, ids: List[UUID]): Map[UUID, MoodNote]
+
+  /** Whether a check-in names `id` as the one it replaces: a corrected or restored check-in has a successor. */
+  def supersededBy(accountId: UUID, id: UUID): Boolean
 
   def get(accountId: UUID, id: UUID): Option[MoodCheckin]
   def findByClientKey(accountId: UUID, clientKey: String): Option[MoodCheckin]

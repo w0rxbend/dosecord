@@ -359,7 +359,8 @@ export interface paths {
         delete: operations["deleteHydrationEntry"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description The entry is replaced by a new one that names it; an entry changed or deleted elsewhere answers `not_found`, an imported one `imported`. */
+        patch: operations["updateHydrationEntry"];
         trace?: never;
     };
     "/api/v1/hydration/settings": {
@@ -457,7 +458,8 @@ export interface paths {
         delete: operations["deleteMoodCheckin"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description The entry is replaced by a new one that names it; an entry changed or deleted elsewhere answers `not_found`, an imported one `imported`. */
+        patch: operations["updateMoodCheckin"];
         trace?: never;
     };
     "/api/v1/mood/summary": {
@@ -507,7 +509,8 @@ export interface paths {
         delete: operations["deleteSleepEpisode"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description The entry is replaced by a new one that names it; an entry changed or deleted elsewhere answers `not_found`, an imported one `imported`. */
+        patch: operations["updateSleepEpisode"];
         trace?: never;
     };
     "/api/v1/sleep/checkins": {
@@ -840,7 +843,8 @@ export interface paths {
         delete: operations["deleteMeal"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description The entry is replaced by a new one that names it; an entry changed or deleted elsewhere answers `not_found`, an imported one `imported`. */
+        patch: operations["updateMeal"];
         trace?: never;
     };
     "/api/v1/nutrition/summary": {
@@ -1104,7 +1108,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Taken, skipped, snoozed or undo, through the use case the chat's buttons use; the reminder in the chat is closed through the outbox. A dose answered elsewhere first answers `already_resolved` with its state. */
+        /** @description Taken, skipped, snoozed, undo, or corrected with the time the user gave, through the use case the chat's buttons use; the reminder in the chat is closed through the outbox. A dose answered elsewhere first answers `already_resolved` with its state. */
         post: operations["actOnOccurrence"];
         delete?: never;
         options?: never;
@@ -1157,6 +1161,74 @@ export interface paths {
         put?: never;
         /** @description Queues the card for the account's chat, where the report worker sends it. */
         post: operations["deliverReportCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hydration/entries/{id}/restorations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The Undo of a delete: an entry deleted less than 15 minutes ago comes back as a new entry that names it. */
+        post: operations["restoreHydrationEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mood/checkins/{id}/restorations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The Undo of a delete: an entry deleted less than 15 minutes ago comes back as a new entry that names it. */
+        post: operations["restoreMoodCheckin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sleep/episodes/{id}/restorations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The Undo of a delete: an entry deleted less than 15 minutes ago comes back as a new entry that names it. */
+        post: operations["restoreSleepEpisode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meals/{id}/restorations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The Undo of a delete: an entry deleted less than 15 minutes ago comes back as a new entry that names it. */
+        post: operations["restoreMeal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1438,6 +1510,13 @@ export interface components {
             /** Format: date */
             to: string;
             items?: components["schemas"]["HydrationEntryView"][];
+        };
+        /** HydrationEntryChange */
+        HydrationEntryChange: {
+            /** Format: int32 */
+            amountMl: number;
+            /** Format: date-time */
+            occurredAt: string;
         };
         /** HydrationEntryInput */
         HydrationEntryInput: {
@@ -1861,6 +1940,13 @@ export interface components {
             /** Format: int32 */
             scheduleTimesMax: number;
         };
+        /** MealChange */
+        MealChange: {
+            mealType: components["schemas"]["MealKind"];
+            /** Format: date-time */
+            occurredAt: string;
+            description?: string;
+        };
         /** MealEntryInput */
         MealEntryInput: {
             mealType: components["schemas"]["MealKind"];
@@ -1981,6 +2067,12 @@ export interface components {
             revision: string;
             states?: components["schemas"]["BlobState"][];
         };
+        /** MoodCheckinChange */
+        MoodCheckinChange: {
+            /** Format: int32 */
+            valence: number;
+            note?: string;
+        };
         /** MoodCheckinInput */
         MoodCheckinInput: {
             /** Format: int32 */
@@ -2004,6 +2096,7 @@ export interface components {
             /** Format: int32 */
             energy?: number;
             imported: boolean;
+            note?: string;
         };
         /** MoodCheckins */
         MoodCheckins: {
@@ -2123,6 +2216,8 @@ export interface components {
             kind: string;
             /** Format: int32 */
             minutes?: number;
+            /** Format: date-time */
+            effectiveAt?: string;
         };
         /** OccurrenceActionResult */
         OccurrenceActionResult: {
@@ -2490,6 +2585,13 @@ export interface components {
          * @enum {string}
          */
         SleepCheckinKind: "awake" | "going_to_sleep";
+        /** SleepEpisodeChange */
+        SleepEpisodeChange: {
+            /** Format: date-time */
+            onsetAt: string;
+            /** Format: date-time */
+            wakeAt: string;
+        };
         /** SleepEpisodeInput */
         SleepEpisodeInput: {
             kind: components["schemas"]["SleepEpisodeKind"];
@@ -3553,6 +3655,43 @@ export interface operations {
             };
         };
     };
+    updateHydrationEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID made when the user saves or taps Undo; required */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HydrationEntryChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HydrationLogged"];
+                };
+            };
+            default: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getHydrationSettings: {
         parameters: {
             query?: never;
@@ -3809,6 +3948,43 @@ export interface operations {
             };
         };
     };
+    updateMoodCheckin: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID made when the user saves or taps Undo; required */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoodCheckinChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodRecordedView"];
+                };
+            };
+            default: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getMoodSummary: {
         parameters: {
             query?: {
@@ -3927,6 +4103,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SleepStatusView"];
+                };
+            };
+            default: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateSleepEpisode: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID made when the user saves or taps Undo; required */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SleepEpisodeChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SleepEpisodeView"];
                 };
             };
             default: {
@@ -4690,6 +4903,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NutritionDay"];
+                };
+            };
+            default: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateMeal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID made when the user saves or taps Undo; required */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealRecordedView"];
                 };
             };
             default: {
@@ -5476,6 +5726,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportCardDelivery"];
+                };
+            };
+            default: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreHydrationEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID made when the user saves or taps Undo; required */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HydrationLogged"];
+                };
+            };
+            default: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreMoodCheckin: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID made when the user saves or taps Undo; required */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoodRecordedView"];
+                };
+            };
+            default: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreSleepEpisode: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID made when the user saves or taps Undo; required */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SleepEpisodeView"];
+                };
+            };
+            default: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreMeal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID made when the user saves or taps Undo; required */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealRecordedView"];
                 };
             };
             default: {

@@ -21,7 +21,11 @@ final class TrackingConsentSuite extends ApiSuite:
     "updateHydrationSettings" -> (token =>
       patch("/api/v1/hydration/settings", anyBody, token, Map("If-Match" -> "\"v1\""))
     ),
-    "getHydrationSummary" -> (token => get("/api/v1/hydration/summary", token))
+    "getHydrationSummary" -> (token => get("/api/v1/hydration/summary", token)),
+    "updateHydrationEntry" -> (token =>
+      patch(s"/api/v1/hydration/entries/$id", ujson.Obj("amountMl" -> 250, "occurredAt" -> "2026-11-13T07:00:00Z"), token, newKey())
+    ),
+    "restoreHydrationEntry" -> (token => post(s"/api/v1/hydration/entries/$id/restorations", ujson.Obj(), token, newKey()))
   )
 
   private val moodRoutes: List[(String, String => Reply)] = List(
@@ -30,7 +34,9 @@ final class TrackingConsentSuite extends ApiSuite:
     "listMoodCheckins" -> (token => get("/api/v1/mood/checkins", token)),
     "createMoodCheckin" -> (token => post("/api/v1/mood/checkins", ujson.Obj("valence" -> 3), token, newKey())),
     "deleteMoodCheckin" -> (token => delete(s"/api/v1/mood/checkins/$id", token)),
-    "getMoodSummary" -> (token => get("/api/v1/mood/summary", token))
+    "getMoodSummary" -> (token => get("/api/v1/mood/summary", token)),
+    "updateMoodCheckin" -> (token => patch(s"/api/v1/mood/checkins/$id", ujson.Obj("valence" -> 3), token, newKey())),
+    "restoreMoodCheckin" -> (token => post(s"/api/v1/mood/checkins/$id/restorations", ujson.Obj(), token, newKey()))
   )
 
   private val night = ujson.Obj("kind" -> "night", "onsetAt" -> "2026-11-12T21:30:00Z", "wakeAt" -> "2026-11-13T05:00:00Z")
@@ -46,7 +52,11 @@ final class TrackingConsentSuite extends ApiSuite:
     "updateSleepSettings" -> (token =>
       patch("/api/v1/sleep/settings", ujson.Obj("goalMinutes" -> 450), token, Map("If-Match" -> "\"v1\""))
     ),
-    "getSleepSummary" -> (token => get("/api/v1/sleep/summary", token))
+    "getSleepSummary" -> (token => get("/api/v1/sleep/summary", token)),
+    "updateSleepEpisode" -> (token =>
+      patch(s"/api/v1/sleep/episodes/$id", ujson.Obj("onsetAt" -> night("onsetAt"), "wakeAt" -> night("wakeAt")), token, newKey())
+    ),
+    "restoreSleepEpisode" -> (token => post(s"/api/v1/sleep/episodes/$id/restorations", ujson.Obj(), token, newKey()))
   )
 
   private def assertRefused(replies: List[(String, Reply)], purpose: String)(using munit.Location): Unit =

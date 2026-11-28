@@ -42,9 +42,31 @@ object MoodBounds:
   val MaxTags: Int = 5
   val UndoWindow: Duration = Duration.ofMinutes(15)
 
+/** The optional words of a check-in (PRODUCT_SPEC R-MOO-4, MINI_APP MA-MOOD-6): 1 to [[MoodNote.MaxChars]] characters
+  * after trimming. It is class A content: sealed at rest, shown only to its owner, never logged, never part of a figure
+  * and never read to decide an answer.
+  */
+opaque type MoodNote = String
+
+object MoodNote:
+  val MaxChars: Int = 500
+
+  /** `None` for blank text; `Left` for text over the bound, which is refused rather than cut. */
+  def of(raw: String): Either[MoodNoteTooLong, Option[MoodNote]] =
+    val trimmed = raw.trim
+    if trimmed.isEmpty then Right(None)
+    else if trimmed.codePointCount(0, trimmed.length) > MaxChars then Left(MoodNoteTooLong(MaxChars))
+    else Right(Some(trimmed))
+
+  extension (note: MoodNote) def value: String = note
+
+/** A note over the bound of MA-MOOD-6. */
+final case class MoodNoteTooLong(limit: Int)
+
 /** One immutable mood check-in (ARCHITECTURE section 10.8). Energy is absent when it was not given: it is never treated
   * as the middle step (R-MOO-2). `tagIds` name rows of the account's own tag list, at most five. A note is not part of
-  * this value: it is encrypted content and never enters a statistic (R-MOO-4).
+  * this value: it is sealed content that the repository reads only for its owner's views, and it never enters a
+  * statistic (R-MOO-4).
   */
 final case class MoodCheckin(
     id: UUID,

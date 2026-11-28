@@ -2,6 +2,7 @@
 // (api/src/dosegram/api/Sleep.scala), but the server stays the authority.
 import { ApiError } from '../api/client';
 import type {
+  SleepChange,
   Chart,
   LocalDate,
   SceneNode,
@@ -47,6 +48,8 @@ interface Stored {
 
 export class MockSleep {
   private episodes: Stored[] = [];
+  /** Deleted episodes by id, for the Undo of a delete. */
+  private readonly deleted = new Map<string, Stored>();
   private goal: number | undefined;
   private version = 1;
   private open: number | undefined;
@@ -183,9 +186,33 @@ export class MockSleep {
 
   remove(id: string): SleepStatus {
     this.gate();
-    if (!this.episodes.some((episode) => episode.id === id)) throw new ApiError('not_found', 'MOCK-0404');
-    this.episodes = this.episodes.filter((episode) => episode.id !== id);
+    const found = this.episodes.find((episode) => episode.id === id);
+    if (!found) throw new ApiError('not_found', 'MOCK-0404');
+    this.episodes = this.episodes.filter((episode) => episode !== found);
+    this.deleted.set(id, found);
     return this.status();
+  }
+
+  /** A correction from the day detail: a new revision with the same kind, checked like a new entry. */
+  change(id: string, input: SleepChange): SleepEpisode {
+    this.gate();
+    const found = this.episodes.find((episode) => episode.id === id);
+    if (!found) throw new ApiError('not_found', 'MOCK-0404');
+    this.episodes = this.episodes.filter((episode) => episode !== found);
+    try {
+      return this.add({ kind: found.kind, ...input });
+    } catch (refusal) {
+      this.episodes.push(found);
+      throw refusal;
+    }
+  }
+
+  restore(id: string): SleepEpisode {
+    this.gate();
+    const found = this.deleted.get(id);
+    if (!found) throw new ApiError('not_found', 'MOCK-0404');
+    this.deleted.delete(id);
+    return this.view(this.store(found.kind, found.date, found.onset, found.wake));
   }
 
   checkIn(kind: SleepCheckinKind): SleepStatus {
