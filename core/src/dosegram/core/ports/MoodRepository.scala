@@ -23,7 +23,9 @@ trait MoodRepository:
     */
   def notes(accountId: UUID, ids: List[UUID]): Map[UUID, MoodNote]
 
-  /** Whether a check-in names `id` as the one it replaces: a corrected or restored check-in has a successor. */
+  /** Whether a check-in names `id` as the one it replaces: a corrected or restored check-in has a successor. It locks
+    * `id` for the rest of the transaction first, so two restorations of one entry are decided one after the other.
+    */
   def supersededBy(accountId: UUID, id: UUID): Boolean
 
   def get(accountId: UUID, id: UUID): Option[MoodCheckin]

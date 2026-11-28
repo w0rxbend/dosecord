@@ -9,6 +9,7 @@ import dosegram.core.domain.hydration.HydrationUnit
 import dosegram.core.domain.hydration.WaterAmount
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.ports.HydrationRepository
+import ox.discard
 
 import java.sql.Connection
 import java.time.Instant
@@ -71,6 +72,9 @@ final class PgHydrationRepository(conn: Connection) extends HydrationRepository:
           WHERE id = $id AND account_id = $accountId AND voided_at IS NULL""".execute() == 1
 
   override def supersededBy(accountId: UUID, id: UUID): Boolean =
+    // The entry is locked in a statement of its own: a second restoration waits here for the first to commit, then
+    // reads its copy in the next statement (READ COMMITTED).
+    sql"SELECT id FROM hydration_entries WHERE id = $id AND account_id = $accountId FOR UPDATE".query[UUID]().discard
     sql"""SELECT EXISTS (SELECT 1 FROM hydration_entries WHERE account_id = $accountId AND supersedes_id = $id)"""
       .queryOne[Boolean]()
       .contains(true)

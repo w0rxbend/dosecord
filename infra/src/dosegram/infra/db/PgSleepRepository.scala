@@ -18,6 +18,7 @@ import dosegram.core.domain.sleep.SleepTier
 import dosegram.core.domain.sleep.TypedSleep
 import dosegram.core.ports.KeyService
 import dosegram.core.ports.SleepRepository
+import ox.discard
 
 import java.sql.Connection
 import java.sql.ResultSet
@@ -129,6 +130,9 @@ final class PgSleepRepository(conn: Connection, keys: KeyService) extends SleepR
           WHERE id = $id AND account_id = $accountId AND voided_at IS NULL""".execute() == 1
 
   override def episodeSupersededBy(accountId: UUID, id: UUID): Boolean =
+    // The entry is locked in a statement of its own: a second restoration waits here for the first to commit, then
+    // reads its copy in the next statement (READ COMMITTED).
+    sql"SELECT id FROM sleep_episodes WHERE id = $id AND account_id = $accountId FOR UPDATE".query[UUID]().discard
     sql"""SELECT EXISTS (SELECT 1 FROM sleep_episodes WHERE account_id = $accountId AND supersedes_id = $id)"""
       .queryOne[Boolean]()
       .contains(true)
