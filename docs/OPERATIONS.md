@@ -1657,5 +1657,7 @@ hour, 08:00–21:00", "Work hours, every 30 min"), the weekly report decided rig
 `crowded` (the 20-minute spacing of PRODUCT_SPEC section 3.2) and is not sent that week, since a report is never sent
 late (REM-16). The first seeding of this rehearsal, with the hourly plan, lost its weekly report that way; the
 rehearsal above seeded without a water plan. The owner can see whether the live account met it, codes only:
-`SELECT local_date, status, reason FROM prompt_occurrences WHERE kind = 'report_weekly' ORDER BY local_date;`.
+`SELECT local_date, status, reason FROM prompt_occurrences WHERE kind = 'report_weekly' ORDER BY local_date;`. Fixed on `main` after this section by `34fb7b4` (supervisor decision, 2026-11-28, PRODUCT_SPEC section 3.2: the
+nudge yields and a held report goes later the same morning), with `5ba6568` and `44ae569`; none of them adds a migration,
+table, action id or setting, and their deploy by the steps above is not rehearsed.
 Not rehearsed: a real client, the Telegram transport, the step-1 backup taken off the host.

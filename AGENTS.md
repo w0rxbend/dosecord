@@ -39,7 +39,7 @@ engine, and they govern nothing.
 
 ## Current entry point
 
-State of `main` on 2026-11-28 (`271f631` and the docs after it), after sixteen rounds of parallel tracks were merged and wired together (the
+State of `main` on 2026-11-29 (`44ae569` and the docs after it), after sixteen rounds of parallel tracks were merged and wired together (the
 ninth: the new-user review and trends with the share builder, no
 migration; the tenth: chat analytics, V23, and image round 4; the
 eleventh: image round 5 and the Mini App go-live rehearsal, no
@@ -53,7 +53,10 @@ no migration), plus the fixes of the verifications of 2026-11-14 (V13),
 2026-11-15 (V18) and 2026-11-27, and V22 (sealed file ids and export
 parameters), and V24 (the order of an answer's messages, 2026-11-28),
 and the leftovers of the verification of 2026-11-28 and of `9ac3b88`,
-and the two fixes of the verification of the fifth round (no migration).
+and the two fixes of the verification of the fifth round, and the
+fixes of its open findings (reports never dropped for a nudge, one
+restore of a deleted entry, a rollup day read while the worker holds it;
+no migration).
 The migrations are V1 to V19 and V22 to V27, 25 files
 (`scripts/check-frozen-migrations.sh` prints `25 migrations unchanged
 (V1 to V19, V22 to V27)`); V20 and V21 must never be added; V28 to V30
@@ -63,7 +66,9 @@ database is at V27 and runs `bc9abf7` (the deploy of
 `docs/OPERATIONS.md` section 28); section 31 is the owner's deploy of
 the head, with no migration, rehearsed from a V27 database built by
 `bc9abf7` (it replaces sections 29 and 30; sections 8 to 28 the earlier
-parts). The Mini App
+parts). The fixes after it (`34fb7b4` to `44ae569`) add no migration,
+table, action id, setting or environment variable; their deploy by the
+steps of section 31 is not rehearsed. The Mini App
 is off on live; `docs/DEPLOY_MINIAPP.md` is the owner's switch to turn
 it on.
 Appendix B and its status notes are the record; this is the short form.
@@ -417,19 +422,26 @@ Useful next, in this order:
     and in the next full run (cause not proven; the 1.5 s watchdog and
     the card deadline are wall-clock bounds a stalled JVM misses).
 19. What the verification of the fifth round left open (ROADMAP
-    Appendix B, verification of 2026-11-28, fifth round): the weekly
-    report is lost for a week when a water nudge falls at Monday 09:00
-    just before it (`crowded`, the 20-minute spacing; reports are never
-    sent late, REM-16), present in `bc9abf7` and reachable on live with
-    the hourly or work-hours water plan, needing a product decision on
-    which of a report and a nudge in one slot goes; two concurrent
-    restorations of one deleted entry with two keys both insert (no lock,
-    no unique `supersedes_id`); the retired-key tap of
-    `ProductionPathSuite` failed once more in one of three full runs, again
-    the first tampered tap of its test (cause not proven); the image
-    deadlines of `NewUserWalkSuite` still send a card as its text on a
-    loaded host (each assertion must accept both forms); live sends of
-    "Sent below." on image taps.
+    Appendix B, verification of 2026-11-28, fifth round, and its fixes):
+    fixed on 2026-11-28 and 2026-11-29 (supervisor decision, PRODUCT_SPEC
+    section 3.2, BOT_UX BUX-NOTIF-11): a scheduled report is never
+    dropped for a nudge, the nudge yields, and a report held back goes
+    later the same morning (`34fb7b4`, the 60-day
+    `ReportDeliverySimulationSuite`); two concurrent restorations of one
+    deleted entry insert one copy (`5ba6568`, a row lock, no migration);
+    a read of a rollup day the worker holds computes it from its records
+    (`44ae569`, found by that simulation on a loaded host). Open: the
+    deploy of the head to live (owner's step, section 31's steps, not
+    rehearsed); the retired-key tap of `ProductionPathSuite` (not
+    reproduced in 9 full runs and 312 more runs of its test under load; the
+    callback answer's timeline is now printed when it fails, `fbecd37`);
+    a held report whose hold outlasts the morning is recorded `stale`,
+    not with the reason that held it; a nudge before a report later the
+    same morning is not reserved against the budget; a second restore
+    with the same key while the first is uncommitted answers "unknown
+    entry" instead of the replay; the image deadlines of
+    `NewUserWalkSuite` on a loaded host; live sends of "Sent below." and
+    of a report held past quiet hours.
 
 ## Agent workflow
 
