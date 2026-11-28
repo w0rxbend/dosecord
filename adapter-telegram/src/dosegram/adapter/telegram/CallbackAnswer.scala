@@ -28,10 +28,20 @@ object AckTiming:
       maxAge = Duration.ofSeconds(30)
     )
 
+/** A test-only view of each callback answer's timeline: the receipt, the requests, the watchdog and the one answer on
+  * the wire, by query id, in wall-clock nanoseconds. Production passes [[AckTrace.Off]].
+  */
+trait AckTrace:
+  def mark(queryId: String, event: String): Unit
+
+object AckTrace:
+  val Off: AckTrace = (_, _) => ()
+
 /** What a [[CallbackAnswer]] needs from the adapter that created it. */
 private[telegram] trait AnswerPort:
   def now(): Instant
   def schedule(delay: Duration)(task: () => Unit): Unit
+  def trace: AckTrace = AckTrace.Off
 
   /** Puts the answer on the wire; reports a failure itself and never throws. */
   def answerQuery(queryId: String, toast: Option[String], waited: Duration): Unit
@@ -62,9 +72,13 @@ private[telegram] final class CallbackAnswer(
   private val spent = AtomicBoolean(false)
   private val neutralRequested = AtomicBoolean(false)
 
-  port.schedule(timing.watchdog)(() => sendOnce(None))
+  port.trace.mark(queryId, s"receipt inbox=$settledByInbox")
+  port.schedule(timing.watchdog): () =>
+    port.trace.mark(queryId, "watchdog")
+    sendOnce(None)
 
   override def answer(toast: Option[String]): Unit =
+    port.trace.mark(queryId, s"answer toast=${toast.isDefined} spent=${spent.get()}")
     toast match
       case Some(_) => sendOnce(toast)
       case None    =>
@@ -76,10 +90,14 @@ private[telegram] final class CallbackAnswer(
   override def acked: Boolean = spent.get()
 
   /** The mediator has processed the tap: the answer goes now, with no toast, unless one is already spent. */
-  def settle(): Unit = sendOnce(None)
+  def settle(): Unit =
+    port.trace.mark(queryId, s"settle spent=${spent.get()}")
+    sendOnce(None)
 
   /** Claims the single answer and sends it. A query older than `maxAge` is claimed and not sent (TG-11). */
   private def sendOnce(toast: Option[String]): Unit =
     if spent.compareAndSet(false, true) then
       val waited = Duration.between(receivedAt, port.now())
+      port.trace.mark(queryId, s"send toast=${toast.isDefined} waited=${waited.toMillis}ms")
       if waited.compareTo(timing.maxAge) <= 0 then port.answerQuery(queryId, toast, waited)
+      port.trace.mark(queryId, "sent")

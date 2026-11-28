@@ -256,6 +256,7 @@ final class TelegramAdapter(api: BotApi, config: TelegramConfig, runtime: Telegr
 
   private val answers: AnswerPort = new AnswerPort:
     override def now(): Instant = runtime.clock.now()
+    override def trace: AckTrace = runtime.ackTrace
     override def schedule(delay: Duration)(task: () => Unit): Unit = runtime.timer.after(delay)(task)
     override def answerQuery(queryId: String, toast: Option[String], waited: Duration): Unit =
       TelegramAdapter.this.answerQuery(queryId, toast, waited)
@@ -556,7 +557,9 @@ object TelegramAdapter:
       sleep: Duration => Unit = wait => Thread.sleep(wait.toMillis),
       newEventId: () => UUID = () => UUID.randomUUID(),
       /** The durable inbox (ADR-017); without it an update is processed as it is received. */
-      inbox: Option[InboundInbox] = None
+      inbox: Option[InboundInbox] = None,
+      /** Test-only: the timeline of each callback answer. */
+      ackTrace: AckTrace = AckTrace.Off
   )
 
   /** Where one part goes and what it carries besides its content. */

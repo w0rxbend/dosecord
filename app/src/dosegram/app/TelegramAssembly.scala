@@ -1,6 +1,7 @@
 package dosegram.app
 
 import dosegram.adapter.telegram.AccessPolicy
+import dosegram.adapter.telegram.AckTrace
 import dosegram.adapter.telegram.BotApi
 import dosegram.adapter.telegram.BotToken
 import dosegram.adapter.telegram.HttpTelegramTransport
@@ -43,7 +44,8 @@ object TelegramAssembly:
 
   def adapter(settings: Settings, telegram: TelegramSettings, transport: TelegramTransport, clock: Clock)(
       images: StatusImages,
-      inbox: Option[InboundInbox]
+      inbox: Option[InboundInbox],
+      ackTrace: AckTrace = AckTrace.Off
   )(using Ox): TelegramAdapter =
     val adapter = TelegramAdapter(
       BotApi(transport),
@@ -56,7 +58,8 @@ object TelegramAssembly:
         fileIds = images.fileIds,
         log = line => scribe.info(line),
         metrics = MicrometerTelegramMetrics,
-        inbox = inbox
+        inbox = inbox,
+        ackTrace = ackTrace
       )
     )
     // The report worker publishes "My mood stickers" and the dispatcher deletes them through this bot.

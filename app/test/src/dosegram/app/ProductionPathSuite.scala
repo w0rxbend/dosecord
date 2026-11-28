@@ -216,12 +216,18 @@ class ProductionPathSuite extends PgSuite:
     while !condition && System.nanoTime() < deadline do Thread.sleep(25)
     assert(condition, s"not within 60 s: $clue")
 
+  /** The timeline of every callback answer of the suite, by query id: a failed wait for a toast prints it. */
+  protected val ackTrace: RecordingAckTrace = RecordingAckTrace()
+
   protected def launched[A](clock: SteppedClock)(test: Chat => A): A =
     val wire = FakeTelegramTransport(clock)
     supervised:
       val config = settings
-      val adapter =
-        TelegramAssembly.adapter(config, telegram, wire, clock)(StatusImages.textOnly, Some(PgInboundInbox(dataSource, DataKeys.development)))
+      val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(
+        StatusImages.textOnly,
+        Some(PgInboundInbox(dataSource, DataKeys.development)),
+        ackTrace
+      )
       Launch.start(config, dataSource, Launch.Parts(clock, Map("telegram" -> adapter), fast), log = _ => ())
       test(Chat(clock, wire, config.healthPort))
 
@@ -430,9 +436,11 @@ class ProductionPathSuite extends PgSuite:
 
   /** Sends a tap with `data` on a message the bot never sent, then waits until the inbox settled it. */
   private def tapRaw(chat: Chat, data: String): String =
+    val update = chat.nextUpdate()
+    ackTrace.mark(s"query-raw-${chat.lastUpdate}", "enqueued by the test")
     chat.wire.enqueueUpdates(
       ujson.Obj(
-        "update_id" -> chat.nextUpdate().toDouble,
+        "update_id" -> update.toDouble,
         "callback_query" -> ujson.Obj(
           "id" -> s"query-raw-${chat.lastUpdate}",
           "from" -> ujson.Obj("id" -> owner.toDouble, "is_bot" -> false),
@@ -468,7 +476,8 @@ class ProductionPathSuite extends PgSuite:
       taps.foreach: (clue, data) =>
         val before = chat.toasts.size
         assertEquals(tapRaw(chat, data), "processed", clue)
-        eventually(s"$clue is answered with a toast; toasts ${chat.toasts}")(chat.toasts.size > before)
+        val query = s"query-raw-${chat.lastUpdate}"
+        eventually(s"$clue is answered with a toast; toasts ${chat.toasts}; ${ackTrace.of(query)}")(chat.toasts.size > before)
         assertEquals(chat.toasts.last, ReminderCopy.staleControlToast, clue)
       assertEquals(strings("SELECT status::text FROM dose_occurrences ORDER BY scheduled_for LIMIT 1"), List("pending"))
       assertEquals(strings("SELECT status FROM inbound_inbox WHERE status = 'quarantined'"), Nil)
