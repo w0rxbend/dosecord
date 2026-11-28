@@ -21,10 +21,13 @@ import dosegram.core.ports.ExportJob
 import dosegram.core.ports.ExportKind
 
 import java.time.Instant
+import java.time.YearMonth
 import java.time.ZoneId
 import java.util.UUID
 
-/** The buttons of the export (ActionRegistry ids 210 to 216). */
+/** The buttons of the export (ActionRegistry ids 210 to 216, and 601 to 603 for the record summary's month picker and
+  * names question).
+  */
 object ExportActions:
   val Start: ActionEntry = named("export.start")
   val Confirm: ActionEntry = named("export.confirm")
@@ -33,12 +36,29 @@ object ExportActions:
   val SendAsk: ActionEntry = named("export.send_ask")
   val SendAgree: ActionEntry = named("export.send_agree")
   val Send: ActionEntry = named("export.send")
+  val SummaryMonth: ActionEntry = named("export.summary_month")
+  val SummaryNames: ActionEntry = named("export.summary_names")
+  val SummaryMake: ActionEntry = named("export.summary_make")
 
-  val all: Set[ActionEntry] = Set(Start, Confirm, Cancel, Summary, SendAsk, SendAgree, Send)
+  val all: Set[ActionEntry] =
+    Set(Start, Confirm, Cancel, Summary, SendAsk, SendAgree, Send, SummaryMonth, SummaryNames, SummaryMake)
 
   /** The value of `export.start`: the full archive, or the record summary of the last so many days. */
   val FullArchive: Long = 0L
   val SummaryDays: List[Long] = List(30L, 90L, 365L)
+
+  /** The value of `export.summary` from `/stats`: the period choice comes as a new message under the statistics. */
+  val FromStats: Long = 1L
+
+  /** Added to the period of `export.summary_make` when the user chose to keep the medication names. */
+  val NamesBit: Long = 1L << 32
+
+  /** A month as the value of a period button: yyyymm, clear of every number of days. */
+  def monthValue(month: YearMonth): Long = month.getYear * 100L + month.getMonthValue
+
+  def monthOf(value: Long): Option[YearMonth] =
+    val (year, month) = (value / 100, value % 100)
+    Option.when(year >= 2000 && year <= 9999 && month >= 1 && month <= 12)(YearMonth.of(year.toInt, month.toInt))
 
   private def named(name: String): ActionEntry =
     ActionRegistry.byName(name).getOrElse(throw IllegalStateException(s"action '$name' is missing from the registry"))
@@ -61,11 +81,14 @@ final class ExportMessages(codec: CallbackCodec):
         List(
           button(ExportCopy.ExportMyData, ExportActions.Start, accountId, ExportActions.FullArchive, primary = true)
         ),
-        List(button(ExportCopy.RecordSummary, ExportActions.Summary, accountId, 0L, primary = false))
+        List(button(ExportCopy.RecordSummaryPdf, ExportActions.Summary, accountId, 0L, primary = false))
       )
     )
 
-  def summaryChoice(accountId: UUID, key: String): OutboundMessage =
+  /** The period of the record summary: the last 30, 90 or 365 days, or a month of the picker. With `askNames` (discreet
+    * reminders on and the medication consent given) a period leads to the names question first.
+    */
+  def summaryChoice(accountId: UUID, key: String, askNames: Boolean): OutboundMessage =
     val labels = List(ExportCopy.Last30Days, ExportCopy.Last90Days, ExportCopy.Last12Months)
     message(
       "export.summary",
@@ -73,8 +96,45 @@ final class ExportMessages(codec: CallbackCodec):
       List(ExportCopy.summaryChoice),
       labels
         .zip(ExportActions.SummaryDays)
-        .map((label, days) => List(button(label, ExportActions.Start, accountId, days, primary = false)))
+        .map((label, days) => List(period(label, accountId, days, askNames))) :+
+        List(button(ExportCopy.PickMonth, ExportActions.SummaryMonth, accountId, 0L, primary = false))
     )
+
+  /** The months of the picker, newest first, three to a row. */
+  def monthChoice(accountId: UUID, key: String, months: List[YearMonth], askNames: Boolean): OutboundMessage =
+    message(
+      "export.summary_month",
+      key,
+      List(ExportCopy.monthChoice),
+      months
+        .map(month => period(ExportCopy.monthLabel(month), accountId, ExportActions.monthValue(month), askNames))
+        .grouped(3)
+        .toList
+    )
+
+  /** Discreet reminders are on: the file numbers the medications unless the user includes their names. */
+  def namesChoice(accountId: UUID, key: String, periodValue: Long): OutboundMessage =
+    message(
+      "export.summary_names",
+      key,
+      List(ExportCopy.namesChoice),
+      List(
+        List(button(ExportCopy.LeaveNamesOut, ExportActions.SummaryMake, accountId, periodValue, primary = true)),
+        List(
+          button(
+            ExportCopy.IncludeNames,
+            ExportActions.SummaryMake,
+            accountId,
+            periodValue + ExportActions.NamesBit,
+            primary = false
+          )
+        )
+      )
+    )
+
+  private def period(label: String, accountId: UUID, value: Long, askNames: Boolean): Choice =
+    val action = if askNames then ExportActions.SummaryNames else ExportActions.SummaryMake
+    button(label, action, accountId, value, primary = false)
 
   /** The confirmation in the chat of a request the Mini App made (BOT_UX BUX-DIV-04). */
   def confirmation(job: ExportJob): OutboundMessage =

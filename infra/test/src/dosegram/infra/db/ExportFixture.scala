@@ -34,9 +34,15 @@ import javax.sql.DataSource
   * medication with a schedule and a taken, a skipped and a missed dose, water, mood, sleep and meal entries over several
   * days, a delivery channel and its consents. `now` is the end of the recorded days.
   */
-final class ExportFixture(dataSource: DataSource, val now: Instant, val zone: ZoneId):
+final class ExportFixture(
+    dataSource: DataSource,
+    val now: Instant,
+    val zone: ZoneId,
+    val instructions: Option[String] = None,
+    val days: Int = ExportFixture.Days
+):
   private val fixtures = Fixtures(dataSource)
-  private val clock = MutableClock(now.minus(Duration.ofDays(ExportFixture.Days.toLong)))
+  private val clock = MutableClock(now.minus(Duration.ofDays(days.toLong)))
   private val tracking =
     TransactionalTracking(PgUnitOfWork(dataSource, clock, DataKeys.development), clock, IdSource.uuidV7(RandomGenerator.getDefault))
 
@@ -56,10 +62,11 @@ final class ExportFixture(dataSource: DataSource, val now: Instant, val zone: Zo
     fixtures.deliveryChannel(account, "fake", s"chat-$account", clock.now())
     val rule = Rule.FixedTimes(List(SlotGroup(Weekday.values.toList, List(HhMm.unsafe("09:00")))))
     val schedule =
-      fixtures.schedule(clock, account, medicationName, rule, zone, doseAmount = Some(BigDecimal(10)), doseUnit = Some("mg"))
+      fixtures.schedule(clock, account, medicationName, rule, zone, doseAmount = Some(BigDecimal(10)), doseUnit = Some("mg"),
+        instructions = instructions)
     val scheduleId = schedule.scheduleId
     val first = clock.now()
-    (1 to ExportFixture.Days).foreach: day =>
+    (1 to days).foreach: day =>
       val at = first.plus(Duration.ofDays(day.toLong - 1)).plus(Duration.ofHours(10))
       clock.at = at
       val status = day % 3 match

@@ -548,7 +548,7 @@ This table is the single command registry of the document set (ROADMAP conflict 
 | `/share` | Hidden | V2 | | none | Caregiver sharing (PRODUCT_SPEC section 8.16) |
 | `/paysupport` | Hidden | never, unless payments are added | | none | Registered only if payments are ever added; mandatory then `V[02 §8]` |
 
-Naming decisions: `/take` is the listed name and `/log` its alias; `/food` is the listed name and `/meal` its alias. The record summary document has no command of its own: it is requested from the Mini App or from the "Record summary" button of `/export` (VISUALS_AND_ANALYTICS section 6.20 first named a `/report` command, which does not exist).
+Naming decisions: `/take` is the listed name and `/log` its alias; `/food` is the listed name and `/meal` its alias. The record summary document has no command of its own: it is requested from the Mini App, from the "Record summary (PDF)" button of `/export` or from the same button under `/stats` (VISUALS_AND_ANALYTICS section 6.20 first named a `/report` command, which does not exist; supervisor decision, 2026-11-28, section 20.2).
 
 | ID | Requirement |
 |---|---|
@@ -1666,6 +1666,8 @@ Supervisor decision, 2026-11-27 (new-user review, finding 19 of the walk-through
 | BUX-EXP-01 | "Export my data" asks for confirmation in chat (step-up, BUX-DIV-04) and then offers "Download in the app" as the default delivery. |
 | BUX-EXP-02 | "Send the file to this chat" is offered below it and first shows `privacy.export.chat_warning`, which states that the file will contain all records and will be stored in Telegram's cloud. It needs the two-stage consent `export_to_chat` of BUX-CONS-05 each time it is used. File in chat is V1 (ROADMAP G10.4); the MVP offers the Mini App download only (ROADMAP conflict X-14). |
 | BUX-EXP-03 | When the export is ready, the bot sends one silent message with the download button; the download ticket expires 15 minutes after ready and follows the ticket rules of ARCHITECTURE section 9.7 (research 06 section 9.2). |
+
+Supervisor decision, 2026-11-28 (VISUALS DOC-01, version 2). "Record summary (PDF)" is the second button of `/export` and the last row of every `/stats` card. From `/export` the period choice (`privacy.export.summary_choice`) replaces the card; from `/stats` it is a new message under the statistics. It offers "Last 30 days", "Last 90 days", "Last 12 months" and "Pick a month"; "Pick a month" shows the current month and the eleven before it, three to a row (`privacy.export.month_choice`). With discreet reminders on and the medication consent given, a period first asks `privacy.export.names_choice` with "Leave names out" (primary) and "Include names". The tap that makes the summary is its confirmation (`privacy.export.preparing`), and the rest is the flow of BUX-EXP-01 to BUX-EXP-03. Buttons, direct mode on the account (ActionRegistry 601 to 603): `export.summary_month` (value 0), `export.summary_names` (the period: its days, or a month as `yyyymm`), `export.summary_make` (the period, plus 2^32 for the names); `export.summary` takes the value 1 from `/stats`. A month the picker does not offer, or a value that is no period, is a stale button.
 
 ### 20.3 Deletion
 

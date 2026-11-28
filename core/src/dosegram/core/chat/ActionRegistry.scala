@@ -176,7 +176,13 @@ object ActionRegistry:
     // The rhythm of the day (rhythm track, 589 to 608; supervisor decision, 2026-11-28): /stats rhythm from the 30-day
     // card, direct mode on the account, value 0; its card (VISUALS IMG-28), value 0.
     ActionEntry(589, "stats.rhythm", requiresSession = false),
-    ActionEntry(590, "stats.rhythm_image", requiresSession = false)
+    ActionEntry(590, "stats.rhythm_image", requiresSession = false),
+    // The record summary, version 2 (pdf track, 601 to 620; supervisor decision, 2026-11-28): direct mode on the
+    // account. The month picker, value 0; the names question of a period, and the request of a period with or without
+    // the names. A period's value is its days (30, 90, 365) or a month as yyyymm; the names add 2^32 (ExportActions).
+    ActionEntry(601, "export.summary_month", requiresSession = false),
+    ActionEntry(602, "export.summary_names", requiresSession = false),
+    ActionEntry(603, "export.summary_make", requiresSession = false)
   )
 
   require(entries.forall(e => e.id >= 0 && e.id <= 0xffff), "action ids are UInt16")

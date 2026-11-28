@@ -36,6 +36,35 @@ describe('Reports and export (S-14)', () => {
     expect(harness.api.exportItems[0]?.kind).toBe('record_summary_pdf');
   });
 
+  it('makes a record summary of a picked month, with no names question while discreet reminders are off', async () => {
+    const harness = createHarness();
+    const user = open(harness);
+
+    await user.click(await screen.findByLabelText('A month'));
+    const picker = screen.getByLabelText('Month') as HTMLSelectElement;
+    expect(picker.options).toHaveLength(12);
+    const second = picker.options[1]!.value;
+    await user.selectOptions(picker, second);
+    expect(screen.queryByLabelText('Include medication names')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Make record summary' }));
+
+    await screen.findByText('Waiting for your confirmation in chat');
+    expect(harness.api.exportRequests).toEqual([{ kind: 'record_summary_pdf', month: second }]);
+  });
+
+  it('with discreet reminders on, sends whether to include the medication names', async () => {
+    const harness = createHarness();
+    const settings = harness.api.tracking.notificationSettings();
+    harness.api.tracking.saveNotificationSettings({ discreet: true }, settings.version);
+    const user = open(harness);
+
+    await user.click(await screen.findByLabelText('Include medication names'));
+    await user.click(screen.getByRole('button', { name: 'Make record summary' }));
+
+    await screen.findByText('Waiting for your confirmation in chat');
+    expect(harness.api.exportRequests).toEqual([{ kind: 'record_summary_pdf', days: 90, includeNames: true }]);
+  });
+
   it('downloads a ready file with downloadFile and a ticket URL, never with the session', async () => {
     const harness = createHarness();
     const user = open(harness);

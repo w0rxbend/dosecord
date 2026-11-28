@@ -7,6 +7,7 @@ import dosegram.core.application.exports.ExportMessages
 import dosegram.core.application.exports.ExportRequests
 import dosegram.core.application.exports.ExportWorker
 import dosegram.core.application.exports.RecordSummaries
+import dosegram.core.application.exports.SummaryCharts
 import dosegram.core.application.hydration.HydrationService
 import dosegram.core.application.insights.ReportComposer
 import dosegram.core.application.insights.RollupService
@@ -264,15 +265,17 @@ final class Workers(settings: Settings, dataSource: DataSource, parts: Launch.Pa
     ()
 
   /** The export worker and its deleting job (ROADMAP G3.10): builds the confirmed exports one by one, and empties every
-    * file 15 minutes after it was ready. The record summary needs the font pack of the image settings.
+    * file 15 minutes after it was ready. The record summary needs the font pack of the image settings, and draws its
+    * charts with the process's rasteriser when it has one.
     */
   private def startExportWorker(log: String => Unit, passes: WorkerLoop)(using Ox): Unit =
+    val rollups = RollupService(uow, clock)
     val worker = ExportWorker(
       uow,
       clock,
       IdSource.uuidV7(java.security.SecureRandom()),
-      RecordSummaries(RollupService(uow, clock)),
-      PdfRecordSummaryRenderer.from(settings.render),
+      RecordSummaries(rollups, Some(SummaryCharts(StatsQueryService(rollups, clock), parts.images.cards))),
+      PdfRecordSummaryRenderer.from(settings.render, parts.images.figures),
       ExportMessages(codec),
       log
     )

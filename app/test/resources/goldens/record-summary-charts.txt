@@ -1,0 +1,119 @@
+--- page 1
+Record summary
+14 Oct 2026 to 12 Nov 2026
+This document lists entries recorded by the user in Dosegram. It is not a medical record and
+contains no medical advice or interpretation.
+Made on 12 Nov 2026 at 20:00, time zone Europe/Kyiv.
+Sections: Charts, Medications, Medication records, Sleep, Mood, Water, Food, Definitions.
+Recorded entries only. Not medical advice. Page 1 of 9
+--- page 2
+Charts
+Week at a glance
+Week 6 to 12 Nov. Medication: 3 of 7 scheduled doses recorded as taken (43%), 2 skipped, 2 not
+confirmed. Food: 7 meals logged. Mood: 7 check-in days.
+Record summary 14 Oct 2026 to 12 Nov 2026
+Recorded entries only. Not medical advice. Page 2 of 9
+--- page 3
+The month in one image
+November 2026, your month in one image. 12 of 30 days have a record. Water: 12 days. Food: 12 days.
+Sleep: 12 nights. Mood: 12 check-in days.
+Record summary 14 Oct 2026 to 12 Nov 2026
+Recorded entries only. Not medical advice. Page 3 of 9
+--- page 4
+Trends
+Trends · last 30 days · Europe/Kyiv · 14 Oct to 12 Nov
+Medication: 6 of 16 taken (38%) · skipped 5 · not confirmed 5. Previous 30 days: No data.
+Water: average 2.1 l a day. Previous 30 days: No data.
+Mood: 16 check-ins. Previous 30 days: No data.
+Sleep: 16 nights logged. Previous 30 days: No data.
+Food: 16 meals logged, 8 snacks on 16 of 30 days. Previous 30 days: No data.
+Record summary 14 Oct 2026 to 12 Nov 2026
+Recorded entries only. Not medical advice. Page 4 of 9
+--- page 5
+Two periods side by side
+Compare two periods · Europe/Kyiv
+Last month, 1 Oct to 31 Oct: days with records 4 of 31
+This month, 1 Nov to 12 Nov: days with records 12 of 12
+A month shows its figure once it has records on 14 days; fewer show those days.
+Each difference is the second period against the first.
+Doses taken of those answered: Last month records on 4 days · This month records on 12 days
+Water, a day with records: Last month records on 4 days · This month records on 12 days
+Mood, average of the days with a check-in: Last month records on 4 days · This month records on 12 days
+Record summary 14 Oct 2026 to 12 Nov 2026
+Recorded entries only. Not medical advice. Page 5 of 9
+--- page 6
+Sleep, a night with records: Last month records on 4 nights · This month records on 12 nights
+Main meals logged, a day with a meal: Last month records on 4 days · This month records on 12 days
+This compares your own days. It does not show a cause.
+The rhythm of the day
+Rhythm of the day · last 30 days · Europe/Kyiv
+14 Oct to 12 Nov: days with records 16 of 30
+An area shows its rhythm once it has records on 14 of the 30 days; fewer show those days.
+Times are the local clock times of your records.
+Doses (16 days): 6 taken, most often 05:00 to 06:00 · morning 0, afternoon 0, evening 0, night 6 · a median
+Record summary 14 Oct 2026 to 12 Nov 2026
+Recorded entries only. Not medical advice. Page 6 of 9
+--- page 7
+at the scheduled time, 9 in 10 at the scheduled time
+Water (16 days): 16 entries, most often 06:00 to 07:00 · morning 16, afternoon 0, evening 0, night 0
+Mood check-ins (16 days): 16 check-ins, most often 06:00 to 07:00 · morning 16, afternoon 0, evening 0,
+night 0
+Sleep (16 nights): usual bedtime 20:11, varied by about 5 min · usual wake time 03:00, varied by about 0
+min
+Meals (16 days): lunch around 06:00 (16), snack around 06:00 (8) · most often 06:00 to 07:00
+These are the times of your own records. They set no target and show no cause.
+Medications
+Medication Dose Schedule Status Instructions
+Canary-Cetirizine 10 mg every day 09:00 Active
+Medication records
+Canary-Cetirizine 10 mg
+Month Scheduled On time Late Skipped Not confirmed No record
+Oct 2026 6 2 0 1 1 0
+Nov 2026 12 4 0 4 4 0
+Taken: 6 of 16 resolved doses (38%).
+Record summary 14 Oct 2026 to 12 Nov 2026
+Recorded entries only. Not medical advice. Page 7 of 9
+--- page 8
+By medication, last 14 days
+30 Oct to 12 Nov. Canary-Cetirizine: 5 of 14 taken, skipped 5, not confirmed 4.
+Sleep
+Month Nights Mean length
+Oct 2026 4 Too few
+Nov 2026 12 6 h 51 min
+Mood
+Month Check-ins Days with a check-in
+Oct 2026 4 4
+Nov 2026 12 12
+Record summary 14 Oct 2026 to 12 Nov 2026
+Recorded entries only. Not medical advice. Page 8 of 9
+--- page 9
+Recorded step Check-ins
+Very pleasant 3
+Pleasant 3
+Neutral 3
+Unpleasant 4
+Very unpleasant 3
+Water
+Month Days recorded Total Mean per recorded day Goal days
+Oct 2026 4 2 500 ml Too few No goal
+Nov 2026 12 31 500 ml 2 625 ml No goal
+Food
+Month Days with a meal Meals logged Breakfast days Lunch days Dinner days
+Oct 2026 4 4 0 4 0
+Nov 2026 12 12 0 12 0
+Definitions
+Scheduled: doses a schedule planned in the period. On time and late: doses recorded as taken, inside or
+after the window of the schedule. Not confirmed: doses with no answer before the window closed. No
+record: doses of hours when reminders could not be sent.
+Taken percentage: doses taken on time or late, divided by doses taken, skipped or not confirmed. It is
+shown only when at least 5 doses count.
+Sleep: main sleep periods recorded with both times; naps are not counted. Mean length is over the nights
+recorded in the month.
+Water: the sum of the entries of each day. Days without an entry are not counted as zero.
+Mood: check-ins as recorded, on the five steps from Very unpleasant to Very pleasant.
+Food: meals logged counts every meal entry, snacks included. A breakfast, lunch or dinner day has at least
+one entry of that meal. What was eaten is not part of this summary.
+Charts: the same cards as in the chat, drawn from the same records. Each chart is followed by its figures in
+words. A chart shows a figure only when enough days are recorded, and says so when there are too few.
+Record summary 14 Oct 2026 to 12 Nov 2026
+Recorded entries only. Not medical advice. Page 9 of 9

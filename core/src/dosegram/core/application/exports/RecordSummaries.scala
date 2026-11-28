@@ -35,66 +35,90 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-/** The record summary of a period (PRODUCT_SPEC R-IMX-6, VISUALS_AND_ANALYTICS DOC-01) as a document of text: the
-  * medications with their schedules in words, the dose records by month per medication, and the monthly sleep, mood,
+/** The record summary of a period (PRODUCT_SPEC R-IMX-6, VISUALS_AND_ANALYTICS DOC-01, version 2) as a document of text
+  * and charts: a cover with the period, the time it was made and what it holds; the chat's cards over the period when
+  * `charts` are given ([[SummaryCharts]]), each followed by its text equivalent; the medications with their schedules
+  * in words; the dose records by month per medication with the strip of the last 14 days; and the monthly sleep, mood,
   * water and meal figures. Each figure comes from the same pure functions and daily rollups as the statistics of the
   * chat and the Mini App (VA-DOC-01a), read on the caller's transaction. A domain without its consent is named as not
-  * included and shows nothing (R-IDC-9). The document carries no account identifier and no interpretation.
+  * included and shows nothing (R-IDC-9). With discreet reminders on, medications are numbered instead of named and
+  * their instructions are left out, unless the user chose to include the names. The document carries no account
+  * identifier and no interpretation.
   */
-final class RecordSummaries(rollups: RollupService):
+final class RecordSummaries(rollups: RollupService, charts: Option[SummaryCharts] = None):
   import RecordSummaries.*
 
-  def document(tx: Tx, accountId: UUID, period: DateRange, zone: ZoneId, at: Instant): SummaryDocument =
+  def document(
+      tx: Tx,
+      accountId: UUID,
+      period: DateRange,
+      zone: ZoneId,
+      at: Instant,
+      withNames: Boolean = false
+  ): SummaryDocument =
     def granted(purpose: ConsentPurpose): Boolean = tx.consents.isGranted(accountId, purpose)
     val months = monthsOf(period)
-    val body = List(
+    val discreet = tx.accounts.settingsOf(accountId).exists(_.isDiscreet)
+    val medicationsShown = if granted(ConsentPurpose.Medication) then listed(tx, accountId, period) else Nil
+    val names = Names(medicationsShown, shown = withNames || !discreet)
+    val overview = charts.map(_.overview(tx, accountId, period)).filter(_.nonEmpty)
+    val areas = List(
       ExportCopy.sectionMedications -> Option.when(granted(ConsentPurpose.Medication))(
-        medications(tx, accountId, period)
+        medications(tx, names)
       ),
       ExportCopy.sectionMedicationRecords -> Option.when(granted(ConsentPurpose.Medication))(
-        doseRecords(tx, accountId, period, months)
+        doseRecords(tx, accountId, period, months, names)
       ),
       ExportCopy.sectionSleep -> Option.when(granted(ConsentPurpose.Sleep))(sleep(tx, accountId, period, months)),
       ExportCopy.sectionMood -> Option.when(granted(ConsentPurpose.Mood))(mood(tx, accountId, period, months)),
       ExportCopy.sectionWater -> Option.when(granted(ConsentPurpose.Hydration))(water(tx, accountId, period, months)),
       ExportCopy.sectionFood -> Option.when(granted(ConsentPurpose.Nutrition))(food(tx, accountId, period, months))
-    ).map((heading, blocks) =>
+    )
+    val body = (overview.map(ExportCopy.sectionCharts -> Some(_)).toList ++ areas).map((heading, blocks) =>
       SummarySection(heading, blocks.getOrElse(List(SummaryBlock.Paragraph(ExportCopy.notShownWithoutConsent))))
     )
     val definitions =
       SummarySection(ExportCopy.sectionDefinitions, ExportCopy.definitions.map(SummaryBlock.Paragraph(_)))
-    val scope = SummarySection(
-      ExportCopy.sectionScope,
-      List(
-        SummaryBlock.Paragraph(ExportCopy.scopeStatement),
-        SummaryBlock.Paragraph(ExportCopy.generated(at, zone)),
-        SummaryBlock.Paragraph(ExportCopy.includes(body.map(_.heading) :+ definitions.heading))
-      )
-    )
+    val leftOut = Option.when(!names.shown && granted(ConsentPurpose.Medication))(ExportCopy.namesLeftOut)
     SummaryDocument(
       title = ExportCopy.summaryTitle,
       period = ExportCopy.periodText(period),
       notice = ExportCopy.notMedicalAdvice,
       footer = ExportCopy.summaryTitle,
       createdAt = at,
-      sections = scope :: body ::: List(definitions)
+      sections = body ::: List(definitions),
+      cover = List(
+        ExportCopy.scopeStatement,
+        ExportCopy.generated(at, zone),
+        ExportCopy.includes(body.map(_.heading) :+ definitions.heading)
+      ) ++ leftOut,
+      language = ExportCopy.languageTag,
+      figureOmitted = ExportCopy.chartOmitted
     )
+
+  /** The medications of the file in their order, and the label of each: its name, or its number when names are left
+    * out.
+    */
+  private final case class Names(medications: List[StoredMedication], shown: Boolean):
+    private val positions = medications.map(_.id).zipWithIndex.toMap
+
+    def label(medication: StoredMedication): String =
+      if shown then medication.name else ExportCopy.item(positions.getOrElse(medication.id, medications.size) + 1)
 
   // ---------- medications ----------
 
-  private def medications(tx: Tx, accountId: UUID, period: DateRange): List[SummaryBlock] =
-    val shown = listed(tx, accountId, period)
-    if shown.isEmpty then List(SummaryBlock.Paragraph(ExportCopy.noMedications))
+  private def medications(tx: Tx, names: Names): List[SummaryBlock] =
+    if names.medications.isEmpty then List(SummaryBlock.Paragraph(ExportCopy.noMedications))
     else
-      val rows = shown.map: medication =>
+      val rows = names.medications.map: medication =>
         List(
-          medication.name,
+          names.label(medication),
           doseOf(medication).getOrElse(""),
           schedulesOf(tx, medication.id).mkString("; "),
-          statusOf(medication.status),
-          medication.instructions.getOrElse("")
-        )
-      List(SummaryBlock.Table(ExportCopy.medicationHeader, rows, numeric = Set.empty))
+          statusOf(medication.status)
+        ) ++ Option.when(names.shown)(medication.instructions.getOrElse(""))
+      val header = if names.shown then ExportCopy.medicationHeader else ExportCopy.numberedMedicationHeader
+      List(SummaryBlock.Table(header, rows, numeric = Set.empty))
 
   /** The medications that are not archived, and the archived ones that have a dose record in the period. */
   private def listed(tx: Tx, accountId: UUID, period: DateRange): List[StoredMedication] =
@@ -111,16 +135,24 @@ final class RecordSummaries(rollups: RollupService):
       .flatMap(schedule => tx.revisions.get(schedule.id, schedule.currentRevision))
       .map(revision => ruleInWords(revision.rule))
 
-  private def doseRecords(tx: Tx, accountId: UUID, period: DateRange, months: List[DateRange]): List[SummaryBlock] =
+  private def doseRecords(
+      tx: Tx,
+      accountId: UUID,
+      period: DateRange,
+      months: List[DateRange],
+      labels: Names
+  ): List[SummaryBlock] =
     val days = medicationDays(tx, accountId, period)
     val names = tx.medications.listAllForAccount(accountId).map(m => m.id -> m).toMap
     val withRecords = MedicationStats.perMedication(days.values).filterNot(_._2.isEmpty)
-    if withRecords.isEmpty then List(SummaryBlock.Paragraph(ExportCopy.noRecords))
+    val strip = charts.toList.flatMap(_.medicationStrip(tx, accountId, period, labels.medications, labels.shown))
+    if withRecords.isEmpty then SummaryBlock.Paragraph(ExportCopy.noRecords) :: strip
     else
-      withRecords.toList
-        .sortBy((id, _) => names.get(id).map(_.nameNorm).getOrElse(""))
+      val order = labels.medications.map(_.id).zipWithIndex.toMap
+      val records = withRecords.toList
+        .sortBy((id, _) => (order.getOrElse(id, Int.MaxValue), names.get(id).map(_.nameNorm).getOrElse("")))
         .flatMap: (id, total) =>
-          val title = names.get(id).map(m => (m.name :: doseOf(m).toList).mkString(" ")).getOrElse("")
+          val title = names.get(id).map(m => (labels.label(m) :: doseOf(m).toList).mkString(" ")).getOrElse("")
           val rows = months.flatMap: month =>
             val buckets = bucketsIn(days, id, month)
             Option.unless(buckets.isEmpty)(monthName(month) :: doseCounts(buckets))
@@ -133,6 +165,7 @@ final class RecordSummaries(rollups: RollupService):
             SummaryBlock.Table(ExportCopy.doseHeader, rows, numeric = Set(1, 2, 3, 4, 5, 6)),
             SummaryBlock.Paragraph(ExportCopy.taken(taken, counted, figures.adherence.shown.map(_.percent)))
           ) ++ Option.when(total.asNeeded > 0)(SummaryBlock.Paragraph(ExportCopy.asNeeded(total.asNeeded)))
+      records ++ strip
 
   private def bucketsIn(days: Map[java.time.LocalDate, MedicationDay], id: UUID, month: DateRange): DoseBuckets =
     days

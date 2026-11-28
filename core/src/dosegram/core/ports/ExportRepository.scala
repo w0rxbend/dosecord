@@ -32,7 +32,9 @@ object ExportStatus:
   def fromDb(db: String): ExportStatus =
     values.find(_.db == db).getOrElse(throw IllegalArgumentException(s"unknown export status '$db'"))
 
-/** One export of an account, without its bytes. `period` is the period of a record summary. */
+/** One export of an account, without its bytes. `period` is the period of a record summary; `withNames` says that the
+  * user chose to keep medication names in a record summary made in discreet mode (VISUALS DOC-01).
+  */
 final case class ExportJob(
     id: UUID,
     accountId: UUID,
@@ -43,7 +45,8 @@ final case class ExportJob(
     byteSize: Option[Int],
     createdAt: Instant,
     readyAt: Option[Instant],
-    expiresAt: Option[Instant]
+    expiresAt: Option[Instant],
+    withNames: Boolean = false
 )
 
 /** A new export as its request creates it. */
@@ -53,13 +56,15 @@ final case class NewExportJob(
     kind: ExportKind,
     period: Option[DateRange],
     status: ExportStatus,
-    at: Instant
+    at: Instant,
+    withNames: Boolean = false
 ):
   require(
     status == ExportStatus.AwaitingConfirmation || status == ExportStatus.Queued,
     "an export starts awaiting its confirmation or queued"
   )
   require(period.isDefined == (kind == ExportKind.RecordSummary), "a record summary, and only it, has a period")
+  require(!withNames || kind == ExportKind.RecordSummary, "only a record summary keeps medication names by choice")
 
 /** The file an export produced. `bytes` is the content as the user downloads it. */
 final case class ExportFile(fileName: String, mime: String, bytes: Array[Byte]):

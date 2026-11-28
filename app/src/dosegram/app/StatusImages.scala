@@ -116,6 +116,7 @@ import dosegram.render.resvg.ResvgConfig
 import dosegram.render.resvg.ResvgRasteriser
 import dosegram.render.resvg.ResvgWorkerPool
 import dosegram.render.svg.SvgEmitter
+import dosegram.render.svg.SvgProfile
 import dosegram.render.text.TableTextMeasurer
 import dosegram.render.text.TextFitter
 import dosegram.render.tokens.Domain
@@ -522,8 +523,9 @@ object RenderedStatusCards:
   private val fitter = TextFitter(TableTextMeasurer)
 
   /** The account's look as the renderer draws it. No name is ever drawn in the chat (L1); discreet mode is L1 with its
-    * neutral labels (VA-PV-03). `auto` follows the colour scheme the Mini App last reported, and no report is kept yet,
-    * so it is the default, dark (VISUALS section 3.3.3).
+    * neutral labels (VA-PV-03); only the record summary's look names medications (L3, VISUALS DOC-01). `auto` follows
+    * the colour scheme the Mini App last reported, and no report is kept yet, so it is the default, dark (VISUALS
+    * section 3.3.3).
     */
   private def contextOf(look: CardLook): CardContext =
     val theme = look.theme match
@@ -532,7 +534,9 @@ object RenderedStatusCards:
     val copy = Lang.current match
       case Lang.En => EnglishImageCopy
       case Lang.Uk => UkrainianImageCopy
-    CardContext(theme, if look.isDiscreet then Privacy.Discreet else Privacy.Aggregate, copy, fitter)
+    val privacy =
+      if look.isDiscreet then Privacy.Discreet else if look.isNamed then Privacy.Named else Privacy.Aggregate
+    CardContext(theme, privacy, copy, fitter)
 
   /** Theme and privacy are part of every cache key (VISUALS section 3.3.3). */
   private def keyOf(context: CardContext): String =
@@ -576,8 +580,29 @@ final class StatusImages(
     val cards: StatusCards,
     val notices: DrawingNotices = DrawingNotices(_ => ()),
     val drawing: CardDrawing = CardDrawing.unavailable,
-    val stickers: StickerSetsByVendor = StickerSetsByVendor()
+    val stickers: StickerSetsByVendor = StickerSetsByVendor(),
+    val figures: FigureDrawing = FigureDrawing.unavailable
 )
+
+/** The pictures of the record summary (VISUALS DOC-01): a laid-out card rasterised at the document zoom of the pipeline
+  * (twice the photo size, about 320 dpi across the page), inside the profile only, outside every transaction. `Left`
+  * names the kind of failure only, never SVG or rasteriser text (VA-PV-09).
+  */
+trait FigureDrawing:
+  def png(page: CardPage): Either[String, Array[Byte]]
+
+object FigureDrawing:
+
+  /** No rasteriser is wired: every chart of the record summary is its text. */
+  val unavailable: FigureDrawing = _ => Left("Unavailable")
+
+  /** The document path of research brief 04 section 7.1: zoom 2. */
+  val DocumentZoom = 2
+
+  def over(rasteriser: Rasteriser): FigureDrawing = page =>
+    val violations = SvgProfile.violations(page.svg)
+    if violations.nonEmpty then Left("OutsideProfile")
+    else rasteriser.rasterise(page.svg, DocumentZoom).map(_.toArray).left.map(_.productPrefix)
 
 /** The personal sticker sets of each vendor that has them ("My mood stickers"), attached by the adapter of that vendor
   * once it is built, because the adapter is built over the image stores. A vendor without one has no sets.
@@ -646,7 +671,14 @@ object StatusImages:
     val notices = DrawingNotices(log)
     val motions = MotionRenderer(rasteriser, motionBudgetMillis)
     val drawing = RenderedCardDrawing(CardRenderer(rasteriser), motions, stores.assets, stores.fileIds, log, notices)
-    StatusImages(stores.assets, stores.fileIds, RenderedStatusCards(), notices, drawing)
+    StatusImages(
+      stores.assets,
+      stores.fileIds,
+      RenderedStatusCards(),
+      notices,
+      drawing,
+      figures = FigureDrawing.over(rasteriser)
+    )
 
   /** The renderer the settings name, or text only without them. A binary that cannot run fails the start: a bot that
     * silently never draws is worse than one that does not start.

@@ -175,8 +175,19 @@ final class StatsQueryService(rollups: RollupService, clock: Clock):
     * the Mini App's Insights blocks. A domain without consent is absent (PRODUCT_SPEC R-IDC-9).
     */
   def trends(tx: Tx, accountId: UUID, period: TrendPeriod): Either[StatsRefusal, TrendsView] =
+    trendsEnding(tx, accountId, period, None)
+
+  /** The trends of `period` ending on `end` instead of today: the record summary of a period that ended before today
+    * (VISUALS DOC-01) draws the same blocks over its own last days.
+    */
+  def trendsEnding(
+      tx: Tx,
+      accountId: UUID,
+      period: TrendPeriod,
+      end: Option[LocalDate]
+  ): Either[StatsRefusal, TrendsView] =
     zoneOf(tx, accountId).map: zone =>
-      val today = LocalDays.dateOf(clock.now(), zone)
+      val today = end.getOrElse(LocalDays.dateOf(clock.now(), zone))
       val frame = TrendFrame.of(period, today)
       val countsOn = tx.accounts.gamificationOf(accountId)
       def granted(purpose: ConsentPurpose): Boolean = tx.consents.isGranted(accountId, purpose)
@@ -380,9 +391,13 @@ final class StatsQueryService(rollups: RollupService, clock: Clock):
     * `GET /insights/rhythm`. One row per area whose consent is active, over the last 30 local days: the days with
     * records from the same days every period reads, the clock times from the area's own live records.
     */
-  def rhythm(tx: Tx, accountId: UUID): Either[StatsRefusal, RhythmView] =
+  def rhythm(tx: Tx, accountId: UUID): Either[StatsRefusal, RhythmView] = rhythmEnding(tx, accountId, None)
+
+  /** The rhythm of the 30 local days that end on `end` instead of today, for the record summary of an earlier period.
+    */
+  def rhythmEnding(tx: Tx, accountId: UUID, end: Option[LocalDate]): Either[StatsRefusal, RhythmView] =
     zoneOf(tx, accountId).map: zone =>
-      val window = DayRhythm.window(LocalDays.dateOf(clock.now(), zone))
+      val window = DayRhythm.window(end.getOrElse(LocalDays.dateOf(clock.now(), zone)))
       def granted(purpose: ConsentPurpose): Boolean = tx.consents.isGranted(accountId, purpose)
       def records[A](purpose: ConsentPurpose)(read: => List[A]): List[A] = if granted(purpose) then read else Nil
       val days = YearSources(

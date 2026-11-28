@@ -57,7 +57,8 @@ final class PgExportRepository(conn: Connection, ids: IdSource, audit: AuditLog,
       byteSize = rs.optInt("byte_size"),
       createdAt = rs.instant("created_at"),
       readyAt = rs.optInstant("ready_at"),
-      expiresAt = rs.optInstant("expires_at")
+      expiresAt = rs.optInstant("expires_at"),
+      withNames = namesOf(params)
     )
 
   private given RowMapper[ExportFile] = rs =>
@@ -66,11 +67,11 @@ final class PgExportRepository(conn: Connection, ids: IdSource, audit: AuditLog,
 
   override def create(job: NewExportJob): ExportJob =
     val confirmedAt = Option.when(job.status == ExportStatus.Queued)(job.at)
-    val params = keys.sealText(ExportParams.forAccount(job.accountId, job.id), paramsOf(job.period))
+    val params = keys.sealText(ExportParams.forAccount(job.accountId, job.id), paramsOf(job.period, job.withNames))
     sql"""INSERT INTO export_jobs (id, account_id, kind, params_enc, status, created_at, confirmed_at)
           VALUES (${job.id}, ${job.accountId}, ${job.kind.db}, $params, ${job.status.db}, ${job.at},
                   $confirmedAt)""".execute()
-    ExportJob(job.id, job.accountId, job.kind, job.period, job.status, None, None, job.at, None, None)
+    ExportJob(job.id, job.accountId, job.kind, job.period, job.status, None, None, job.at, None, None, job.withNames)
 
   override def requestedSince(accountId: UUID, since: Instant): List[Instant] =
     sql"""SELECT created_at FROM export_jobs WHERE account_id = $accountId AND created_at > $since
@@ -202,8 +203,15 @@ final class PgExportRepository(conn: Connection, ids: IdSource, audit: AuditLog,
       rs.getInt(5)
     )
 
-  private def paramsOf(period: Option[DateRange]): String =
-    period.fold("{}")(range => ujson.write(ujson.Obj("from" -> range.start.toString, "to" -> range.end.toString)))
+  // The period of a record summary, and `names` only when the user chose to keep medication names (VISUALS DOC-01), so
+  // the parameters of every other export stay as they were.
+  private def paramsOf(period: Option[DateRange], withNames: Boolean): String =
+    period.fold("{}"): range =>
+      val fields = List("from" -> ujson.Str(range.start.toString), "to" -> ujson.Str(range.end.toString)) ++
+        Option.when(withNames)("names" -> ujson.True)
+      ujson.write(ujson.Obj.from(fields))
+
+  private def namesOf(params: String): Boolean = ujson.read(params).obj.get("names").exists(_.bool)
 
   private def periodOf(params: String): Option[DateRange] =
     val json = ujson.read(params)

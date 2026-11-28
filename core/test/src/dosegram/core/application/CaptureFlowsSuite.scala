@@ -694,7 +694,8 @@ class CaptureFlowsSuite extends munit.FunSuite:
           StatsCardCopy.MoodWeekday,
           "Month",
           "Patterns",
-          StatsCardCopy.ByMedication
+          StatsCardCopy.ByMedication,
+          ExportCopy.RecordSummaryPdf
         )
       )
 
@@ -1466,12 +1467,21 @@ class CaptureFlowsSuite extends munit.FunSuite:
       assertEquals(
         chat.rig.lastChoiceMap("Last 7 days").map(_.label),
         List("Today", "7 days", "30 days", StatsCardCopy.ShowAsImage) ++ weekCards ++
-          List("Month", "Patterns", StatsCardCopy.ByMedication)
+          List("Month", "Patterns", StatsCardCopy.ByMedication, ExportCopy.RecordSummaryPdf)
       )
       chat.rig.line("/stats today")
       assertEquals(
         chat.rig.lastChoiceMap("Today · Europe/Kyiv").map(_.label),
-        List("Today", "7 days", "30 days", StatsCardCopy.ShowAsImage, "Month", "Patterns", StatsCardCopy.ByMedication)
+        List(
+          "Today",
+          "7 days",
+          "30 days",
+          StatsCardCopy.ShowAsImage,
+          "Month",
+          "Patterns",
+          StatsCardCopy.ByMedication,
+          ExportCopy.RecordSummaryPdf
+        )
       )
       chat.rig.line("/stats 30")
       assertEquals(
@@ -1484,7 +1494,8 @@ class CaptureFlowsSuite extends munit.FunSuite:
           RhythmCopy.Rhythm,
           "Month",
           "Patterns",
-          StatsCardCopy.ByMedication
+          StatsCardCopy.ByMedication,
+          ExportCopy.RecordSummaryPdf
         )
       )
 
@@ -1575,7 +1586,8 @@ class CaptureFlowsSuite extends munit.FunSuite:
           "Настрій за днями тижня",
           "Місяць",
           "Закономірності",
-          "За ліками"
+          "За ліками",
+          "Зведення записів (PDF)"
         )
       )
       val sent = chat.rig.tapOn("Останні 7 днів", "Вода за 7 днів")

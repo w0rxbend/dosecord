@@ -14,11 +14,13 @@ import dosegram.core.domain.copy.ConsentCopy
 import dosegram.core.domain.copy.ExportCopy
 import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.ReminderCopy
+import dosegram.core.domain.insights.LocalDays
 import dosegram.core.ports.AuditChannel
 import dosegram.core.ports.AuditEvent
 import dosegram.core.ports.AuditEventType
 import dosegram.core.ports.Clock
 import dosegram.core.ports.ConsentNotice
+import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.ConsentTaps
 import dosegram.core.ports.ExportJob
 import dosegram.core.ports.ExportStatus
@@ -67,9 +69,19 @@ final class ExportChat(clock: Clock, requests: ExportRequests, messages: ExportM
 
   private def tap(turn: Turn, ref: CallbackRef): Reply =
     ActionRegistry.byId(ref.actionId) match
-      case Some(ExportActions.Start) if ref.subject == turn.accountId   => request(turn, ref.value)
+      case Some(ExportActions.Start) if ref.subject == turn.accountId   => request(turn, ref.value, withNames = false)
       case Some(ExportActions.Summary) if ref.subject == turn.accountId =>
-        turn.show(messages.summaryChoice(turn.accountId, turn.key))
+        val choice = messages.summaryChoice(turn.accountId, turn.key, asksNames(turn))
+        // From /stats the choice comes under the statistics, which stay as they were.
+        if ref.value == ExportActions.FromStats then Reply(followUps = List(choice)) else turn.show(choice)
+      case Some(ExportActions.SummaryMonth) if ref.subject == turn.accountId =>
+        val months = ExportRequests.pickableMonths(LocalDays.dateOf(clock.now(), turn.zone))
+        turn.show(messages.monthChoice(turn.accountId, turn.key, months, asksNames(turn)))
+      case Some(ExportActions.SummaryNames) if ref.subject == turn.accountId && isPeriod(ref.value) =>
+        turn.show(messages.namesChoice(turn.accountId, turn.key, ref.value))
+      case Some(ExportActions.SummaryMake) if ref.subject == turn.accountId =>
+        val names = ref.value >= ExportActions.NamesBit
+        request(turn, if names then ref.value - ExportActions.NamesBit else ref.value, names)
       case Some(ExportActions.Confirm) => onJob(turn, ref.subject)(confirm(turn, _))
       case Some(ExportActions.Cancel)  => onJob(turn, ref.subject)(cancel(turn, _))
       case Some(ExportActions.SendAsk) =>
@@ -79,12 +91,19 @@ final class ExportChat(clock: Clock, requests: ExportRequests, messages: ExportM
       case Some(ExportActions.Send) => onReadyJob(turn, ref.subject)(send(turn, _, ref.value))
       case _                        => stale
 
-  /** `export.start`: the full archive, or the record summary of the last 30, 90 or 365 days. */
-  private def request(turn: Turn, value: Long): Reply =
+  /** `export.start` and `export.summary_make`: the full archive, or the record summary of the last 30, 90 or 365 days
+    * or of a month the picker offers, with the medication names when the user chose them.
+    */
+  private def request(turn: Turn, value: Long, withNames: Boolean): Reply =
     val order =
-      if value == ExportActions.FullArchive then Right(ExportOrder.FullArchive)
-      else if ExportActions.SummaryDays.contains(value) then requests.lastDays(turn.tx, turn.accountId, value.toInt)
-      else Left(ExportRefusal.PeriodOutOfRange)
+      if value == ExportActions.FullArchive && !withNames then Right(ExportOrder.FullArchive)
+      else if ExportActions.SummaryDays.contains(value) then
+        requests.lastDays(turn.tx, turn.accountId, value.toInt, withNames)
+      else
+        ExportActions
+          .monthOf(value)
+          .toRight(ExportRefusal.PeriodOutOfRange)
+          .flatMap(requests.month(turn.tx, turn.accountId, _, withNames))
     order.flatMap(requests.fromChat(turn.tx, turn.accountId, _)) match
       case Right(_)      => turn.show(messages.text("export.preparing", turn.key, ExportCopy.preparing))
       case Left(refusal) => refused(turn, refusal)
@@ -151,6 +170,16 @@ final class ExportChat(clock: Clock, requests: ExportRequests, messages: ExportM
       else turn.show(messages.text("export.gone", turn.key, ExportCopy.gone))
 
   private def stale: Reply = toast(ReminderCopy.staleControlToast)
+
+  /** A record summary asks whether to keep the medication names only when discreet reminders would leave them out and
+    * there are medication records to name.
+    */
+  private def asksNames(turn: Turn): Boolean =
+    turn.tx.accounts.settingsOf(turn.accountId).exists(_.isDiscreet) &&
+      turn.tx.consents.isGranted(turn.accountId, ConsentPurpose.Medication)
+
+  private def isPeriod(value: Long): Boolean =
+    ExportActions.SummaryDays.contains(value) || ExportActions.monthOf(value).isDefined
 
   private def toast(text: String): Reply = Reply(toast = Some(text))
 

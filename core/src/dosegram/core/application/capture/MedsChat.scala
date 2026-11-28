@@ -12,6 +12,7 @@ import dosegram.core.ports.DoseMark
 import dosegram.core.ports.MedicationStripRow
 import dosegram.core.ports.MedicationStripView
 import dosegram.core.ports.OccurrenceOrigin
+import dosegram.core.ports.StoredMedication
 import dosegram.core.ports.StoredOccurrence
 import dosegram.core.ports.Tx
 
@@ -63,7 +64,7 @@ private[capture] final class MedsChat(parts: CaptureParts, clock: Clock, tokens:
 
   private def today(turn: Turn): LocalDate = clock.now().atZone(turn.zone).toLocalDate
 
-private[capture] object MedsChat:
+private[application] object MedsChat:
 
   /** The periods of `/stats meds`: the last 7 or 14 days, today included (VISUALS section 6.8). */
   val Periods: List[Long] = List(7L, 14L)
@@ -76,17 +77,24 @@ private[capture] object MedsChat:
   def daysOf(days: Long): Option[Int] = Option.when(Periods.contains(days))(days.toInt)
 
   /** The registry's medications over `days` ending on `today`: each day's scheduled doses in schedule order and its
-    * as-needed logs. A cancelled dose is no dose; a medication is taken as needed when its schedule says so.
+    * as-needed logs. A cancelled dose is no dose; a medication is taken as needed when its schedule says so. The record
+    * summary passes its own list of `medications`, so the strip numbers its rows as its tables do.
     */
-  def view(tx: Tx, accountId: UUID, today: LocalDate, days: Int): MedicationStripView =
+  def view(
+      tx: Tx,
+      accountId: UUID,
+      today: LocalDate,
+      days: Int,
+      medications: Option[List[StoredMedication]] = None
+  ): MedicationStripView =
     val from = today.minusDays(days.toLong - 1)
     val dates = (0 until days).toList.map(offset => from.plusDays(offset.toLong))
     val occurrences = tx.occurrences
       .listForAccountBetween(accountId, from, today)
       .filter(_.status != OccurrenceStatus.Cancelled)
       .groupBy(_.medicationId)
-    val rows = tx.medications
-      .listForAccount(accountId)
+    val rows = medications
+      .getOrElse(tx.medications.listForAccount(accountId))
       .map: medication =>
         val own = occurrences.getOrElse(medication.id, Nil).groupBy(_.localDate)
         val asNeeded = tx.schedules
