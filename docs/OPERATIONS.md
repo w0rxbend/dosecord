@@ -1554,3 +1554,108 @@ step 1 only if the database itself must go back.
 
 Not rehearsed: the upgrade and rollback above over a copy of a V27 database built by `bc9abf7` (section 28 rehearsed
 the same steps from `26b3f4a` to `9ac3b88`); a real client; the Telegram transport.
+
+## 31. Deploying `main` after the verification of 2026-11-28, fifth round, over the live V27 database
+
+This section replaces section 30 as the owner's deploy. The live bot runs `bc9abf7` (the head of section 28). The
+head of `main` at or after the commit that adds this section carries everything of section 30 and two fixes of this
+verification (supervisor decisions, 2026-11-28):
+
+- A tap whose answer is an image drawn by the report worker ("Show as image", "Water, 7 days") answers "Sent below."
+  as its picture arrives (`75ae064`). The head of section 30 answered "Nothing to change here." (BOT_UX section 4.4; section 29
+  described the intended toast, which only this fix delivers).
+- The Mini App's initial JavaScript is back under its 70 KB budget: the day detail's list words moved into the day
+  detail's own chunk (`271f631`). Nothing changes on live while the Mini App is off.
+
+There is no migration (V28, V29 and V30 stay unused), no new table, no action id (the highest stays 590), no
+environment variable, no setting, no binary and no Dockerfile change. Every step is the owner's; `<sha>` is that head
+and `<pg>` is `dosegram-live-pg`. These are the steps the rehearsal below followed, in this order:
+
+1. Back up, with the bot still running:
+   `umask 077; docker exec -u postgres <pg> pg_dump -U dosegram -d dosegram_v2 -Fc > <off-host dir>/dosegram-v27-$(date -u +%F).dump`.
+   The file has mode 600; it is the V27 restore point.
+2. `stat -c %a .live/purge-list` prints `600`, or the file does not exist. Note the number of quarantined updates:
+   `docker exec -u postgres <pg> psql -U dosegram -d dosegram_v2 -tA -c "SELECT count(*) FROM inbound_inbox WHERE status = 'quarantined';"`.
+3. Build the release next to the running one:
+   `git worktree add --detach .live/wt-<sha> <sha>`, then `(cd .live/wt-<sha> && ./mill app.assembly)`.
+4. Stop `bc9abf7` (Ctrl-C or SIGTERM to its `java` process; the log ends with `shutdown: pool closed`), then start
+   `LIVE_WT="$PWD/.live/wt-<sha>" .live/run.sh`. Its log shows 25 `sealing:` lines, each `sealed 0 value(s)`,
+   `migrate: 0 migration(s) applied, schema 27, 0 value(s) sealed, 0 key(s) rewrapped`,
+   `purge: replayed 0 deletion(s) of the purge list`, no `rollups:` line, and
+   `/healthz, /readyz and /metrics listening on 127.0.0.1:18081`.
+5. Check, read-only (`docker exec -u postgres <pg> psql -U dosegram -d dosegram_v2 -tA -c '...'`):
+   - `SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success AND version::int > 26;`
+     returns `27`;
+   - the quarantined count is that of step 2, and `curl -fsS http://127.0.0.1:18081/readyz` answers 200;
+   - `SELECT kind, status, count(*) FROM outbox_messages WHERE status <> 'sent' GROUP BY 1, 2;` (codes only): a row
+     queued or retried while the bot was down goes at its next attempt.
+6. In the chat:
+   - `/meds` lists the medications by name; no onboarding question;
+   - `/stats rhythm` (or `/stats ритм`) answers "Rhythm of the day" with one block per consented area and ends with
+     "These are the times of your own records. They set no target and show no cause."; the 30-day `/stats` card has
+     "Rhythm of the day" after "Trends";
+   - "Show as image" answers the toast "Sent below." and the picture arrives;
+   - buttons sent by `bc9abf7` still answer: "Show as image" on an old `/stats meds` sends the strip, "Pause · <name>"
+     on an old `/meds` list edits that list, Taken on an old dose card records the dose.
+7. The next Monday at 09:00 the weekly report arrives as an album of 2 images and its text; the next morning the
+   morning summary arrives with its card. See the open finding below if the weekly report does not come.
+8. Delete the old worktree only after a day of normal use.
+
+Rollback without a restore: wait until
+`SELECT count(*) FROM report_requests WHERE status IN ('queued', 'rendering');` returns 0, stop the bot and start
+`LIVE_WT="$PWD/.live/wt-bc9abf7" .live/run.sh`. It logs the same 25 `sealing:` lines with 0 values and
+`migrate: 0 migration(s) applied, schema 27`, and answers `/readyz` with 200. A "Rhythm of the day" button sent by the
+head answers "This button no longer works. Open /today."; everything else of section 30's rollback holds, and the
+"Sent below." of an image tap goes back to "Nothing to change here.". Restore the backup of step 1 only if the database
+itself must go back.
+
+Rehearsed on 2026-11-28 (verification of the fifth round, head `330d96d`, then again with `271f631`) against a throwaway
+`postgres:18-alpine` container on a free port, with a key file (`KEK_FILE`, mode 600) in a directory of mode 700, a
+purge-list path there and `ENVIRONMENT=production`. `bc9abf7`, assembled as `Main` assembles it (settings from the
+environment, the schema upgrade, the purge replay, the durable image stores and resvg 0.49.0 with `dosegram-raster`)
+with the Telegram adapter on the fake wire and a stepped clock, built a V27 database through the chat
+(`migrate: 25 migration(s) applied, schema 27`): one account in English (Europe/London) with onboarding, two
+medications with a name, a dose and instructions, water with a goal, mood, a night, a meal with words, a dose taken,
+one snoozed then skipped, one left unanswered until missed, the images consent with two cards, `/stats meds` with its
+strip, the morning summary at 08:00 and the weekly report (Monday 09:00) on, and an add-medication form left after its
+first answer; one account in Ukrainian (Europe/Kyiv) with a medication and the water consent. On Monday it drew the weekly report's
+two pages ahead, sent the 08:00 summary as text (the weekly report was due), then, with every send refused as a
+connection failure from 09:00, decided the weekly report and the 09:00 dose reminder and stopped with the album, its
+text and the reminder queued or retrying. The steps above were then followed, with
+`java -jar out/app/assembly.dest/out.jar run` on the console adapter in place of `.live/run.sh`, and the chat checks on
+the fake wire:
+
+1. `bc9abf7` answered `/readyz` with 200; the step-1 backup was written with mode 600 while it ran (a `pg_restore`
+   of it into a scratch database gave schema 27, 2 users and the 3 waiting rows); no purge list existed; nothing was
+   quarantined; SIGTERM ended it with `shutdown: pool closed`.
+2. The head logged 25 `sealing:` lines with 0 values, `migrate: 0 migration(s) applied, schema 27, 0 value(s) sealed,
+   0 key(s) rewrapped`, `purge: replayed 0 deletion(s) of the purge list`, no `rollups:` line, answered `/readyz`
+   with 200 and stopped cleanly; a second start did the same; `flyway_schema_history` held no version above 27.
+3. On the fake wire from Monday 09:00: the waiting weekly report arrived as an album of 2 images (`sendMediaGroup`,
+   both uploaded) followed by its text, and the waiting reminder named its medication; the three buttons of
+   `bc9abf7` of step 6 answered ("Sent below." with the strip, "Up to date." with the edited list, "Recorded at
+   09:20."; `330d96d` answered the first "Nothing to change here."); no onboarding question; `/meds` with both names; `/stats rhythm` and "Rhythm of the
+   day" from the 30-day `/stats` as step 6 describes them; a mood check-in, a water entry and `/today`. Tuesday: the
+   summary's card, drawn ahead, arrived with the summary (`sendPhoto`). No outbox row died, nothing was quarantined.
+4. Rollback: with no report request queued or rendering, `bc9abf7` over the upgraded database logged
+   `migrate: 0 migration(s) applied, schema 27`, answered `/readyz` with 200, answered the head's "Rhythm of the day"
+   button with the stale-button toast, then `/meds` with the names, a mood check-in with its card, `/reminders`,
+   `/stats`, a water entry and `/today`, and sent Wednesday's 08:00 summary with its card.
+5. The head again over that database: `/meds` with both names, `/stats compare`, `/stats rhythm`; a clean restart
+   answered `/readyz` with 200.
+6. A scan of every column (600) and a `pg_dump`, as text and as hex, found no medication name, instruction,
+   unfinished form answer, meal words or first name; the zone name (the positive control) was found in 9 columns and
+   26 dump lines. 68 label sets are sealed. 45 tables have forced row-level security, and `dosegram_app` without a
+   claim saw no row of `users`, `medications`, `mood_checkins`, `hydration_entries`, `sleep_episodes`, `meals`,
+   `report_requests`, `rendered_messages` or the account rows of `outbox_messages`.
+
+Steps 2 to 6 ran first with `330d96d`, then with `271f631` over the step-1 backup restored by `pg_restore` into a
+fresh `dosegram` database, with the same results except the first toast of step 3.
+
+Found by the rehearsal and open (it exists in `bc9abf7` too): with a water plan whose nudge falls at Monday 09:00 ("Every
+hour, 08:00–21:00", "Work hours, every 30 min"), the weekly report decided right after that nudge is suppressed as
+`crowded` (the 20-minute spacing of PRODUCT_SPEC section 3.2) and is not sent that week, since a report is never sent
+late (REM-16). The first seeding of this rehearsal, with the hourly plan, lost its weekly report that way; the
+rehearsal above seeded without a water plan. The owner can see whether the live account met it, codes only:
+`SELECT local_date, status, reason FROM prompt_occurrences WHERE kind = 'report_weekly' ORDER BY local_date;`.
+Not rehearsed: a real client, the Telegram transport, the step-1 backup taken off the host.
