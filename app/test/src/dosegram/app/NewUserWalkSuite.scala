@@ -318,8 +318,10 @@ class NewUserWalkSuite extends PgSuite:
     assert(lines(at + 2).endsWith(s"· $level"), s"the check-in of the day: ${lines.slice(at, at + 3)}")
     val reading = dosegram.render.blob.MoodReading(dosegram.render.blob.MoodState.captured(4, None), isEnergyGiven = false)
     val after = lines.drop(at)
-    assert(after.exists(_.endsWith(s": ${copy.moodLabel(reading)}")), s"the gallery's text equivalent: ${after.take(12)}")
-    val sentAsPhoto = photoCaptioned(after, _.endsWith(s": ${copy.moodLabel(reading)}"))
+    val label = s": ${copy.moodLabel(reading)}"
+    // A photo's caption is the text equivalent; a gallery not drawn in time is that text in brackets (ImageCopy.inPlace).
+    assert(after.exists(line => line.endsWith(label) || line.endsWith(s"$label]")), s"the gallery's text equivalent: ${after.take(12)}")
+    val sentAsPhoto = photoCaptioned(after, _.endsWith(label))
     assert(!sentAsPhoto || drawn.exists(_.contains(s">${SvgEmitter.escape(copy.galleryTitle)}<")), "the gallery was drawn")
 
   /** `/stats compare` (supervisor decision, 2026-11-28): the walk's Monday is the whole of this week, with a record in
