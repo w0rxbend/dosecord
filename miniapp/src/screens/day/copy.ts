@@ -1,4 +1,4 @@
-// The words of the day detail's edit sheets (MINI_APP S-13). They live in the lazily loaded chunk of the day detail,
+// The words of the day detail's lists and edit sheets (MINI_APP S-13). They live in the lazily loaded chunk of the day detail,
 // not in the main catalogue, so the first screen does not carry them (MINI_APP 10.2); the pair follows the account's
 // language like every other string (ROADMAP G2.22).
 import { locale } from '../../i18n/index.svelte';
@@ -31,6 +31,12 @@ const en = {
   timeRequired: 'Enter the time you took it.',
   tooEarly: 'This is more than a day before the scheduled time.',
   noteTooLong: 'Use at most 500 characters',
+  noWater: 'No water logged on this day.',
+  noMood: 'No check-in on this day.',
+  noSleep: 'No night logged for this day.',
+  noFood: 'No meal logged on this day.',
+  waterText: (text: string) => `Water, ${text}`,
+  moodText: (label: string) => `Mood, ${label}`,
 };
 
 type EditCopy = typeof en;
@@ -63,6 +69,12 @@ const uk: EditCopy = {
   timeRequired: 'Вкажіть час, коли ви прийняли.',
   tooEarly: 'Це більше ніж за добу до запланованого часу.',
   noteTooLong: 'Не більше 500 символів',
+  noWater: 'Цього дня воду не записано.',
+  noMood: 'Цього дня позначок настрою немає.',
+  noSleep: 'Для цього дня ніч не записано.',
+  noFood: 'Цього дня прийомів їжі не записано.',
+  waterText: (text: string) => `Вода, ${text}`,
+  moodText: (label: string) => `Настрій, ${label}`,
 };
 
 const catalogues: Readonly<Record<'en' | 'uk', EditCopy>> = { en, uk };

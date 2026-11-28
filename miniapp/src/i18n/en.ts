@@ -586,12 +586,6 @@ export const en = {
     loading: 'Loading the day',
     recorded: 'Recorded this day',
     nothing: 'Nothing recorded on this day.',
-    noWater: 'No water logged on this day.',
-    noMood: 'No check-in on this day.',
-    noSleep: 'No night logged for this day.',
-    noFood: 'No meal logged on this day.',
-    water: (text: string) => `Water, ${text}`,
-    mood: (label: string) => `Mood, ${label}`,
   },
 
   settings: {

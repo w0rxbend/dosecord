@@ -597,12 +597,6 @@ export const uk: Catalogue = {
     loading: 'Завантаження дня',
     recorded: 'Записано цього дня',
     nothing: 'Цього дня нічого не записано.',
-    noWater: 'Цього дня воду не записано.',
-    noMood: 'Цього дня позначок настрою немає.',
-    noSleep: 'Для цього дня ніч не записано.',
-    noFood: 'Цього дня прийомів їжі не записано.',
-    water: (text: string) => `Вода, ${text}`,
-    mood: (label: string) => `Настрій, ${label}`,
   },
 
   settings: {

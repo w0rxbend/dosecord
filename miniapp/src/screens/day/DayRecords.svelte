@@ -65,7 +65,7 @@
 
   const titleOf = (entry: Opened): string => editCopy[entry.kind];
   const summaryOf = (entry: Opened): string =>
-    entry.kind === 'water' ? en.day.water(entry.entry.text) : entry.kind === 'mood' ? en.day.mood(entry.entry.label) : entry.entry.text;
+    entry.kind === 'water' ? editCopy.waterText(entry.entry.text) : entry.kind === 'mood' ? editCopy.moodText(entry.entry.label) : entry.entry.text;
 </script>
 
 <!-- Another day, or a day opened by its date: everything recorded, in time order, each entry editable (MINI_APP 7.13). -->
@@ -73,11 +73,11 @@
   <RecordList
     id="day-water"
     title={en.today.water}
-    empty={en.day.noWater}
+    empty={editCopy.noWater}
     items={water.map((entry) => ({
       id: entry.id,
       time: entry.time,
-      text: en.day.water(entry.text),
+      text: editCopy.waterText(entry.text),
       imported: entry.imported,
       open: () => (opened = { kind: 'water', entry }),
     }))}
@@ -88,11 +88,11 @@
   <RecordList
     id="day-mood"
     title={en.log.mood}
-    empty={en.day.noMood}
+    empty={editCopy.noMood}
     items={moods.map((checkin) => ({
       id: checkin.id,
       time: checkin.time,
-      text: en.day.mood(checkin.label),
+      text: editCopy.moodText(checkin.label),
       detail: checkin.note,
       imported: checkin.imported,
       blobState: checkin.blobState,
@@ -106,7 +106,7 @@
   <RecordList
     id="day-sleep"
     title={en.log.sleep}
-    empty={en.day.noSleep}
+    empty={editCopy.noSleep}
     items={nights.map((episode) => ({
       id: episode.id,
       text: episode.text,
@@ -121,7 +121,7 @@
   <RecordList
     id="day-food"
     title={en.food.title}
-    empty={en.day.noFood}
+    empty={editCopy.noFood}
     items={meals.map((meal) => ({
       id: meal.id,
       time: meal.time,
