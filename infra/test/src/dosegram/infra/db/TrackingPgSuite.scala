@@ -177,6 +177,25 @@ class TrackingPgSuite extends PgSuite, munit.ScalaCheckSuite:
       writer.join()
     assertEquals(rig.stats.hydration(rig.account, StatsPeriod.Today).map(_.days.get(today).map(_.totalMl)), Right(Some(700)))
 
+  test("a read while the worker holds the day's key shows the day from its records, without waiting for the worker"):
+    // The 60-day report simulation on a loaded host (2026-11-28): the morning summary read yesterday while the rollup
+    // worker had claimed it and not yet committed, skipped the locked key and found no rollup: "no records".
+    val rig = Rig()
+    rig.drink(700, "held")
+    val claimed = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    ox.supervised:
+      val worker = ox.fork:
+        rig.uow.transaction: tx =>
+          assertEquals(tx.tracking.rollups.claimDirty(1000), List(RollupKey(rig.account, today, RollupDomain.Hydration)))
+          claimed.countDown()
+          release.await()
+      claimed.await()
+      val shown = rig.stats.hydration(rig.account, StatsPeriod.Today).map(_.days.get(today).map(_.totalMl))
+      release.countDown()
+      worker.join()
+      assertEquals(shown, Right(Some(700)))
+
   test("the worker step drains the queue and leaves the rollups a rebuild would leave"):
     val rig = Rig()
     rig.on(2) { rig.drink(700, "w1"); rig.feel(2, "m1", Some(4)) }

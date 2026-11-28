@@ -23,6 +23,11 @@ trait RollupRepository:
   /** Takes the dirty keys of one account and domain inside the range, for a read that must not show a stale day. */
   def claimDirtyIn(accountId: UUID, domain: RollupDomain, range: DateRange): List[LocalDate]
 
+  /** The days of one account and domain inside the range that are still queued as this transaction sees them: after
+    * [[claimDirtyIn]], the ones another transaction holds (the worker between its claim and its commit).
+    */
+  def dirtyIn(accountId: UUID, domain: RollupDomain, range: DateRange): List[LocalDate]
+
   /** Stores the recomputed metrics of a key, replacing what was there. */
   def put(key: RollupKey, metrics: RollupMetrics, computedAt: Instant): Unit
 

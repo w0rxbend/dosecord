@@ -39,6 +39,19 @@ final class RollupService(uow: UnitOfWork, clock: Clock):
   def refresh(tx: Tx, accountId: UUID, domain: RollupDomain, range: DateRange): Unit =
     recompute(tx, accountId, domain, tx.tracking.rollups.claimDirtyIn(accountId, domain, range))
 
+  /** The rollups of the range as a read must show them: the dirty days it can take are recomputed and stored, and a day
+    * another transaction holds (the worker between its claim and its commit) is computed from its source rows for this
+    * read only, without waiting for that transaction.
+    */
+  def days(tx: Tx, accountId: UUID, domain: RollupDomain, range: DateRange): Map[LocalDate, RollupMetrics] =
+    refresh(tx, accountId, domain, range)
+    val stored = tx.tracking.rollups.list(accountId, domain, range)
+    tx.tracking.rollups.dirtyIn(accountId, domain, range) match
+      case Nil  => stored
+      case held =>
+        val fresh = source(tx, accountId, domain, DateRange.between(held.head, held.last))
+        held.foldLeft(stored)((days, date) => fresh.get(date).fold(days - date)(days.updated(date, _)))
+
   /** Recomputes every day of the range from its source rows, whatever is stored. */
   def rebuild(accountId: UUID, domain: RollupDomain, range: DateRange): Unit =
     uow.transaction: tx =>

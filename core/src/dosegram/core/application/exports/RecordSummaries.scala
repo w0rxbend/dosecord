@@ -146,9 +146,8 @@ final class RecordSummaries(rollups: RollupService):
       .map(_.toString)
 
   private def medicationDays(tx: Tx, accountId: UUID, period: DateRange): Map[java.time.LocalDate, MedicationDay] =
-    rollups.refresh(tx, accountId, RollupDomain.Medication, period)
-    tx.tracking.rollups
-      .list(accountId, RollupDomain.Medication, period)
+    rollups
+      .days(tx, accountId, RollupDomain.Medication, period)
       .collect { case (date, RollupMetrics.Medication(day)) => date -> day }
 
   // ---------- sleep, mood, water ----------
@@ -182,9 +181,8 @@ final class RecordSummaries(rollups: RollupService):
       )
 
   private def water(tx: Tx, accountId: UUID, period: DateRange, months: List[DateRange]): List[SummaryBlock] =
-    rollups.refresh(tx, accountId, RollupDomain.Hydration, period)
-    val days: Map[java.time.LocalDate, HydrationDay] = tx.tracking.rollups
-      .list(accountId, RollupDomain.Hydration, period)
+    val days: Map[java.time.LocalDate, HydrationDay] = rollups
+      .days(tx, accountId, RollupDomain.Hydration, period)
       .collect { case (date, RollupMetrics.Hydration(day)) => date -> day }
     if days.isEmpty then List(SummaryBlock.Paragraph(ExportCopy.noRecords))
     else
@@ -204,9 +202,8 @@ final class RecordSummaries(rollups: RollupService):
 
   // The meal counts of the statistics (MealStats over the nutrition rollup); never the words of a meal.
   private def food(tx: Tx, accountId: UUID, period: DateRange, months: List[DateRange]): List[SummaryBlock] =
-    rollups.refresh(tx, accountId, RollupDomain.Nutrition, period)
-    val days: Map[java.time.LocalDate, MealDay] = tx.tracking.rollups
-      .list(accountId, RollupDomain.Nutrition, period)
+    val days: Map[java.time.LocalDate, MealDay] = rollups
+      .days(tx, accountId, RollupDomain.Nutrition, period)
       .collect { case (date, RollupMetrics.Nutrition(day)) => date -> day }
     if !days.values.exists(_.meals > 0) then List(SummaryBlock.Paragraph(ExportCopy.noRecords))
     else

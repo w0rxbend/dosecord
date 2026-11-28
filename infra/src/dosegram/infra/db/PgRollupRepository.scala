@@ -48,6 +48,12 @@ final class PgRollupRepository(conn: Connection) extends RollupRepository:
             AND d.domain = claimed.domain
           RETURNING d.local_date""".query[LocalDate]()
 
+  override def dirtyIn(accountId: UUID, domain: RollupDomain, range: DateRange): List[LocalDate] =
+    sql"""SELECT local_date FROM rollup_dirty
+          WHERE account_id = $accountId AND domain = ${domain.dbValue}
+            AND local_date >= ${range.start} AND local_date <= ${range.end}
+          ORDER BY local_date""".query[LocalDate]()
+
   override def put(key: RollupKey, metrics: RollupMetrics, computedAt: Instant): Unit =
     sql"""INSERT INTO daily_rollups (account_id, local_date, domain, metrics, rollup_version, computed_at)
           VALUES (${key.accountId}, ${key.localDate}, ${key.domain.dbValue},

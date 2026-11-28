@@ -204,6 +204,11 @@ final class InMemoryTracking(zones: Map[UUID, ZoneId]) extends TrackingRepositor
       dirty --= claimed
       claimed.map(_.localDate)
 
+    override def dirtyIn(accountId: UUID, domain: RollupDomain, range: DateRange): List[LocalDate] =
+      dirty.filter(key => key.accountId == accountId && key.domain == domain && range.contains(key.localDate))
+        .toList
+        .map(_.localDate)
+
     override def put(key: RollupKey, metrics: RollupMetrics, computedAt: Instant): Unit = stored(key) = metrics
 
     override def remove(key: RollupKey): Unit = stored -= key

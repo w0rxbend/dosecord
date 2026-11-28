@@ -570,9 +570,8 @@ final class StatsQueryService(rollups: RollupService, clock: Clock):
     ).flatten.toMap
 
   private def mealDays(tx: Tx, accountId: UUID, range: DateRange): Map[LocalDate, MealDay] =
-    rollups.refresh(tx, accountId, RollupDomain.Nutrition, range)
-    tx.tracking.rollups
-      .list(accountId, RollupDomain.Nutrition, range)
+    rollups
+      .days(tx, accountId, RollupDomain.Nutrition, range)
       .collect { case (date, RollupMetrics.Nutrition(day)) => date -> day }
 
   // Sleep has no rollup: a sleep day holds one night, read straight from the episodes.
@@ -583,9 +582,8 @@ final class StatsQueryService(rollups: RollupService, clock: Clock):
     MedicationStats.period(medicationDays(tx, accountId, range), dosesOf(tx, accountId, zone, range), range)
 
   private def medicationDays(tx: Tx, accountId: UUID, range: DateRange): Map[LocalDate, MedicationDay] =
-    rollups.refresh(tx, accountId, RollupDomain.Medication, range)
-    tx.tracking.rollups
-      .list(accountId, RollupDomain.Medication, range)
+    rollups
+      .days(tx, accountId, RollupDomain.Medication, range)
       .collect { case (date, RollupMetrics.Medication(day)) => date -> day }
 
   /** The single doses attributed to the days of the range: the samples of the delay statistics. */
@@ -596,15 +594,13 @@ final class StatsQueryService(rollups: RollupService, clock: Clock):
       .filter(input => MedicationStats.dayOf(input, zone).exists(range.contains))
 
   private def hydrationDays(tx: Tx, accountId: UUID, range: DateRange): Map[LocalDate, HydrationDay] =
-    rollups.refresh(tx, accountId, RollupDomain.Hydration, range)
-    tx.tracking.rollups
-      .list(accountId, RollupDomain.Hydration, range)
+    rollups
+      .days(tx, accountId, RollupDomain.Hydration, range)
       .collect { case (date, RollupMetrics.Hydration(day)) => date -> day }
 
   private def moodDays(tx: Tx, accountId: UUID, range: DateRange): Map[LocalDate, MoodDay] =
-    rollups.refresh(tx, accountId, RollupDomain.Mood, range)
-    tx.tracking.rollups
-      .list(accountId, RollupDomain.Mood, range)
+    rollups
+      .days(tx, accountId, RollupDomain.Mood, range)
       .collect { case (date, RollupMetrics.Mood(day)) => date -> day }
 end StatsQueryService
 
