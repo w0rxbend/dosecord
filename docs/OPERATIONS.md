@@ -1504,3 +1504,53 @@ environment variable, no setting, no binary and no Dockerfile change: the steps 
 
 In the chat, besides step 5 of section 28: a tap on "7 days" of the seven-day `/stats` card shows "Up to date.",
 "Show as image" shows "Sent below." as the picture arrives, and "Snooze 10m" on a closed dose shows a toast. Rollback without a restore: as in section 28, to `26b3f4a`; the toasts above go with the head.
+
+## 30. Deploying `main` after the integration of 2026-11-28, fifth round, over the live V27 database
+
+This section replaces section 29 as the owner's deploy. The live bot runs `bc9abf7` (the head of section 28; its
+code is that of `9ac3b88`). The head of `main` at or after the commit that adds this section carries the fixes of
+section 29 and two merged tracks: the rhythm of the day (`40d5498`) and the corrections of past entries in the Mini
+App (`eeeed2f`). There is no migration (V28, V29 and V30 stay unused), no new table, no
+environment variable, no setting, no binary and no Dockerfile change. Every step is the owner's; `<sha>` is that head
+and `<pg>` is `dosegram-live-pg`.
+
+1. Back up as in step 1 of section 26 (the V27 restore point), and note the quarantined count as in its step 2.
+2. Build the release next to the running one as in step 3 of section 26:
+   `git worktree add --detach .live/wt-<sha> <sha>`, then `(cd .live/wt-<sha> && ./mill app.assembly)`. The
+   container image, if used instead, also carries the new Mini App bundle.
+3. Stop `bc9abf7` as in step 5 of section 26 and start `LIVE_WT="$PWD/.live/wt-<sha>" .live/run.sh`. The log shows
+   what step 3 of section 28 lists: 25 `sealing:` lines with 0 values, `migrate: 0 migration(s) applied, schema 27,
+   0 value(s) sealed, 0 key(s) rewrapped`, `purge: replayed 0 deletion(s) of the purge list`, no `rollups:` line,
+   and the health listener on `127.0.0.1:18081`.
+4. Check, read-only, as in step 6 of section 26: no version above 27 in `flyway_schema_history`, the quarantined
+   count unchanged, `/readyz` 200.
+5. In the chat, besides step 5 of section 28 and the changes of section 29:
+   - `/stats rhythm` (or `/stats ритм`) answers "Rhythm of the day" for the last 30 days, one block per consented
+     area (water and mood by hour and quarter of the day, doses taken by hour, the usual bedtime and wake time, each
+     meal type's usual time), an area with fewer than 14 days of records showing only its recorded days, and ends
+     with the sentence that the times set no target and show no cause; the `/stats` usage line names it;
+   - the 30-day `/stats` card has "Rhythm of the day" after "Trends";
+   - "Show as image" on it sends the card IMG-28 (with the images consent; without it the consent card, and after
+     the consent the rhythm card), its text equivalent when resvg or the font pack is missing;
+   - buttons sent by `bc9abf7` still answer (as in step 7 of section 26).
+6. Nothing changes on the Mini App while it is off (`MINIAPP_ENABLED` unset): `GET /api/v1/insights/rhythm`, the
+   Rhythm tab, the `PATCH` and `restorations` routes of water, mood, sleep and meals, the `corrected` dose action
+   and the day detail's edit sheets are reached only after `docs/DEPLOY_MINIAPP.md`. Mood notes are written only from
+   the Mini App, so no live row gains a `note_enc` value until it is on. The existing `DELETE` routes of the Mini App
+   now also write `record.updated` audit rows.
+7. Delete the old worktree only after a day of normal use.
+
+Rollback without a restore: wait until
+`SELECT count(*) FROM report_requests WHERE status IN ('queued', 'rendering');` returns 0, stop the bot and start
+`LIVE_WT="$PWD/.live/wt-bc9abf7" .live/run.sh`. It logs `migrate: 0 migration(s) applied, schema 27` and answers
+`/readyz` with 200. The rhythm buttons (action ids 589 and 590) sent by the head carry ids `bc9abf7` does not know and
+are answered with the stale-button toast. An images consent card sent by the head for the rhythm card carries
+`Pending(7, 28)`; `bc9abf7` reads kind 7 with argument 28 as the daily summary image (`Pending.statsImageOf`, by
+reading its code; not exercised), so its "Confirm" shows that card in place of IMG-28. The toasts of section 29 go
+with the head. An entry corrected in the Mini App stays corrected: the old row is voided (`voided_at`, as a delete voids
+it) and the new one names it in `supersedes_id`, columns `bc9abf7` already has (no Mini App runs on live, so none
+exists there). Restore the backup of
+step 1 only if the database itself must go back.
+
+Not rehearsed: the upgrade and rollback above over a copy of a V27 database built by `bc9abf7` (section 28 rehearsed
+the same steps from `26b3f4a` to `9ac3b88`); a real client; the Telegram transport.

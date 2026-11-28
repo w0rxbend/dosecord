@@ -39,8 +39,7 @@ engine, and they govern nothing.
 
 ## Current entry point
 
-State of `main` on 2026-11-28 (`096b74f` and the docs after it), after
-fifteen rounds of parallel tracks were merged and wired together (the
+State of `main` on 2026-11-28 (`eeeed2f` and the docs after it), after sixteen rounds of parallel tracks were merged and wired together (the
 ninth: the new-user review and trends with the share builder, no
 migration; the tenth: chat analytics, V23, and image round 4; the
 eleventh: image round 5 and the Mini App go-live rehearsal, no
@@ -48,7 +47,9 @@ migration; the twelfth: analytics round 6, V26, and the animated mood
 blob, V25; the thirteenth: the settings hub in chat and the mood
 stickers, no migration; the fourteenth: the year in the Mini App and
 images drawn ahead of their send time, no migration; the fifteenth: two
-periods compared and the native Mini App, no migration), plus the fixes of the verifications of 2026-11-14 (V13),
+periods compared and the native Mini App, no migration; the sixteenth:
+the rhythm of the day and corrections of past entries in the Mini App,
+no migration), plus the fixes of the verifications of 2026-11-14 (V13),
 2026-11-15 (V18) and 2026-11-27, and V22 (sealed file ids and export
 parameters), and V24 (the order of an answer's messages, 2026-11-28),
 and the leftovers of the verification of 2026-11-28 and of `9ac3b88`
@@ -56,11 +57,11 @@ and the leftovers of the verification of 2026-11-28 and of `9ac3b88`
 The migrations are V1 to V19 and V22 to V27, 25 files
 (`scripts/check-frozen-migrations.sh` prints `25 migrations unchanged
 (V1 to V19, V22 to V27)`); V20 and V21 must never be added; V28 to V30
-were assigned to the fifteenth round's tracks and stay unused, so the
-next migration is V28; the highest action id in use is 578. The live
-database is at V27 and runs `26b3f4a` (the deploy of
-`docs/OPERATIONS.md` section 26); section 29 is the owner's deploy of
-the head, with no migration (it replaces section 28; sections 8 to 27
+were assigned to the sixteenth round's tracks and stay unused, so the
+next migration is V28; the highest action id in use is 590. The live
+database is at V27 and runs `bc9abf7` (the deploy of
+`docs/OPERATIONS.md` section 28); section 30 is the owner's deploy of
+the head, with no migration (it replaces section 29; sections 8 to 28
 the earlier parts). The Mini App
 is off on live; `docs/DEPLOY_MINIAPP.md` is the owner's switch to turn
 it on.
@@ -218,6 +219,16 @@ Appendix B and its status notes are the record; this is the short form.
   Insights period or Year tab in CloudStorage, saves the meal sheet on
   MainButton, confirms leaving changed forms, and offers quick actions on
   Today (the dose due now, the default vessel, a mood check-in).
+- Rhythm of the day and corrections (2026-11-28): `/stats rhythm` (also
+  "Rhythm of the day" on the 30-day `/stats`; action ids 589, 590) shows
+  when in the local day each consented area's records fall over 30 days,
+  per area behind the 14-day gate, with the card IMG-28 and
+  `GET /insights/rhythm` from one source (`StatsQueryService.rhythm`), the
+  Rhythm tab of Insights. The Mini App's day detail changes and deletes
+  past water entries, check-ins (with a sealed note), nights and meals,
+  with Undo (`PATCH` and `restorations` routes), and corrects a dose's
+  taken time (`corrected`); each change supersedes the old row, requeues
+  its rollups and writes `record.updated` with field names only.
 - Consent: `/start` asks the two-stage consent for the one domain the user
   chose before the account exists. Without the `medication` consent no
   medication command, button or API route records or shows anything, and
@@ -352,7 +363,7 @@ Useful next, in this order:
     unknown-op row goes 30 minutes after it fell due, without it.
 16. What the fourteenth round left open (ROADMAP Appendix B,
     integration of 2026-11-28, third round): the deploy of the head
-    (OPERATIONS section 29, which replaces section 28; CI is green again
+    (OPERATIONS section 30, which replaces section 29; CI is green again
     since `88aedce`); of G4.7
     the pixel goldens inside the production image, the seeded one-pixel
     change and the contact-sheet review by another reviewer; of VA-PS-08
@@ -383,6 +394,26 @@ Useful next, in this order:
     1.5 s watchdog firing before the mediator's check, a stall of the test
     JVM, and stayed unreproduced in 54 loaded runs; live sends of the
     every-tap toasts (`tap.*`, BOT_UX section 4.4).
+18. What the sixteenth round left open (ROADMAP Appendix B,
+    integration of 2026-11-28, fifth round): the deploy of the head
+    (OPERATIONS section 30); live sends of `/stats rhythm`, its button
+    and IMG-28; IMG-28's contact-sheet review by another reviewer; a
+    PERFORMANCE.md probe for `GET /insights/rhythm`; `/stats rhythm`
+    absent from the "What's new" note; of the corrections the live check
+    once the Mini App is on (OA-8, LS-6), the note on the check-in screen
+    itself, mood tags, moving a water entry to another day in the sheet,
+    cursor paging of the history (G9.11), the field-level merge of
+    MA-CONC-4, a mood-note canary in `ProductionPathSuite`, and the
+    `import_job_id` lost by restoring an imported entry; initial
+    JavaScript at 69.96 of the 70 KB budget; `InsightsScreen.svelte` at
+    197 of the 200-line component rule; the native-speaker review of the
+    new Ukrainian copy. In the first full test run of the edits merge,
+    on a host loaded by other sessions (load average up to 39 on 16
+    cores), the retired-key tap of `ProductionPathSuite` got no
+    stale-button toast within 60 s and the Ukrainian `NewUserWalkSuite`
+    summary came without its daily card; both suites were green alone
+    and in the next full run (cause not proven; the 1.5 s watchdog and
+    the card deadline are wall-clock bounds a stalled JVM misses).
 
 ## Agent workflow
 
