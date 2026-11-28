@@ -158,7 +158,31 @@ final class CrossAccountSuite extends ApiSuite:
     // Dose answers (ROADMAP G3.7).
     "actOnOccurrence" -> (w =>
       post(s"/api/v1/occurrences/${ownerDoseId}/actions", ujson.Obj("kind" -> "taken"), w.strangerToken, newKey())
-    )
+    ),
+    // The corrections of the day detail (MINI_APP S-13): a change and the Undo of a delete.
+    "updateHydrationEntry" -> (w =>
+      patch(s"/api/v1/hydration/entries/${w.waterId}", ujson.Obj("amountMl" -> 321, "occurredAt" -> ApiSuite.T0.toString), w.strangerToken, newKey())
+    ),
+    "restoreHydrationEntry" -> (w =>
+      post(s"/api/v1/hydration/entries/${w.waterId}/restorations", ujson.Obj(), w.strangerToken, newKey())
+    ),
+    "updateMoodCheckin" -> (w =>
+      patch(s"/api/v1/mood/checkins/${w.checkinId}", ujson.Obj("valence" -> 1, "note" -> "Private"), w.strangerToken, newKey())
+    ),
+    "restoreMoodCheckin" -> (w => post(s"/api/v1/mood/checkins/${w.checkinId}/restorations", ujson.Obj(), w.strangerToken, newKey())),
+    "updateSleepEpisode" -> (w =>
+      patch(
+        s"/api/v1/sleep/episodes/${w.nightId}",
+        ujson.Obj("onsetAt" -> ApiSuite.T0.minusSeconds(30000).toString, "wakeAt" -> ApiSuite.T0.minusSeconds(3600).toString),
+        w.strangerToken,
+        newKey()
+      )
+    ),
+    "restoreSleepEpisode" -> (w => post(s"/api/v1/sleep/episodes/${w.nightId}/restorations", ujson.Obj(), w.strangerToken, newKey())),
+    "updateMeal" -> (w =>
+      patch(s"/api/v1/meals/$mealId", ujson.Obj("mealType" -> "dinner", "occurredAt" -> ApiSuite.T0.toString), w.strangerToken, newKey())
+    ),
+    "restoreMeal" -> (w => post(s"/api/v1/meals/$mealId/restorations", ujson.Obj(), w.strangerToken, newKey()))
   )
 
   cases.foreach: (route, request) =>

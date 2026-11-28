@@ -53,7 +53,9 @@ export interface TodayView {
 
 export type OccurrenceAction =
   | { readonly kind: 'taken' | 'skipped' | 'undo' }
-  | { readonly kind: 'snoozed'; readonly minutes: number };
+  | { readonly kind: 'snoozed'; readonly minutes: number }
+  /** A resolved dose recorded as taken at the instant the person gave; never a time the app made up (R-INT-7). */
+  | { readonly kind: 'corrected'; readonly effectiveAt: string };
 
 export interface OccurrenceActionResult {
   readonly occurrence: Occurrence;
@@ -590,6 +592,8 @@ export interface MoodCheckin {
   readonly label: string;
   readonly blobState: string;
   readonly imported?: boolean;
+  /** The person's own words; only in the list of a range and in the answer to a change (MA-MOOD-6). */
+  readonly note?: string;
 }
 
 export interface MoodCheckinInput {
@@ -712,6 +716,29 @@ export interface MealInput {
   readonly description?: string;
   /** The meal this one replaces (an edit). */
   readonly supersedes?: string;
+}
+
+/** The corrections of the day detail (MINI_APP S-13): each replaces the entry by a new one; instants are ISO 8601. */
+export interface WaterChange {
+  readonly amountMl: number;
+  readonly occurredAt: string;
+}
+
+export interface MoodChange {
+  readonly valence: number;
+  /** Absent or blank for no note. */
+  readonly note?: string;
+}
+
+export interface SleepChange {
+  readonly onsetAt: string;
+  readonly wakeAt: string;
+}
+
+export interface MealChange {
+  readonly mealType: MealKind;
+  readonly occurredAt: string;
+  readonly description?: string;
 }
 
 /** Which planned main meals a day has; `planned` is 0 when the person plans none (a count, never a rate). */

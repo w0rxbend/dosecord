@@ -128,6 +128,11 @@ final class PgSleepRepository(conn: Connection, keys: KeyService) extends SleepR
     sql"""UPDATE sleep_episodes SET voided_at = $now, void_reason = ${reason.dbValue}
           WHERE id = $id AND account_id = $accountId AND voided_at IS NULL""".execute() == 1
 
+  override def episodeSupersededBy(accountId: UUID, id: UUID): Boolean =
+    sql"""SELECT EXISTS (SELECT 1 FROM sleep_episodes WHERE account_id = $accountId AND supersedes_id = $id)"""
+      .queryOne[Boolean]()
+      .contains(true)
+
   override def liveEpisodes(accountId: UUID, range: DateRange): List[SleepEpisode] =
     sql"""SELECT id, account_id, tz, source, client_key, supersedes_id, kind, onset_at, wake_at, tz_onset, tier,
                  origin, onset_source, wake_source, confidence, quality, created_at, voided_at

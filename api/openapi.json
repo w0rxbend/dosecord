@@ -1669,6 +1669,77 @@
             ]
           }
         ]
+      },
+      "patch" : {
+        "description" : "The entry is replaced by a new one that names it; an entry changed or deleted elsewhere answers `not_found`, an imported one `imported`.",
+        "operationId" : "updateHydrationEntry",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "name" : "Idempotency-Key",
+            "in" : "header",
+            "description" : "A UUID made when the user saves or taps Undo; required",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HydrationEntryChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HydrationLogged"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "httpAuth" : [
+            ]
+          }
+        ]
       }
     },
     "/api/v1/hydration/settings" : {
@@ -2128,6 +2199,77 @@
             ]
           }
         ]
+      },
+      "patch" : {
+        "description" : "The entry is replaced by a new one that names it; an entry changed or deleted elsewhere answers `not_found`, an imported one `imported`.",
+        "operationId" : "updateMoodCheckin",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "name" : "Idempotency-Key",
+            "in" : "header",
+            "description" : "A UUID made when the user saves or taps Undo; required",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MoodCheckinChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MoodRecordedView"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "httpAuth" : [
+            ]
+          }
+        ]
       }
     },
     "/api/v1/mood/summary" : {
@@ -2342,6 +2484,77 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/SleepStatusView"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "httpAuth" : [
+            ]
+          }
+        ]
+      },
+      "patch" : {
+        "description" : "The entry is replaced by a new one that names it; an entry changed or deleted elsewhere answers `not_found`, an imported one `imported`.",
+        "operationId" : "updateSleepEpisode",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "name" : "Idempotency-Key",
+            "in" : "header",
+            "description" : "A UUID made when the user saves or taps Undo; required",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SleepEpisodeChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SleepEpisodeView"
                 }
               }
             }
@@ -3685,6 +3898,77 @@
             ]
           }
         ]
+      },
+      "patch" : {
+        "description" : "The entry is replaced by a new one that names it; an entry changed or deleted elsewhere answers `not_found`, an imported one `imported`.",
+        "operationId" : "updateMeal",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "name" : "Idempotency-Key",
+            "in" : "header",
+            "description" : "A UUID made when the user saves or taps Undo; required",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MealChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MealRecordedView"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "httpAuth" : [
+            ]
+          }
+        ]
       }
     },
     "/api/v1/nutrition/summary" : {
@@ -4903,7 +5187,7 @@
     },
     "/api/v1/occurrences/{id}/actions" : {
       "post" : {
-        "description" : "Taken, skipped, snoozed or undo, through the use case the chat's buttons use; the reminder in the chat is closed through the outbox. A dose answered elsewhere first answers `already_resolved` with its state.",
+        "description" : "Taken, skipped, snoozed, undo, or corrected with the time the user gave, through the use case the chat's buttons use; the reminder in the chat is closed through the outbox. A dose answered elsewhere first answers `already_resolved` with its state.",
         "operationId" : "actOnOccurrence",
         "parameters" : [
           {
@@ -5110,6 +5394,258 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ReportCardDelivery"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "httpAuth" : [
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/hydration/entries/{id}/restorations" : {
+      "post" : {
+        "description" : "The Undo of a delete: an entry deleted less than 15 minutes ago comes back as a new entry that names it.",
+        "operationId" : "restoreHydrationEntry",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "name" : "Idempotency-Key",
+            "in" : "header",
+            "description" : "A UUID made when the user saves or taps Undo; required",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HydrationLogged"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "httpAuth" : [
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/mood/checkins/{id}/restorations" : {
+      "post" : {
+        "description" : "The Undo of a delete: an entry deleted less than 15 minutes ago comes back as a new entry that names it.",
+        "operationId" : "restoreMoodCheckin",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "name" : "Idempotency-Key",
+            "in" : "header",
+            "description" : "A UUID made when the user saves or taps Undo; required",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MoodRecordedView"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "httpAuth" : [
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/sleep/episodes/{id}/restorations" : {
+      "post" : {
+        "description" : "The Undo of a delete: an entry deleted less than 15 minutes ago comes back as a new entry that names it.",
+        "operationId" : "restoreSleepEpisode",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "name" : "Idempotency-Key",
+            "in" : "header",
+            "description" : "A UUID made when the user saves or taps Undo; required",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SleepEpisodeView"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "httpAuth" : [
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/meals/{id}/restorations" : {
+      "post" : {
+        "description" : "The Undo of a delete: an entry deleted less than 15 minutes ago comes back as a new entry that names it.",
+        "operationId" : "restoreMeal",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          {
+            "name" : "Idempotency-Key",
+            "in" : "header",
+            "description" : "A UUID made when the user saves or taps Undo; required",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MealRecordedView"
                 }
               }
             }
@@ -6020,6 +6556,24 @@
             "items" : {
               "$ref" : "#/components/schemas/HydrationEntryView"
             }
+          }
+        }
+      },
+      "HydrationEntryChange" : {
+        "title" : "HydrationEntryChange",
+        "type" : "object",
+        "required" : [
+          "amountMl",
+          "occurredAt"
+        ],
+        "properties" : {
+          "amountMl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "occurredAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -7220,6 +7774,26 @@
           }
         }
       },
+      "MealChange" : {
+        "title" : "MealChange",
+        "type" : "object",
+        "required" : [
+          "mealType",
+          "occurredAt"
+        ],
+        "properties" : {
+          "mealType" : {
+            "$ref" : "#/components/schemas/MealKind"
+          },
+          "occurredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "description" : {
+            "type" : "string"
+          }
+        }
+      },
       "MealEntryInput" : {
         "title" : "MealEntryInput",
         "type" : "object",
@@ -7578,6 +8152,22 @@
           }
         }
       },
+      "MoodCheckinChange" : {
+        "title" : "MoodCheckinChange",
+        "type" : "object",
+        "required" : [
+          "valence"
+        ],
+        "properties" : {
+          "valence" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "note" : {
+            "type" : "string"
+          }
+        }
+      },
       "MoodCheckinInput" : {
         "title" : "MoodCheckinInput",
         "type" : "object",
@@ -7640,6 +8230,9 @@
           },
           "imported" : {
             "type" : "boolean"
+          },
+          "note" : {
+            "type" : "string"
           }
         }
       },
@@ -8012,6 +8605,10 @@
           "minutes" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "effectiveAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -9078,6 +9675,24 @@
           "awake",
           "going_to_sleep"
         ]
+      },
+      "SleepEpisodeChange" : {
+        "title" : "SleepEpisodeChange",
+        "type" : "object",
+        "required" : [
+          "onsetAt",
+          "wakeAt"
+        ],
+        "properties" : {
+          "onsetAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "wakeAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "SleepEpisodeInput" : {
         "title" : "SleepEpisodeInput",

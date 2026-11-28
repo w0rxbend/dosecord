@@ -176,11 +176,19 @@ export function createHttpApi(config: HttpApiConfig): HttpApi {
   const range = (from: string, to: string) => `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
   const versionTag = (version: number) => ({ 'If-Match': `"v${version}"` });
   const id = encodeURIComponent;
+  // The corrections of the day detail: a change of an entry, and the Undo of a delete (MINI_APP S-13).
+  const edit = <T>(path: string, body: object, key: string) => request<T>(path, { method: 'PATCH', body, headers: command(key) });
+  const restore = <T>(path: string, key: string) => request<T>(`${path}/restorations`, { method: 'POST', headers: command(key) });
 
   const client: ApiClient = {
     today: async (date) => toTodayView(await request<Wire['DayView']>(date ? `days/${id(date)}` : 'today')),
     actOnOccurrence: async (occurrenceId, action, key) => {
-      const body: Wire['OccurrenceActionInput'] = action.kind === 'snoozed' ? { kind: action.kind, minutes: action.minutes } : { kind: action.kind };
+      const body: Wire['OccurrenceActionInput'] =
+        action.kind === 'snoozed'
+          ? { kind: action.kind, minutes: action.minutes }
+          : action.kind === 'corrected'
+            ? { kind: action.kind, effectiveAt: action.effectiveAt }
+            : { kind: action.kind };
       const path = `occurrences/${id(occurrenceId)}/actions`;
       return toOccurrenceActionResult(await request<Wire['OccurrenceActionResult']>(path, { method: 'POST', body, headers: command(key) }), undefined);
     },
@@ -225,6 +233,14 @@ export function createHttpApi(config: HttpApiConfig): HttpApi {
     },
     removeSleep: async (episodeId) =>
       toSleepStatus(await request<Wire['SleepStatusView']>(`sleep/episodes/${id(episodeId)}`, { method: 'DELETE' })),
+    changeWater: (entryId, input, key) => edit(`hydration/entries/${id(entryId)}`, input, key),
+    restoreWater: (entryId, key) => restore(`hydration/entries/${id(entryId)}`, key),
+    changeCheckin: (checkinId, input, key) => edit(`mood/checkins/${id(checkinId)}`, input, key),
+    restoreCheckin: (checkinId, key) => restore(`mood/checkins/${id(checkinId)}`, key),
+    changeSleep: (episodeId, input, key) => edit(`sleep/episodes/${id(episodeId)}`, input, key),
+    restoreSleep: (episodeId, key) => restore(`sleep/episodes/${id(episodeId)}`, key),
+    changeMeal: async (mealId, input, key) => toMealRecorded(await edit(`meals/${id(mealId)}`, input, key)),
+    restoreMeal: async (mealId, key) => toMealRecorded(await restore(`meals/${id(mealId)}`, key)),
     sleepCheckIn: async (kind, key) => {
       const body: Wire['SleepCheckinInput'] = { kind };
       return toSleepStatus(

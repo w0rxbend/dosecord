@@ -20,6 +20,9 @@ object HydrationBounds:
   val DefaultPresetsMl: List[Int] = List(200, 300, 500)
   val UndoWindow: Duration = Duration.ofMinutes(15)
 
+  /** How far ahead of the clock a corrected time may lie: the user's clock and the server's differ by a little. */
+  val FutureSkew: Duration = Duration.ofMinutes(5)
+
   /** One US fluid ounce in millilitres (PRODUCT_SPEC R-HYD-1). */
   val MillilitresPerFluidOunce: BigDecimal = BigDecimal("29.5735")
 
@@ -66,7 +69,8 @@ object WaterAmount:
     else Left(AmountOutOfBounds)
 
 /** One immutable drink entry (ARCHITECTURE section 10.6). `localDate` and `zone` are fixed when the entry is made: a
-  * later change of the account zone does not move it to another day (R-HYD-4).
+  * later change of the account zone does not move it to another day (R-HYD-4). A correction is a new entry that names
+  * the one it replaces in `supersedesId`.
   */
 final case class HydrationEntry(
     id: UUID,
@@ -78,7 +82,8 @@ final case class HydrationEntry(
     source: EntrySource,
     clientKey: Option[String],
     createdAt: Instant,
-    voidedAt: Option[Instant]
+    voidedAt: Option[Instant],
+    supersedesId: Option[UUID] = None
 ):
   def isLive: Boolean = voidedAt.isEmpty
 

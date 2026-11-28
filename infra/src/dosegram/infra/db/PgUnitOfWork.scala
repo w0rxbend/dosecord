@@ -116,7 +116,7 @@ final class PgUnitOfWork(dataSource: DataSource, clock: Clock, keys: DataKeys) e
     override lazy val consents: ConsentLedger = PgConsentLedger(conn, consentEventIds, auditLog, reads)
     override lazy val tracking: TrackingRepositories = new TrackingRepositories:
       override lazy val hydration: HydrationRepository = PgHydrationRepository(conn)
-      override lazy val mood: MoodRepository = PgMoodRepository(conn)
+      override lazy val mood: MoodRepository = PgMoodRepository(conn, keyService)
       override lazy val rollups: RollupRepository = PgRollupRepository(conn)
       override lazy val doseHistory: DoseHistoryRepository = PgDoseHistoryRepository(conn)
       override lazy val sleep: SleepRepository = PgSleepRepository(conn, keyService)

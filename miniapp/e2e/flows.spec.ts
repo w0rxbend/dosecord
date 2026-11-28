@@ -168,6 +168,36 @@ test('log water from the deep link: the amount is recorded, shown, and counted i
   await expect(page.getByRole('heading', { level: 1, name: 'Day' })).toBeVisible();
   await expect(page).toHaveURL(/\/app\/insights\/history\/\d{8}$/);
 
+  // The day detail corrects a past entry (MINI_APP S-13): the water just added is changed and deleted, each with
+  // Undo, through the real backend. In this test, not its own: the session exchange allows six launches a minute.
+  // The change replaces the entry by a new one (PATCH, once per key), and Undo puts the old amount back.
+  await water.getByRole('button', { name: /^\d\d:\d\d Water, / }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Water entry' });
+  await sheet.getByLabel('Amount, ml').fill('321');
+  const changed = page.waitForResponse((r) => /\/api\/v1\/hydration\/entries\/[^/]+$/.test(r.url()) && r.request().method() === 'PATCH');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  const change = await changed;
+  expect(change.status()).toBe(200);
+  expect(change.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(page.getByText('Entry changed')).toBeVisible();
+  await expect(water.getByText('Water, 321 ml')).toBeVisible();
+  const undone = page.waitForResponse((r) => /\/api\/v1\/hydration\/entries\/[^/]+$/.test(r.url()) && r.request().method() === 'PATCH');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect((await undone).status()).toBe(200);
+  await expect(water.getByText('Water, 321 ml')).toHaveCount(0);
+
+  // The delete voids it, and Undo brings it back as a new entry.
+  await water.getByRole('button', { name: /^\d\d:\d\d Water, / }).first().click();
+  const deleted = page.waitForResponse((r) => /\/api\/v1\/hydration\/entries\/[^/]+$/.test(r.url()) && r.request().method() === 'DELETE');
+  await page.getByRole('dialog', { name: 'Water entry' }).getByRole('button', { name: 'Delete' }).click();
+  expect((await deleted).status()).toBe(200);
+  await expect(page.getByText('Entry deleted')).toBeVisible();
+  const restored = page.waitForResponse((r) => /\/restorations$/.test(r.url()));
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect((await restored).status()).toBe(200);
+  await expect(page.getByText('Entry back')).toBeVisible();
+  await expect(water.getByRole('button', { name: /^\d\d:\d\d Water, / }).first()).toBeVisible();
+
   // Two taps on one amount, then the check-in screen through the router. Two pending rows of one amount in one minute
   // once shared a key, and the keyed list failed the screen. The reload after the first tap is held until the second
   // tap, so the second pending row is added beside the first. In this test, not its own: the session exchange allows

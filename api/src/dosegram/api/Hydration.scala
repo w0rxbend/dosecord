@@ -1,7 +1,9 @@
 package dosegram.api
 
+import dosegram.core.application.hydration.ChangeWater
 import dosegram.core.application.hydration.LogWater
 import dosegram.core.application.hydration.WaterDayView
+import dosegram.core.application.hydration.WaterLogged
 import dosegram.core.domain.EntryDay
 import dosegram.core.domain.EntrySource
 import dosegram.core.domain.copy.WaterCopy
@@ -19,7 +21,8 @@ import java.util.UUID
 
 /** The hydration resources (ARCHITECTURE section 9.5): entries, the user's own goal and quick-add amounts, and the days
   * of a range. Every call goes through the hydration use cases, which refuse without the `hydration` consent, so a
-  * route neither shows nor stores anything before it (API-19). Entries are never updated: a delete voids one.
+  * route neither shows nor stores anything before it (API-19). Entries are never updated in place: a change replaces
+  * one by a new entry that names it, a delete voids one, and both are audited by code only.
   */
 final class Hydration(uow: UnitOfWork, tracking: TrackingUseCases):
   import Hydration.*
@@ -42,11 +45,52 @@ final class Hydration(uow: UnitOfWork, tracking: TrackingUseCases):
 
   /** Voids an entry of any age and answers with its day. A second delete changes nothing and answers the same. */
   def remove(accountId: UUID, entryId: UUID): Either[ApiFailure, HydrationDayView] =
-    uow
-      .transactionAs(accountId)(tracking.hydration.delete(_, accountId, entryId))
-      .left
-      .map(Refusals.of)
-      .map(removed => dayView(removed.day))
+    uow.transactionAs(accountId): tx =>
+      tracking.hydration
+        .delete(tx, accountId, entryId)
+        .left
+        .map(Refusals.of)
+        .map: removed =>
+          if removed.changed then EntryEdits.audit(tx, accountId, AuditObject, entryId, "delete")
+          dayView(removed.day)
+
+  /** Corrects the amount and the time of an entry of any age (PRODUCT_SPEC R-HYD-12). `key` makes it once. */
+  def change(
+      accountId: UUID,
+      entryId: UUID,
+      key: UUID,
+      input: HydrationEntryChange
+  ): Either[ApiFailure, HydrationLogged] =
+    for
+      amount <- WaterAmount.ofMillilitres(input.amountMl).left.map(_ => ApiFailure.invalid("amountMl", "out_of_range"))
+      command = ChangeWater(accountId, entryId, amount, input.occurredAt, EntrySource.MiniApp, s"api:$key")
+      changed <- uow.transactionAs(accountId): tx =>
+        for
+          original <- EntryEdits.editable(todayOf(tx, accountId), tx.tracking.hydration.get(accountId, entryId))(
+            _.source
+          )
+          done <- tracking.hydration.change(tx, command).left.map(Refusals.of)
+        yield
+          if !done.replayed then
+            val fields = original.toList.flatMap: before =>
+              EntryEdits.changed(
+                ("amount_ml", before.amount.millilitres, done.entry.amount.millilitres),
+                ("occurred_at", before.occurredAt, done.entry.occurredAt)
+              )
+            EntryEdits.audit(tx, accountId, AuditObject, done.entry.id, "update", fields)
+          done
+    yield logged(changed)
+
+  /** The Undo of a delete: the entry deleted less than 15 minutes ago comes back. `key` makes it once. */
+  def restore(accountId: UUID, entryId: UUID, key: UUID): Either[ApiFailure, HydrationLogged] =
+    uow.transactionAs(accountId): tx =>
+      tracking.hydration
+        .restore(tx, accountId, entryId, s"api:$key")
+        .left
+        .map(Refusals.of)
+        .map: done =>
+          if !done.replayed then EntryEdits.audit(tx, accountId, AuditObject, done.entry.id, "restore")
+          logged(done)
 
   def settings(accountId: UUID): Either[ApiFailure, HydrationSettings] =
     uow.transactionAs(accountId)(settingsIn(_, accountId))
@@ -108,6 +152,10 @@ final class Hydration(uow: UnitOfWork, tracking: TrackingUseCases):
 
 object Hydration:
   private val DefaultSummaryDays = 7
+  private val AuditObject = "hydration_entry"
+
+  private def logged(done: WaterLogged): HydrationLogged =
+    HydrationLogged(entryView(done.entry), dayView(done.day), goalReachedNow = false)
 
   val Limits: HydrationLimits = HydrationLimits(
     entryMinMl = HydrationBounds.MinEntryMl,

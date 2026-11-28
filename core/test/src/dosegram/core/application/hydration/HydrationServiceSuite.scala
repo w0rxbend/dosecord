@@ -221,4 +221,48 @@ class HydrationServiceSuite extends munit.ScalaCheckSuite:
         assertEquals(view.recorded, expected.get(view.date), clue(day))
       }
     }
+
+  // ---------- corrections from the day detail (MINI_APP S-13) ----------
+
+  private def change(rig: Rig, entryId: UUID, millilitres: Int, at: Instant, key: String) =
+    rig.service.change(
+      rig.tx,
+      ChangeWater(account, entryId, WaterAmount.ofMillilitres(millilitres).toOption.get, at, EntrySource.MiniApp, key)
+    )
+
+  test("a correction replaces the entry by one that names it, on the day of its own time, once per key"):
+    val rig = Rig()
+    val original = rig.log(250, "k1").entry
+    val yesterdayEvening = Instant.parse("2026-06-14T17:00:00Z")
+    val changed = change(rig, original.id, 400, yesterdayEvening, "edit-1").toOption.get
+    assertEquals(changed.entry.supersedesId, Some(original.id))
+    assertEquals((changed.entry.localDate, changed.entry.zone), (today.minusDays(1), kyiv))
+    assertEquals(changed.day.recorded.map(_.totalMl), Some(400))
+    assertEquals(rig.service.day(rig.tx, account, EntryDay.Today).toOption.get.recorded, None)
+    assert(rig.tables.entries(original.id).voidedAt.isDefined, "the old entry stays, voided")
+    assert(change(rig, original.id, 400, yesterdayEvening, "edit-1").toOption.get.replayed)
+    assertEquals(change(rig, original.id, 500, noon, "edit-2"), Left(HydrationRefusal.UnknownEntry))
+
+  test("a correction to a time ahead of the clock, or of another account's entry, changes nothing"):
+    val rig = Rig()
+    val original = rig.log(250, "k1").entry
+    assertEquals(change(rig, original.id, 250, noon.plus(Duration.ofHours(1)), "e1"), Left(HydrationRefusal.InFuture))
+    val foreign = rig.log(250, "k2", owner = stranger).entry
+    assertEquals(change(rig, foreign.id, 300, noon, "e2"), Left(HydrationRefusal.UnknownEntry))
+    assert(rig.tables.entries.values.forall(_.isLive))
+
+  test("a deleted entry comes back once, with its amount, time and source, until 15 minutes have passed"):
+    val rig = Rig()
+    val original = rig.log(250, "k1").entry
+    assert(rig.service.delete(rig.tx, account, original.id).isRight)
+    val back = rig.service.restore(rig.tx, account, original.id, "undo-1").toOption.get
+    assertEquals((back.entry.amount, back.entry.occurredAt, back.entry.source), (original.amount, original.occurredAt, original.source))
+    assertEquals(back.entry.supersedesId, Some(original.id))
+    assert(rig.service.restore(rig.tx, account, original.id, "undo-1").toOption.get.replayed)
+    assertEquals(rig.service.restore(rig.tx, account, original.id, "undo-2"), Left(HydrationRefusal.UnknownEntry))
+    assertEquals(rig.service.restore(rig.tx, account, back.entry.id, "undo-3"), Left(HydrationRefusal.UnknownEntry))
+    val late = rig.log(300, "k2").entry
+    assert(rig.service.delete(rig.tx, account, late.id).isRight)
+    rig.clock.advance(Duration.ofMinutes(16))
+    assertEquals(rig.service.restore(rig.tx, account, late.id, "undo-4"), Left(HydrationRefusal.UndoWindowPassed))
 end HydrationServiceSuite

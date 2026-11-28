@@ -76,6 +76,9 @@ final class InMemorySleep extends SleepRepository:
         true
       case None => false
 
+  override def episodeSupersededBy(accountId: UUID, id: UUID): Boolean =
+    episodes.values.exists(episode => episode.accountId == accountId && episode.supersedesId.contains(id))
+
   override def liveEpisodes(accountId: UUID, range: DateRange): List[SleepEpisode] =
     ofAccount(accountId).filter(episode => range.contains(episode.sleepDay))
 

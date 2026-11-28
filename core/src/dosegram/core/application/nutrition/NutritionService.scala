@@ -113,22 +113,30 @@ final class NutritionService(clock: Clock, ids: IdSource):
           val changed = tx.tracking.meals.void(accountId, mealId, reason, now)
           Right(MealRemoved(dayView(tx, accountId, meal.localDate, meal.zone), changed))
 
-  /** Brings back a meal deleted less than 15 minutes ago as a new entry with its type, words and time (the Undo of a
-    * delete in chat). `clientKey` makes a second tap restore it once.
+  /** Brings back a meal deleted less than 15 minutes ago as a new entry with its type, words, time and source, which
+    * names the deleted one (the Undo of a delete in chat and in the Mini App). `clientKey` makes a second tap restore
+    * it once, and a meal already back changes nothing.
     */
   def restore(tx: Tx, accountId: UUID, mealId: UUID, clientKey: String): Either[MealRefusal, MealRecorded] =
     consented(tx, accountId): _ =>
-      tx.tracking.meals.get(accountId, mealId) match
-        case None                      => Left(MealRefusal.UnknownMeal)
-        case Some(meal) if meal.isLive => Left(MealRefusal.UnknownMeal)
-        case Some(meal)
-            if meal.voidedAt.exists(at => Duration.between(at, clock.now()).compareTo(MealBounds.UndoWindow) > 0) =>
-          Left(MealRefusal.UndoWindowPassed)
-        case Some(meal) =>
-          log(
-            tx,
-            LogMeal(accountId, MealInput(meal.mealType, meal.text, Some(meal.occurredAt)), EntrySource.Bot, clientKey)
-          )
+      val now = clock.now()
+      tx.tracking.meals.findByClientKey(accountId, clientKey) match
+        case Some(existing) => Right(recorded(tx, existing, replayed = true))
+        case None           =>
+          tx.tracking.meals.get(accountId, mealId) match
+            case Some(meal) if !meal.isLive && !tx.tracking.meals.supersededBy(accountId, mealId) =>
+              if meal.voidedAt.exists(at => Duration.between(at, now).compareTo(MealBounds.UndoWindow) > 0) then
+                Left(MealRefusal.UndoWindowPassed)
+              else
+                val copy = meal.copy(
+                  id = ids.next(now),
+                  clientKey = Some(clientKey),
+                  supersedesId = Some(meal.id),
+                  createdAt = now,
+                  voidedAt = None
+                )
+                Right(store(tx, copy))
+            case _ => Left(MealRefusal.UnknownMeal)
 
   /** The latest live meals of the last seven days, newest first: the ones the chat can change. */
   def latest(tx: Tx, accountId: UUID, limit: Int): Either[MealRefusal, List[MealEntry]] =

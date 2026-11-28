@@ -95,7 +95,16 @@ final class OpenApiSuite extends munit.FunSuite:
     "POST /api/v1/occurrences/{id}/actions",
     "GET /api/v1/report-cards",
     "GET /api/v1/report-cards/{kind}/preview",
-    "POST /api/v1/report-cards/{kind}/deliveries"
+    "POST /api/v1/report-cards/{kind}/deliveries",
+    // The corrections of the day detail (MINI_APP S-13; supervisor decision, 2026-11-28).
+    "PATCH /api/v1/hydration/entries/{id}",
+    "POST /api/v1/hydration/entries/{id}/restorations",
+    "PATCH /api/v1/mood/checkins/{id}",
+    "POST /api/v1/mood/checkins/{id}/restorations",
+    "PATCH /api/v1/sleep/episodes/{id}",
+    "POST /api/v1/sleep/episodes/{id}/restorations",
+    "PATCH /api/v1/meals/{id}",
+    "POST /api/v1/meals/{id}/restorations"
   )
 
   private val document = ujson.read(OpenApiDocument.json)

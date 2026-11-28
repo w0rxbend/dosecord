@@ -12,6 +12,9 @@ import { OCCURRENCE_SEEDS, SNOOZE_CHOICES_MINUTES, type OccurrenceSeed } from '.
 import { addDays, formatDate, toTime } from './dates';
 
 const LATE_AFTER_MINUTES = 60;
+
+/** The wall-clock minute of an instant the app sent (forms/instant). */
+const minuteOfInstant = (instant: string): number => Number(instant.slice(11, 13)) * 60 + Number(instant.slice(14, 16));
 const MISSED_AFTER_MINUTES = 240;
 
 type Source = 'chat' | 'app';
@@ -76,6 +79,12 @@ export class MockDay {
     const record = this.find(id);
     if (!record) return null;
     const resolvedIn = record.resolution?.source;
+    if (action.kind === 'corrected') {
+      // A correction applies to a resolved dose only, at the time the person gave (ADR-012).
+      if (!record.resolution) return { occurrence: toOccurrence(record, now), refusal: 'correction_needed' };
+      record.resolution = { kind: 'taken', atMinute: minuteOfInstant(action.effectiveAt), source: 'app' };
+      return { occurrence: toOccurrence(record, now) };
+    }
     if (action.kind === 'undo') {
       record.resolution = undefined;
       record.snoozedUntil = undefined;
@@ -115,18 +124,51 @@ function frame(date: LocalDate, today: LocalDate) {
   };
 }
 
-/** Another day than today: the plan for a future day, a settled record for a past one. */
-export function otherDay(date: LocalDate, today: LocalDate, withOccurrences: boolean): TodayView {
-  const future = date > today;
-  const seeds = withOccurrences ? OCCURRENCE_SEEDS : [];
-  const occurrences = seeds.map((seed): Occurrence => ({
-    id: `${seed.id}-${date}`,
+/**
+ * A correction of a dose of a past day: the taken time the person gave, kept by occurrence id so the day shows it when
+ * it is read again.
+ */
+export function correctPastDose(corrections: Map<string, number>, id: string, action: OccurrenceAction, date: LocalDate): OccurrenceActionResult | null {
+  const seed = OCCURRENCE_SEEDS.find((candidate) => `${candidate.id}-${date}` === id);
+  if (!seed || action.kind !== 'corrected') return null;
+  corrections.set(id, minuteOfInstant(action.effectiveAt));
+  return { occurrence: pastOccurrence(seed, date, corrections) };
+}
+
+function pastOccurrence(seed: OccurrenceSeed, date: LocalDate, corrections: ReadonlyMap<string, number>): Occurrence {
+  const id = `${seed.id}-${date}`;
+  return {
+    id,
     medicationName: seed.medicationName,
     doseText: seed.doseText,
     scheduledTime: toTime(seed.scheduledMinute),
     snoozeChoicesMinutes: SNOOZE_CHOICES_MINUTES,
-    ...(future ? { state: 'pending' } : { state: 'taken', resolvedTime: toTime(seed.scheduledMinute + 4) }),
-  }));
+    state: 'taken',
+    resolvedTime: toTime(corrections.get(id) ?? seed.scheduledMinute + 4),
+  };
+}
+
+/** Another day than today: the plan for a future day, a settled record for a past one. */
+export function otherDay(
+  date: LocalDate,
+  today: LocalDate,
+  withOccurrences: boolean,
+  corrections: ReadonlyMap<string, number> = new Map(),
+): TodayView {
+  const future = date > today;
+  const seeds = withOccurrences ? OCCURRENCE_SEEDS : [];
+  const occurrences = seeds.map((seed): Occurrence =>
+    future
+      ? {
+          id: `${seed.id}-${date}`,
+          medicationName: seed.medicationName,
+          doseText: seed.doseText,
+          scheduledTime: toTime(seed.scheduledMinute),
+          snoozeChoicesMinutes: SNOOZE_CHOICES_MINUTES,
+          state: 'pending',
+        }
+      : pastOccurrence(seed, date, corrections),
+  );
   return {
     ...frame(date, today),
     occurrences,

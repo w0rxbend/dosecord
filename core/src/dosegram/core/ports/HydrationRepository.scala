@@ -26,6 +26,9 @@ trait HydrationRepository:
     */
   def void(accountId: UUID, id: UUID, reason: VoidReason, now: Instant): Boolean
 
+  /** Whether an entry names `id` as the one it replaces: a corrected or restored entry has a successor. */
+  def supersededBy(accountId: UUID, id: UUID): Boolean
+
   /** The entries that count toward totals, with a local date inside the range, oldest first. */
   def listLive(accountId: UUID, range: DateRange): List[HydrationEntry]
 

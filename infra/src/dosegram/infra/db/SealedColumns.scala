@@ -191,6 +191,16 @@ object SealedColumns:
   val ImportPayload: SealedColumn =
     SealedColumn("import_staging", "payload", "payload_enc", "id", SealOwner.AccountOf("t.account_id"))
 
+  /** The note of a mood check-in (MINI_APP MA-MOOD-6, supervisor decision, 2026-11-28). The baseline made `note_enc`
+    * and no plaintext column, so like [[ImportPayload]] it is in none of the lists the backfill reads; the archive
+    * opens it under the name `note` ([[openedOnly]]).
+    */
+  val MoodNote: SealedColumn =
+    SealedColumn("mood_checkins", "note", "note_enc", "id", SealOwner.AccountOf("t.account_id"))
+
+  /** The sealed columns that never had a plaintext column, which the archive opens into a column of their own. */
+  val openedOnly: List[SealedColumn] = List(MoodNote)
+
   /** Every sealed column, in the order of V11. */
   val all: List[SealedColumn] = List(
     MedicationName,

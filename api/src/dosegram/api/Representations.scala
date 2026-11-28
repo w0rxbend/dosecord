@@ -266,9 +266,13 @@ final case class DoseOccurrence(
       Schema
 
 /** An answer to a dose from the Mini App (`POST /occurrences/{id}/actions`, ROADMAP G3.7): `taken`, `skipped`,
-  * `snoozed` with one of the occurrence's `snoozeChoicesMinutes`, or `undo` of the last answer within its window.
+  * `snoozed` with one of the occurrence's `snoozeChoicesMinutes`, `undo` of the last answer within its window, or
+  * `corrected` with the `effectiveAt` the user gave: a resolved dose recorded as taken at that time (ADR-012,
+  * PRODUCT_SPEC R-INT-7). The server never supplies a taken time the user did not give.
   */
-final case class OccurrenceActionInput(kind: String, minutes: Option[Int] = None) derives ReadWriter, Schema
+final case class OccurrenceActionInput(kind: String, minutes: Option[Int] = None, effectiveAt: Option[Instant] = None)
+    derives ReadWriter,
+      Schema
 
 /** The occurrence after an answer, in the state the server holds. `outcome` is `recorded`, `already_resolved` (the dose
   * was answered first elsewhere, MINI_APP MA-TODAY-3; `resolvedIn` names where: `chat` or `app`) or `refused`

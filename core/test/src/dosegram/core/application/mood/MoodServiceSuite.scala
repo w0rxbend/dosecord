@@ -8,6 +8,7 @@ import dosegram.core.application.TrackingTxDouble
 import dosegram.core.domain.EntryDay
 import dosegram.core.domain.EntrySource
 import dosegram.core.domain.mood.Energy
+import dosegram.core.domain.mood.MoodNote
 import dosegram.core.domain.mood.Valence
 import dosegram.core.ports.ConsentPurpose
 
@@ -152,4 +153,39 @@ class MoodServiceSuite extends munit.FunSuite:
     assertEquals(rig.service.dayOn(rig.tx, account, today.minusDays(9)).map(_.recorded), Right(None))
     val off = Rig(FakeConsent(Set(account -> ConsentPurpose.Hydration)))
     assertEquals(off.service.dayOn(off.tx, account, today), Left(MoodRefusal.ConsentMissing))
+
+  // ---------- corrections from the day detail (MINI_APP S-13) ----------
+
+  private def note(text: String): Option[MoodNote] = MoodNote.of(text).toOption.flatten
+
+  test("a correction keeps the time, energy and tags, takes the valence and note given, and names the old row"):
+    val rig = Rig()
+    val original = rig.checkIn(2, "k1", Some(4)).checkin
+    val command = ChangeCheckin(account, original.id, Valence.of(5).get, note("After the walk"), EntrySource.MiniApp, "e1")
+    val changed = rig.service.change(rig.tx, command).toOption.get
+    assertEquals((changed.checkin.valence.step, changed.checkin.energy), (5, original.energy))
+    assertEquals((changed.checkin.occurredAt, changed.checkin.supersedesId), (original.occurredAt, Some(original.id)))
+    assertEquals(rig.service.noteOf(rig.tx, changed.checkin), note("After the walk"))
+    assert(rig.service.change(rig.tx, command).toOption.get.replayed)
+    assertEquals(rig.service.change(rig.tx, command.copy(clientKey = "e2")), Left(MoodRefusal.UnknownCheckin))
+
+  test("the energy step and the Undo of a delete carry the note to the row that replaces the old one"):
+    val rig = Rig()
+    val original = rig.checkIn(3, "k1").checkin
+    val noted = rig.service
+      .change(rig.tx, ChangeCheckin(account, original.id, Valence.of(3).get, note("Rain"), EntrySource.MiniApp, "e1"))
+      .toOption
+      .get
+    val energised = rig.service.setEnergy(rig.tx, SetEnergy(account, noted.checkin.id, Energy.of(2).get, "en1")).toOption.get
+    assertEquals(rig.service.noteOf(rig.tx, energised.checkin), note("Rain"))
+    assert(rig.service.delete(rig.tx, account, energised.checkin.id).isRight)
+    val back = rig.service.restore(rig.tx, account, energised.checkin.id, "undo-1").toOption.get
+    assertEquals(rig.service.noteOf(rig.tx, back.checkin), note("Rain"))
+    assertEquals(rig.service.restore(rig.tx, account, energised.checkin.id, "undo-2"), Left(MoodRefusal.UnknownCheckin))
+
+  test("a note is 1 to 500 characters after trimming, and blank is none"):
+    assertEquals(MoodNote.of("   "), Right(None))
+    assertEquals(MoodNote.of(" a ").map(_.map(_.value)), Right(Some("a")))
+    assert(MoodNote.of("x" * 500).isRight)
+    assert(MoodNote.of("x" * 501).isLeft)
 end MoodServiceSuite

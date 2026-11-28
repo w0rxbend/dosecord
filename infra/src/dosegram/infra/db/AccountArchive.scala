@@ -47,12 +47,17 @@ object AccountArchive:
     baseTables(conn).flatMap: (table, hasOwner) =>
       selectOf(table, hasOwner).map(select => opened(query(conn, table, select, accountId, zone), keys, accountId))
 
-  /** `table` with each sealed value opened into its plaintext column, and without the sealed and lookup columns. */
+  /** `table` with each sealed value opened into its plaintext column, and without the sealed and lookup columns. A
+    * sealed column that never had a plaintext column ([[SealedColumns.openedOnly]]) is opened into a text column of its
+    * own name, added after the others.
+    */
   private def opened(table: ArchivedTable, keys: KeyService, accountId: UUID): ArchivedTable =
     val sealedHere =
-      (SealedColumns.all ++ SealedColumns.chatState ++ SealedColumns.handles).filter(_.table == table.name)
+      (SealedColumns.all ++ SealedColumns.chatState ++ SealedColumns.handles ++ SealedColumns.openedOnly)
+        .filter(_.table == table.name)
     val hidden = sealedHere.flatMap(column => column.encrypted :: column.lookup.map(_.column).toList).toSet
     val names = table.columns.map(_._1)
+    val added = sealedHere.map(_.plain).filterNot(names.contains).distinct
     val types = table.columns.toMap
     def open(row: Map[String, ujson.Value], column: SealedColumn): Map[String, ujson.Value] =
       (row.get(column.encrypted), row.get(column.rowKey)) match
@@ -60,10 +65,11 @@ object AccountArchive:
           val bytes = keys.open(column.forAccount(accountId, rowKey), Base64.getDecoder.decode(encoded))
           row.updated(column.plain, plainValue(types.getOrElse(column.plain, "text"), bytes))
         case _ => row
+    val shown = names.filterNot(hidden) ++ added
     val rows = table.rows.map: row =>
       val byName = sealedHere.foldLeft(names.zip(row).toMap)(open)
-      names.filterNot(hidden).map(byName)
-    ArchivedTable(table.name, table.columns.filterNot((name, _) => hidden(name)), rows)
+      shown.map(name => byName.getOrElse(name, ujson.Null))
+    ArchivedTable(table.name, table.columns.filterNot((name, _) => hidden(name)) ++ added.map(_ -> "text"), rows)
 
   private def plainValue(typeName: String, bytes: Array[Byte]): ujson.Value =
     typeName match

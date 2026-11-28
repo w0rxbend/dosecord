@@ -53,6 +53,8 @@ export function optimistic(occurrence: Occurrence, action: OccurrenceAction, now
       return { ...occurrence, state: 'skipped' };
     case 'snoozed':
       return { ...occurrence, state: 'snoozed', snoozedUntil: time(minutes + action.minutes) };
+    // A correction is answered in its own sheet, which shows the server's answer only.
+    case 'corrected':
     case 'undo':
       return occurrence;
   }

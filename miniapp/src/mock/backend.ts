@@ -22,7 +22,7 @@ import {
   type MedicationRecord,
 } from './data';
 import { toLocalDate } from './dates';
-import { MockDay, otherDay } from './day';
+import { correctPastDose, MockDay, otherDay } from './day';
 import { MockImports } from './imports';
 import { buildInsightList, buildMonth, buildOverview, doseHistory } from './insights';
 import { buildPreview } from './preview';
@@ -71,6 +71,8 @@ export class MockBackend implements ApiClient {
   reminderState!: MockReminders;
   private storedSchedules: Schedule[] = [];
   private readonly answered = new Map<string, OccurrenceActionResult>();
+  /** The taken times given for doses of past days, by occurrence id. */
+  private readonly pastCorrections = new Map<string, number>();
   private readonly replies = new Map<string, unknown>();
   private nextId = 1;
   /** The exports, newest first. Tests confirm one with `confirmExport`, as the chat would. */
@@ -136,14 +138,15 @@ export class MockBackend implements ApiClient {
       const withOccurrences = this.scenario !== 'empty';
       return date === undefined || date === today
         ? this.day.view(today, this.minute())
-        : otherDay(date, today, withOccurrences);
+        : otherDay(date, today, withOccurrences, this.pastCorrections);
     });
 
   actOnOccurrence: ApiClient['actOnOccurrence'] = (id, action, key) =>
     this.respond('occurrences/actions', () => {
       const replay = this.answered.get(key);
       if (replay) return replay;
-      const result = this.day.act(id, action, this.minute());
+      const date = id.slice(-10);
+      const result = this.day.act(id, action, this.minute()) ?? correctPastDose(this.pastCorrections, id, action, date);
       if (!result) throw new ApiError('not_found', 'MOCK-0404');
       this.answered.set(key, result);
       return result;
@@ -237,6 +240,30 @@ export class MockBackend implements ApiClient {
 
   removeCheckin: ApiClient['removeCheckin'] = (id) =>
     this.respond('mood/checkins/{id}:delete', () => this.tracking.removeCheckin(id));
+
+  changeWater: ApiClient['changeWater'] = (id, input, key) =>
+    this.respond('hydration/entries/{id}:update', () => this.once(key, () => this.tracking.changeWater(id, input)));
+
+  restoreWater: ApiClient['restoreWater'] = (id, key) =>
+    this.respond('hydration/entries/{id}/restorations', () => this.once(key, () => this.tracking.restoreWater(id)));
+
+  changeCheckin: ApiClient['changeCheckin'] = (id, input, key) =>
+    this.respond('mood/checkins/{id}:update', () => this.once(key, () => this.tracking.changeCheckin(id, input)));
+
+  restoreCheckin: ApiClient['restoreCheckin'] = (id, key) =>
+    this.respond('mood/checkins/{id}/restorations', () => this.once(key, () => this.tracking.restoreCheckin(id)));
+
+  changeSleep: ApiClient['changeSleep'] = (id, input, key) =>
+    this.respond('sleep/episodes/{id}:update', () => this.once(key, () => this.tracking.sleep.change(id, input)));
+
+  restoreSleep: ApiClient['restoreSleep'] = (id, key) =>
+    this.respond('sleep/episodes/{id}/restorations', () => this.once(key, () => this.tracking.sleep.restore(id)));
+
+  changeMeal: ApiClient['changeMeal'] = (id, input, key) =>
+    this.respond('meals/{id}:update', () => this.once(key, () => this.tracking.food.change(id, input)));
+
+  restoreMeal: ApiClient['restoreMeal'] = (id, key) =>
+    this.respond('meals/{id}/restorations', () => this.once(key, () => this.tracking.food.restore(id)));
 
   calendar: ApiClient['calendar'] = (domain, month) =>
     this.respond('insights/calendar', () =>

@@ -98,6 +98,11 @@ final class PgMealRepository(conn: Connection, keys: KeyService) extends MealRep
     sql"""UPDATE meals SET voided_at = $now, void_reason = ${reason.dbValue}
           WHERE id = $id AND account_id = $accountId AND voided_at IS NULL""".execute() == 1
 
+  override def supersededBy(accountId: UUID, id: UUID): Boolean =
+    sql"""SELECT EXISTS (SELECT 1 FROM meals WHERE account_id = $accountId AND supersedes_id = $id)"""
+      .queryOne[Boolean]()
+      .contains(true)
+
   override def listLive(accountId: UUID, range: DateRange): List[MealEntry] =
     sql"""SELECT id, account_id, occurred_at, local_date, tz, source, client_key, supersedes_id, meal_type,
                  description_enc, created_at, voided_at

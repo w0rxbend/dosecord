@@ -9,6 +9,7 @@ import dosegram.core.domain.insights.MoodStats
 import dosegram.core.domain.mood.Energy
 import dosegram.core.domain.mood.MoodBounds
 import dosegram.core.domain.mood.MoodCheckin
+import dosegram.core.domain.mood.MoodNote
 import dosegram.core.domain.mood.Valence
 import dosegram.core.ports.Clock
 import dosegram.core.ports.ConsentPurpose
@@ -34,6 +35,18 @@ final case class CheckIn(
 /** The optional second step of a check-in: the energy for `checkinId`. `clientKey` is the idempotency key of the tap.
   */
 final case class SetEnergy(accountId: UUID, checkinId: UUID, energy: Energy, clientKey: String)
+
+/** A correction of a check-in (PRODUCT_SPEC R-MOO-10): the valence and the note the user gave. The energy, the tags and
+  * the time stay; the check-in is replaced by a new one that names it, and `clientKey` makes the request correct once.
+  */
+final case class ChangeCheckin(
+    accountId: UUID,
+    checkinId: UUID,
+    valence: Valence,
+    note: Option[MoodNote],
+    source: EntrySource,
+    clientKey: String
+)
 
 /** Why a mood request changed nothing. No refusal depends on the value of a check-in. */
 enum MoodRefusal:
@@ -105,19 +118,67 @@ final class MoodService(clock: Clock, ids: IdSource):
       energy: Energy,
       clientKey: String
   ): Either[MoodRefusal, MoodRecorded] =
+    replaced(tx, original, clientKey, noteOf(tx, original))(_.copy(energy = Some(energy)))
+
+  /** The one write path of a replacement: the void of the old row, then the insert of `amend` of its copy. */
+  private def replaced(tx: Tx, original: MoodCheckin, clientKey: String, note: Option[MoodNote])(
+      amend: MoodCheckin => MoodCheckin
+  ): Either[MoodRefusal, MoodRecorded] =
     val now = clock.now()
-    // The void is the fence: of two concurrent energy steps on one check-in, only the one that voids it may replace it.
+    // The void is the fence: of two concurrent replacements of one check-in, only the one that voids it may replace it.
     if !tx.tracking.mood.void(original.accountId, original.id, VoidReason.Superseded, now) then
       Left(MoodRefusal.UnknownCheckin)
     else
-      val amended = original.copy(
+      val copy = original.copy(
         id = ids.next(now),
-        energy = Some(energy),
         clientKey = Some(clientKey),
         supersedesId = Some(original.id),
         createdAt = now
       )
-      Right(store(tx, amended))
+      Right(store(tx, amend(copy), note))
+
+  /** Replaces a live check-in by a copy with the valence and the note the user gave. Entries are immutable, so the old
+    * row is voided as superseded and the new row points at it.
+    */
+  def change(tx: Tx, command: ChangeCheckin): Either[MoodRefusal, MoodRecorded] =
+    consented(tx, command.accountId): _ =>
+      tx.tracking.mood.findByClientKey(command.accountId, command.clientKey) match
+        case Some(existing) => Right(recorded(tx, existing, replayed = true))
+        case None           =>
+          tx.tracking.mood.get(command.accountId, command.checkinId).filter(_.isLive) match
+            case None           => Left(MoodRefusal.UnknownCheckin)
+            case Some(original) =>
+              replaced(tx, original, command.clientKey, command.note)(
+                _.copy(valence = command.valence, source = command.source)
+              )
+
+  /** The Undo of a delete in the Mini App: a check-in deleted less than 15 minutes ago comes back as a new row with its
+    * values, note and source, which names the deleted one. A check-in that is live, or already back, changes nothing.
+    */
+  def restore(tx: Tx, accountId: UUID, checkinId: UUID, clientKey: String): Either[MoodRefusal, MoodRecorded] =
+    consented(tx, accountId): _ =>
+      val now = clock.now()
+      tx.tracking.mood.findByClientKey(accountId, clientKey) match
+        case Some(existing) => Right(recorded(tx, existing, replayed = true))
+        case None           =>
+          tx.tracking.mood.get(accountId, checkinId) match
+            case Some(checkin) if !checkin.isLive && !tx.tracking.mood.supersededBy(accountId, checkinId) =>
+              if checkin.voidedAt.exists(at => Duration.between(at, now).compareTo(MoodBounds.UndoWindow) > 0) then
+                Left(MoodRefusal.UndoWindowPassed)
+              else
+                val copy = checkin.copy(
+                  id = ids.next(now),
+                  clientKey = Some(clientKey),
+                  supersedesId = Some(checkin.id),
+                  createdAt = now,
+                  voidedAt = None
+                )
+                Right(store(tx, copy, noteOf(tx, checkin)))
+            case _ => Left(MoodRefusal.UnknownCheckin)
+
+  /** The note of a check-in, for the copy that replaces it. */
+  def noteOf(tx: Tx, checkin: MoodCheckin): Option[MoodNote] =
+    tx.tracking.mood.notes(checkin.accountId, List(checkin.id)).get(checkin.id)
 
   /** Undo on the outcome message: voids the check-in while it is younger than 15 minutes (R-MOO-10). */
   def undo(tx: Tx, accountId: UUID, checkinId: UUID): Either[MoodRefusal, MoodRemoved] =
@@ -162,8 +223,8 @@ final class MoodService(clock: Clock, ids: IdSource):
         case Some(zone) => f(ZoneId.of(zone))
         case None       => Left(MoodRefusal.UnknownAccount)
 
-  private def store(tx: Tx, checkin: MoodCheckin): MoodRecorded =
-    if tx.tracking.mood.insert(checkin) then recorded(tx, checkin, replayed = false)
+  private def store(tx: Tx, checkin: MoodCheckin, note: Option[MoodNote] = None): MoodRecorded =
+    if tx.tracking.mood.insert(checkin, note) then recorded(tx, checkin, replayed = false)
     else
       // A concurrent request with the same client key won the insert: answer with its check-in.
       val winner = checkin.clientKey

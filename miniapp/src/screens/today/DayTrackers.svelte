@@ -11,13 +11,12 @@
 
   interface Props {
     tracking: DayTracking;
-    isToday: boolean;
     onAddWater: (amountMl: number) => void;
     onLogMeal: (mealType: MealKind) => void;
     onMoodRecorded?: () => void;
   }
 
-  let { tracking, isToday, onAddWater, onLogMeal, onMoodRecorded = () => {} }: Props = $props();
+  let { tracking, onAddWater, onLogMeal, onMoodRecorded = () => {} }: Props = $props();
   const { router } = useApp();
   const go = (event: MouseEvent, path: string) => {
     event.preventDefault();
@@ -25,8 +24,8 @@
   };
 </script>
 
-<!-- Today: water with one tap per amount and the latest check-in. Another day: everything recorded,
-     in time order, each entry in the server's words (MINI_APP 7.13). -->
+<!-- Today: water with one tap per amount and the latest check-in. A day opened by its date lists its entries in the
+     day detail's own chunk (screens/day, MINI_APP 7.13). -->
 {#if tracking.water !== OFF}
   {@const water = tracking.water}
   <section class="section" aria-labelledby="day-water">
@@ -39,10 +38,10 @@
           {/if}
           <p class="numeric figure">{water.day.text}</p>
         </div>
-      {:else if water.entries.length === 0}
-        <p class="muted">{isToday ? en.water.nothing : en.day.noWater}</p>
+      {:else}
+        <p class="muted">{en.water.nothing}</p>
       {/if}
-      {#if isToday && water.presetsMl.length > 0}
+      {#if water.presetsMl.length > 0}
         <div class="presets">
           {#each water.presetsMl as amount (amount)}
             <button type="button" class="btn btn-tinted numeric" aria-label={en.water.addLabel(amount)} onclick={() => onAddWater(amount)}>
@@ -50,14 +49,6 @@
             </button>
           {/each}
         </div>
-      {/if}
-      <!-- Without the summary (a day opened by its date, today included) the entries are the record. -->
-      {#if !water.day && water.entries.length > 0}
-        <ul class="entries">
-          {#each water.entries as entry (entry.id)}
-            <li><span class="time numeric">{entry.time}</span> {en.day.water(entry.text)}</li>
-          {/each}
-        </ul>
       {/if}
       <a class="link" href={router.hrefFor('/log/water')} onclick={(event) => go(event, '/log/water')}>{en.today.openWater}</a>
     </div>
@@ -70,19 +61,17 @@
     <h2 class="section-title" id="day-mood">{en.log.mood}</h2>
     <div class="section-body pad card">
       {#if mood.checkins.length === 0}
-        <p class="muted">{isToday ? (mood.day?.text ?? en.mood.empty) : en.day.noMood}</p>
+        <p class="muted">{mood.day?.text ?? en.mood.empty}</p>
       {/if}
       <ul class="entries">
         {#each mood.checkins as checkin (checkin.id)}
           <li class="checkin">
             {#if tracking.assets}<MoodBlob asset={tracking.assets.asset} stateId={checkin.blobState} size={40} />{/if}
-            <span><span class="time numeric">{checkin.time}</span> {isToday ? checkin.label : en.day.mood(checkin.label)}</span>
+            <span><span class="time numeric">{checkin.time}</span> {checkin.label}</span>
           </li>
         {/each}
       </ul>
-      {#if isToday}
-        <MoodInline checkedIn={mood.checkins.length > 0} onRecorded={onMoodRecorded} />
-      {/if}
+      <MoodInline checkedIn={mood.checkins.length > 0} onRecorded={onMoodRecorded} />
     </div>
   </section>
 {/if}
@@ -92,18 +81,9 @@
   <section class="section" aria-labelledby="day-sleep">
     <h2 class="section-title" id="day-sleep">{en.log.sleep}</h2>
     <div class="section-body pad card">
-      {#if isToday && sleep.status}
+      {#if sleep.status}
         <p class="figure">{sleep.status.text}</p>
         {#if sleep.status.lastNight && sleep.status.openSince === undefined}<p class="muted">{sleep.status.lastNight.source}</p>{/if}
-      {:else if sleep.episodes.length === 0}
-        <p class="muted">{en.day.noSleep}</p>
-      {/if}
-      {#if !isToday}
-        <ul class="entries">
-          {#each sleep.episodes as episode (episode.id)}
-            <li>{episode.text} <span class="muted">({episode.source})</span></li>
-          {/each}
-        </ul>
       {/if}
       <a class="link" href={router.hrefFor('/log/sleep')} onclick={(event) => go(event, '/log/sleep')}>{en.today.openSleep}</a>
     </div>
@@ -111,7 +91,7 @@
 {/if}
 
 {#if tracking.food !== OFF}
-  <DayFood food={tracking.food} {isToday} {onLogMeal} />
+  <DayFood food={tracking.food} {onLogMeal} />
 {/if}
 
 <style>

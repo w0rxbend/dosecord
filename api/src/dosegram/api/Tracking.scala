@@ -40,6 +40,7 @@ object Refusals:
     case HydrationRefusal.DailyLimitReached(_)                           => ApiFailure.quotaExceeded()
     case HydrationRefusal.GoalOutOfBounds(_, _)                          => ApiFailure.invalid("goalMl", "out_of_range")
     case HydrationRefusal.PresetsInvalid                                 => ApiFailure.invalid("presetsMl", "invalid")
+    case HydrationRefusal.InFuture => ApiFailure.invalid("occurredAt", "in_future")
     // The API deletes an entry of any age; only the chat's Undo has a window.
     case HydrationRefusal.UndoWindowPassed => ApiFailure.notFound()
 

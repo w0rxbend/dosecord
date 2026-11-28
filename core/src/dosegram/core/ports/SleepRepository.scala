@@ -42,6 +42,9 @@ trait SleepRepository:
   /** Voids a live episode; returns false when it is unknown or already voided. */
   def voidEpisode(accountId: UUID, id: UUID, reason: VoidReason, now: Instant): Boolean
 
+  /** Whether an episode names `id` as the one it replaces: a corrected or restored episode has a successor. */
+  def episodeSupersededBy(accountId: UUID, id: UUID): Boolean
+
   /** The episodes that count, with a sleep day inside the range, ordered by wake instant. */
   def liveEpisodes(accountId: UUID, range: DateRange): List[SleepEpisode]
 
