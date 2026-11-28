@@ -1358,7 +1358,7 @@ MA-MOOD-4. Under reduced motion (MA-DS-5) the blob switches between states witho
 
 MA-MOOD-5. All `mood/blob-states` outlines have the same number of segments in the same order, so that linear interpolation between any two neighbouring states yields a closed, non-self-intersecting outline. A golden test renders the midpoint of every neighbouring pair. This is a requirement on the asset that VISUALS_AND_ANALYTICS.md specifies. [G]
 
-MA-MOOD-6. Energy, tags and the note are optional and are never required for any report or view. Tags are chips from the user's one editable list, seeded with the default list of PRODUCT_SPEC R-MOO-3 (at most 30 tags of at most 24 characters each, PROPOSED); at most 5 tags per check-in. The note is at most 500 characters. [M]
+MA-MOOD-6. Energy, tags and the note are optional and are never required for any report or view. Tags are chips from the user's one editable list, seeded with the default list of PRODUCT_SPEC R-MOO-3 (at most 30 tags of at most 24 characters each, PROPOSED); at most 5 tags per check-in. The note is at most 500 characters. [M] Built in part (supervisor decision, 2026-11-28): the note is written in the day detail's edit sheet of a check-in (section 7.13), not yet on the check-in screen; tags are not built.
 
 MA-MOOD-7. The line "Dosegram records how you feel. It does not assess it." and the link "Help and contacts" are shown on every mood screen for every value. The link opens a static page with the non-advice statement and the general instruction to contact a professional or emergency services (R06 section 14.9). The application never changes its behaviour, wording or prompts because of a low value, and never shows a questionnaire or a score (non-goal N4). [M][O]
 
@@ -1660,6 +1660,8 @@ MA-DAY-2. Tapping an entry opens the same sheet that its domain screen uses, wit
 MA-DAY-3. Corrections and backdated entries are accepted for the period that PRODUCT_SPEC.md allows. Outside it, the entry is read-only and the sheet says why. The API is the authority; the client only reflects the answer. [M]
 
 MA-DAY-4. A correction never erases the record of what was there before. The sheet's history list shows the earlier action and the correction (ADR-012; R05 section 7.5 item 8). [M]
+
+Corrections from the day detail (supervisor decision, 2026-11-28, no human in the loop; ROADMAP G9.11 in part). A day opened by its date (`/day/YYYYMMDD` or from the history calendar) lists every water entry, check-in, night or nap and meal of that day as a row; Today itself keeps its quick controls. The lists, the edit sheets and the dose correction live in one lazily loaded chunk (`screens/day`), with their English and Ukrainian words in that chunk, so the first screen carries only the two dynamic imports. Tapping a row opens that entry's edit sheet, which takes the focus: water has the amount and the time of its day; a check-in the valence steps of the server's scale and the optional note (at most 500 characters, MA-MOOD-6; the note is written here only, sealed on the server and shown only in this list); a night or nap its four date and time fields (the kind stays); a meal the food diary's own sheet, saved on `MainButton`. Every save is `PATCH` on the entry with an `Idempotency-Key` made when the person saves; the server replaces the entry by a new one that names it and answers with the new entry, and the list is read again. Delete voids the entry. Each change and delete says so in the toast with "Undo" for the toast's 8 seconds: the Undo of a change is another `PATCH` with the old values, so the record keeps both corrections (MA-DAY-4); the Undo of a delete is `POST .../{id}/restorations`, which brings the entry back as a new entry that names it (refused after 15 minutes). An imported entry shows its "Imported" mark and the sentence that it can be deleted, not changed, and offers Delete only (PRODUCT_SPEC R-IMX-10); its Undo brings it back with its source. An entry changed or deleted elsewhere answers `not_found`: the sheet closes, the toast says "This entry was changed or removed elsewhere." and the day is read again (MA-CONC-7). A dose's sheet, on any day, shows "Taken at" for a resolved dose (taken, skipped, not confirmed, no record): the field holds the recorded taken time of a taken dose and is empty for any other, "At scheduled time, HH:MM" fills it, and nothing is sent without a time the person gave (PRODUCT_SPEC R-INT-7). The save is `POST /occurrences/{id}/actions` with `corrected` and `effectiveAt`, the chat's own use case: a time ahead of now is refused by its rule (`invalid_time`) and one more than 24 hours before the scheduled time with `too_early`, both shown on the field. Its Undo puts the earlier taken time back; a dose that was skipped or not confirmed and is now taken has no Undo, because the chat's rules do not turn a taken dose back into a skipped one past its window (ADR-012). On a day other than today a dose without a record can also be changed to skipped. Each change, delete, restore and correction is audited by code and field names only (ARCHITECTURE SEC-17), and every card or figure drawn later reads the corrected rows (the rollup triggers queue each affected day).
 
 ### 7.14 S-14 Reports and export
 
@@ -2421,7 +2423,7 @@ This section maps each screen to the API resources it needs. Paths are relative 
 
 | Resource | Operations | Used by | Wave |
 |---|---|---|---|
-| `hydration/entries`, `hydration/entries/{id}` | List by date; add; change; remove | S-01, S-07, S-13 | MVP |
+| `hydration/entries`, `hydration/entries/{id}`, `hydration/entries/{id}/restorations` | List by date; add; change (`PATCH`, a new entry supersedes it); remove; bring back a deleted entry within 15 minutes | S-01, S-07, S-13 | MVP |
 | `hydration/settings` | Read; change goal, unit, presets, reminder | S-07 | MVP |
 | `hydration/summary` | Read totals per day for a range | S-07, S-11 | MVP |
 
@@ -2429,7 +2431,7 @@ This section maps each screen to the API resources it needs. Paths are relative 
 
 | Resource | Operations | Used by | Wave |
 |---|---|---|---|
-| `meals`, `meals/{id}` | List by date; add; change; remove | S-08, S-13 | V1 |
+| `meals`, `meals/{id}`, `meals/{id}/restorations` | List by date; add; change (`POST` with `supersedes`, or `PATCH` from S-13); remove; bring back | S-08, S-13 | V1 |
 | `meals/{id}/photo` | Read at a named size; upload; remove | S-08 | V1 read; upload when enabled |
 | `meals/recent` | Read recent descriptions per meal type | S-08 | V1 |
 | `nutrition/summary` | Read meals logged per day for a range | S-08, S-11 | V1 |
@@ -2440,7 +2442,7 @@ This section maps each screen to the API resources it needs. Paths are relative 
 |---|---|---|---|
 | `mood/scale` | Read stops, labels, default tags, blob revision | S-09 | MVP |
 | `mood/blob-states` | Read the global blob asset for a revision | S-09 | MVP |
-| `mood/checkins`, `mood/checkins/{id}` | List by date; add; change; remove | S-09, S-13 | MVP |
+| `mood/checkins`, `mood/checkins/{id}`, `mood/checkins/{id}/restorations` | List by date (with each note); add; change the valence and note (`PATCH`); remove; bring back | S-09, S-13 | MVP |
 | `mood/tags` | Read; change the user's own tags | S-09 | V1 |
 | `mood/summary` | Read per-day values for a range | S-09, S-11 | MVP |
 
@@ -2448,7 +2450,7 @@ This section maps each screen to the API resources it needs. Paths are relative 
 
 | Resource | Operations | Used by | Wave |
 |---|---|---|---|
-| `sleep/episodes`, `sleep/episodes/{id}` | List by range; add; correct (new revision); remove | S-10, S-13 | V1 |
+| `sleep/episodes`, `sleep/episodes/{id}`, `sleep/episodes/{id}/restorations` | List by range; add; correct (new revision, `PATCH`); remove; bring back | S-10, S-13 | V1 |
 | `sleep/checkins` | Command: going to sleep, awake, nap start, nap end | S-10 | V1 |
 | `sleep/estimates/{sleepDay}` | Read the estimate; resolve it (confirm, adjust, not sleep, stop asking) | S-10 | V1 or V2 |
 | `sleep/settings` | Read; change goal, typical times, irregular schedule, work days, prompts | S-10 | V1 |
