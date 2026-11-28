@@ -1835,6 +1835,8 @@ Size M. Depends on: G2.4b, checkpoint CP9-d. Parallel: yes.
 #### G10.2 Spike: Typst with pinned fonts, and G10.3 Record summary document (DOC-01): deferred
 Both identifiers are kept and both slices are `deferred` (section 9.1). The review found that a typeset PDF with PDF/UA checks is not needed by any stated requirement at the scale of one owner and 50 invited accounts, while the full export (G3.10) already satisfies the right to a copy. PRODUCT_SPEC keeps the record summary as a V2 capability (R-IMX-6), titled "Record summary" and never called a clinical or medical report. Outline for the re-cut: G10.2 is brief 04 spike S8 (pinned fonts, no system fonts, reproducible bytes, tagged output; no-go switches to PDFBox); G10.3 is the PDF from the period snapshots of G9.1 and the SVG charts of the emitter, delivered as a Mini App download, with the cross-representation test VA-DOC-01a. Re-entry: the owner asks for a printable document at CP9-d or later.
 
+Supervisor decision, 2026-11-28: G10.3 re-enters as version 2 of DOC-01 (branch `feat/record-pdf-charts`, `building`) on the PDFBox renderer that G3.10 already ships, so its dependency on spike G10.2 is waived and G10.2 stays `deferred`. Acceptance: a period of the last 30, 90 or 365 days or a month of the last twelve, from `/export`, `/stats` and S-14; a cover with the period and the time it was made; the chat's cards (IMG-19, IMG-24, IMG-23, IMG-27, IMG-28, IMG-07) as figures, each followed by its text equivalent; page numbers; discreet reminders number the medications unless the user includes the names; tagged as far as PDFBox allows; at most 8 MB; delivered through the export queue and tickets, sealed and emptied as every export file. Verification: the text golden and tagging tests of `PdfWriterSuite`, the charts golden of `RecordSummaryPdfSuite` (page count and text layer, with the pinned resvg), `ExportChatPgSuite`, `ExportApiSuite`, the production path of `ProductionPathSuite` with its log scan, and the S-14 component tests. Open: a PDF/UA checker (spike S8), the cross-representation test VA-DOC-01a, the "include notes" and "name on the report" options, the native-speaker review of the new Ukrainian copy, and live sends of the file and its buttons.
+
 #### G10.4 Export as a file in the chat
 Size S. Depends on: G3.10. Parallel: yes.
 - Does: PRODUCT_SPEC section 8.17 (Could, V1): the export sent as a document into the chat after a warning that Telegram stores it, through the step-up.
@@ -2713,7 +2715,7 @@ This table is the only status source since slice G0.2 (2026-11-13). An asterisk 
 | G9.13 | Drink types and fluid ounces | S | G5.5, G5.6; gate CP7-b, G8 | V1 | todo |
 | G10.1 | Blob store with per-account encryption | M | G2.4b; gate CP9-d | V2 | todo |
 | G10.2 | Spike: Typst with pinned fonts | S | G1.9 | V2 | deferred |
-| G10.3 | Record summary document | M | G10.2, G9.1 | V2 | deferred |
+| G10.3 | Record summary document | M | G10.2, G9.1 | V2 | building |
 | G10.4 | Export as a file in the chat | S | G3.10; gate CP6-c (pull-forward) | V1 | building |
 | G10.5 | Import jobs and the Dosegram CSV template | M | G3.1, G5.3; gate CP9-d | V2 | building |
 | G10.6 | Spike: a large health export parsed in the Mini App | S | G3.2, OA-12; gate CP9-d | V2 | todo |
