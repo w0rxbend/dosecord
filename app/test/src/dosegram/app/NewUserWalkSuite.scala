@@ -391,6 +391,24 @@ class NewUserWalkSuite extends PgSuite:
       assertEquals(messagesWith(after, " bot edits #", text), List(card), s"'$text' edits the settings card")
     assertEquals(messagesWith(after, " bot edits #", l(SettingsCopy.regionSection)).last, card, "Back shows the card again")
 
+  /** Every tap is answered with words that say what it did (BOT_UX section 4.4): a tap whose image arrives as a new
+    * message says "Sent below.", never "Nothing to change here." (the verification of 2026-11-28, fifth round: the
+    * image is drawn by the report worker after the tap, so the tap's own reply carried no message).
+    */
+  private def assertImageTapsSayTheySent(lang: Lang, lines: List[String]): Unit =
+    def l(text: => String): String = Lang.within(lang)(text)
+    val imageButtons = Set(l(StatsCardCopy.ShowAsImage), l(WaterCopy.ShowAsImage), l(StatsCardCopy.WaterWeek))
+    val answers = lines.zipWithIndex.collect:
+      case (line, i) if line.contains(" you tap: [") && imageButtons.exists(b => line.contains(s"you tap: [$b]")) =>
+        val reply = lines.drop(i + 1).takeWhile(next => !next.contains(" you: ") && !next.contains(" you tap: "))
+        (line, reply)
+    // The image, or its text when it was not drawn in time (VA-FB-01), or the images consent card: a new message.
+    val sending = answers.filter((_, reply) => reply.exists(_.contains(" bot #")))
+    assert(sending.size >= 4, s"the walk's image taps that send a message: ${answers.map(_._1)}")
+    sending.foreach: (tap, reply) =>
+      val toasts = reply.filter(_.contains(" bot toast: ")).map(_.split(" bot toast: ", 2)(1))
+      assertEquals(toasts, List(l(ReminderCopy.tapSentBelow)), s"the answer to $tap")
+
   /** The numbers of the messages that `marker` introduces (" bot #" for a send, " bot edits #" for an edit) and whose
     * text contains `text`.
     */
@@ -552,6 +570,7 @@ class NewUserWalkSuite extends PgSuite:
     assertCompare(Lang.Uk, lines, drawn, zone)
     assertRhythm(Lang.Uk, lines, zone)
     assertSettings(Lang.Uk, lines)
+    assertImageTapsSayTheySent(Lang.Uk, lines)
     assert(lines.exists(_.contains(Lang.within(Lang.Uk)(IdentityCopy.timezoneSuggested))), "Kyiv suggested by the language")
     assert(!lines.exists(_.contains(Lang.within(Lang.Uk)(IdentityCopy.timezonePrompt))), "no picker before the suggestion")
     // Walk-through of 2026-11-27: the onboarding and wizard buttons were English for a Ukrainian reader.
@@ -574,4 +593,5 @@ class NewUserWalkSuite extends PgSuite:
     assertCompare(Lang.En, lines, drawn, zone)
     assertRhythm(Lang.En, lines, zone)
     assertSettings(Lang.En, lines)
+    assertImageTapsSayTheySent(Lang.En, lines)
 end NewUserWalkSuite
