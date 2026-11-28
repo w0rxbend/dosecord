@@ -15,10 +15,13 @@ import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.IdSource
 import dosegram.core.ports.StatusCards
 
+import dosegram.infra.db.RowMapper.given
+
 import java.time.Instant
 import java.time.LocalTime
 import java.util.UUID
 import java.util.random.RandomGenerator
+import scala.language.implicitConversions
 
 /** `/reminders` on Testcontainers Postgres 18 (ADR-023): the hub, the preset catalogue with its preview, the day
   * profile edited by command, and the pause of every prompt.
@@ -152,6 +155,36 @@ class RemindersHubPgSuite extends PgSuite:
     assert(text(applied).contains("Custom interval is on."), text(applied))
     assert(text(applied).contains("next Mon 09:45"), text(applied))
     assertEquals(rig.command("/reminders water every 10 09:00-17:00").toast.isDefined, true, "below the minimum")
+
+  /** The account's audit rows on its reminders and settings as `channel:object:action:fields`, sorted. */
+  private def audits(account: UUID): List[String] =
+    withConnection: conn =>
+      given java.sql.Connection = conn
+      sql"""SELECT channel || ':' || object_type || ':' || action || ':' || array_to_string(changed_fields, ',')
+            FROM audit_log WHERE subject_ref = $account AND event_type = 'record.updated'""".query[String]().sorted
+
+  // The one writer of the chat and the Mini App (supervisor decision, 2026-11-28): codes only, once per change.
+  test("each reminder change in the chat is one audit row of codes, and a repeat writes none"):
+    val rig = Rig(ConsentPurpose.Hydration)
+    rig.tap("reminders.apply", PromptPresets.indexOf(PromptPresets.WaterHourly))
+    rig.tap("reminders.apply", PromptPresets.indexOf(PromptPresets.WaterHourly))
+    rig.tap("reminders.off", PromptKind.Water.ordinal)
+    rig.tap("reminders.off", PromptKind.Water.ordinal)
+    rig.command("/reminders quiet off")
+    rig.command("/reminders quiet off")
+    rig.command("/reminders resume")
+    rig.tap("reminders.pause_all", 1)
+    rig.command("/reminders resume")
+    assertEquals(
+      audits(rig.account),
+      List(
+        "bot:reminders:pause:",
+        "bot:reminders:resume:",
+        "bot:reminders:turn_off:water",
+        "bot:reminders:turn_on:water",
+        "bot:settings:update:quiet_hours"
+      )
+    )
 
   // A typed time for the morning summary (supervisor decision, 2026-11-28), read as leniently as every typed time.
   test("a typed time turns the morning summary on at that time; one in quiet hours is refused and nothing is stored"):

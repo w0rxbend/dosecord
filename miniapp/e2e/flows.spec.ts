@@ -278,6 +278,18 @@ test('reminders: a preset is turned on, then off again; the language is switched
   expect((await off).ok()).toBe(true);
   await expect(page.getByText('Turned off')).toBeVisible();
 
+  // The morning summary to the minute (supervisor decision, 2026-11-28), then off again: the suite shares the account.
+  const summary = page.getByRole('group', { name: /^Morning summary/ });
+  await summary.getByLabel('Time').fill('07:45');
+  const daily = page.waitForResponse((r) => r.url().endsWith('/api/v1/reminders/plans') && r.request().method() === 'POST');
+  await summary.getByRole('button', { name: 'Turn on' }).click();
+  expect((await daily).ok()).toBe(true);
+  await expect(summary.getByText(/Morning summary: Every day at 07:45/)).toBeVisible();
+  await expect(summary.getByText(/Next \S+ 07:45/)).toBeVisible();
+  const dailyOff = page.waitForResponse((r) => r.url().endsWith('/api/v1/reminders/plans/report_daily'));
+  await summary.getByRole('button', { name: 'Turn off' }).click();
+  expect((await dailyOff).ok()).toBe(true);
+
   // Settings complete and set-up (MA-SET-11, S-19): the day saved on its own page counts as done in set-up.
   await pressBackButton(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
@@ -289,7 +301,8 @@ test('reminders: a preset is turned on, then off again; the language is switched
   await expect(page.getByRole('heading', { level: 1, name: 'Your day' })).toBeVisible();
   await page.getByLabel('Wake', { exact: true }).fill('06:45');
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reminders/day') && r.request().method() === 'PATCH');
-  await page.getByRole('button', { name: 'Save day' }).click();
+  await expect.poll(async () => (await chrome(page)).main.text).toBe('Save day');
+  await pressMainButton(page);
   expect((await saved).ok()).toBe(true);
   await expect(page.getByRole('heading', { level: 1, name: 'Set up Dosegram' })).toBeVisible();
   await expect(day.getByText('Done')).toBeVisible();

@@ -102,12 +102,15 @@ export class MockTracking {
     timeZone: 'Europe/Kyiv',
     imageTheme: 'auto',
     animatedMood: false,
+    animatedMoodOffered: true,
     countsInReports: true,
     whatsNew: true,
     version: 1,
   };
   private notifications: NotificationSettings = {
     discreet: false,
+    // Until set, the default the prompts use, as the server answers (supervisor decision, 2026-11-28).
+    quietHours: { start: '22:00', end: '07:00' },
     notes: ['A medication reminder that falls inside quiet hours follows the quiet-hours rule of its schedule.'],
     version: 1,
   };
@@ -503,7 +506,7 @@ export class MockTracking {
   // ---------- settings and consent ----------
 
   settings(): AccountSettings {
-    return this.account;
+    return { ...this.account, animatedMoodOffered: this.consented.has('mood') };
   }
 
   saveSettings(input: AccountSettingsInput, version: number): AccountSettings {
@@ -511,8 +514,12 @@ export class MockTracking {
     if (!ZONES.includes(input.timeZone)) {
       throw new ApiError('validation', 'MOCK-0422', [{ field: 'timeZone', code: 'unknown' }]);
     }
+    // As the server: "Animated mood" is turned on only with the mood consent (BOT_UX BUX-SET-09).
+    if (input.animatedMood && !this.account.animatedMood && !this.consented.has('mood')) {
+      throw new ApiError('consent_required', 'MOCK-0403');
+    }
     this.account = { ...this.account, ...input, version: version + 1 };
-    return this.account;
+    return this.settings();
   }
 
   notificationSettings(): NotificationSettings {

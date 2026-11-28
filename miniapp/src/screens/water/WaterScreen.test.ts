@@ -96,16 +96,20 @@ describe('Water screen', () => {
     const harness = createHarness();
     const user = open(harness);
 
+    expect(harness.tg.mainButton.state.visible).toBe(false);
     await user.click(await screen.findByRole('button', { name: 'Other amount' }));
+    // While the amount is open, MainButton adds it (MINI_APP 6.1).
+    expect(harness.tg.mainButton.state).toMatchObject({ text: 'Add water', visible: true, enabled: false });
     await user.type(screen.getByLabelText('Amount in ml'), '6000');
-    await user.click(screen.getByRole('button', { name: 'Add water' }));
-    expect(screen.getByText('Enter a whole number from 1 to 5000')).toBeTruthy();
+    harness.tg.mainButton.press();
+    expect(await screen.findByText('Enter a whole number from 1 to 5000')).toBeTruthy();
     expect(creates(harness)).toHaveLength(0);
 
     await user.clear(screen.getByLabelText('Amount in ml'));
     await user.type(screen.getByLabelText('Amount in ml'), '330');
-    await user.click(screen.getByRole('button', { name: 'Add water' }));
+    harness.tg.mainButton.press();
     expect(await screen.findByText('1.53 of 2.0 l (76%)')).toBeTruthy();
+    expect(harness.tg.mainButton.state.visible).toBe(false);
   });
 
   it('draws the week as bars with a text summary and a table', async () => {

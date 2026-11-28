@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createHarness, type Harness } from '../../test/harness';
 import ReportsScreen from './ReportsScreen.svelte';
 
@@ -9,12 +9,21 @@ function open(harness: Harness) {
   return userEvent.setup();
 }
 
+/** "Request export" is the page's MainButton (MINI_APP 6.1). */
+async function requestExport(harness: Harness): Promise<void> {
+  await screen.findByRole('heading', { name: 'Export everything' });
+  await vi.waitFor(() =>
+    expect(harness.tg.mainButton.state).toMatchObject({ text: 'Request export', visible: true, enabled: true, inProgress: false }),
+  );
+  harness.tg.mainButton.press();
+}
+
 describe('Reports and export (S-14)', () => {
   it('asks for the confirmation in the chat; nothing is offered for download before it', async () => {
     const harness = createHarness();
-    const user = open(harness);
+    open(harness);
 
-    await user.click(await screen.findByRole('button', { name: 'Request export' }));
+    await requestExport(harness);
 
     expect((await screen.findByRole('status')).textContent).toBe(
       'Confirm it in the chat with Dosegram. This page updates by itself.',
@@ -39,7 +48,7 @@ describe('Reports and export (S-14)', () => {
   it('downloads a ready file with downloadFile and a ticket URL, never with the session', async () => {
     const harness = createHarness();
     const user = open(harness);
-    await user.click(await screen.findByRole('button', { name: 'Request export' }));
+    await requestExport(harness);
     await screen.findByText('Waiting for your confirmation in chat');
     const id = harness.api.exportItems[0]!.id;
     harness.api.confirmExport(id);
@@ -55,14 +64,13 @@ describe('Reports and export (S-14)', () => {
 
   it('names the time of the next export after the third one of 24 hours', async () => {
     const harness = createHarness();
-    const user = open(harness);
-    const request = await screen.findByRole('button', { name: 'Request export' });
+    open(harness);
     for (let i = 0; i < 3; i += 1) {
-      await user.click(request);
-      expect(await screen.findAllByText('Waiting for your confirmation in chat')).toHaveLength(i + 1);
+      await requestExport(harness);
+      await vi.waitFor(() => expect(screen.getAllByText('Waiting for your confirmation in chat')).toHaveLength(i + 1));
     }
 
-    await user.click(request);
+    await requestExport(harness);
 
     expect((await screen.findByRole('status')).textContent).toMatch(
       /^You can export 3 times in 24 hours\. The next export is possible at \d\d:\d\d\.$/,

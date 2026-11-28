@@ -836,6 +836,8 @@ export interface AccountSettings {
   readonly imageTheme: ImageTheme;
   /** "Animated mood": the answer to a mood check-in in the chat moves (VISUALS section 4.6). */
   readonly animatedMood: boolean;
+  /** The mood consent is given: only then is "Animated mood" shown and can it be turned on (BOT_UX BUX-SET-09). */
+  readonly animatedMoodOffered: boolean;
   /** "Counts in reports" (PRODUCT_SPEC R-GAM-5), the switch of the chat's /settings. */
   readonly countsInReports: boolean;
   /** "Notes after updates" (BOT_UX section 6.5), the switch of the chat's /settings. */
@@ -943,6 +945,13 @@ export interface PromptPreset {
 
 export interface ReminderPresets {
   readonly prompts: readonly PromptPreset[];
+}
+
+/** The custom water plan: a reminder every `everyMinutes` (30 to 720) from `from` until `until`. */
+export interface WaterInterval {
+  readonly everyMinutes: number;
+  readonly from: LocalTime;
+  readonly until: LocalTime;
 }
 
 export interface ReminderTimelineEntry {

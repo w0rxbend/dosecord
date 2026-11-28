@@ -9002,6 +9002,9 @@
               "type" : "integer",
               "format" : "int32"
             }
+          },
+          "at" : {
+            "type" : "string"
           }
         }
       },
@@ -9765,7 +9768,8 @@
           "animatedMood",
           "countsInReports",
           "whatsNew",
-          "version"
+          "version",
+          "animatedMoodOffered"
         ],
         "properties" : {
           "language" : {
@@ -9795,6 +9799,9 @@
           "version" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "animatedMoodOffered" : {
+            "type" : "boolean"
           }
         }
       },

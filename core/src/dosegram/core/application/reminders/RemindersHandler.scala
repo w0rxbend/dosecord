@@ -104,7 +104,7 @@ final class RemindersHandler(
       case Some(ReminderCommand.SetWork(days, start, end)) =>
         profileSaved(ctx, settings.setWork(ctx.tx, ctx.accountId, days, start, end))
       case Some(ReminderCommand.SetQuiet(quiet)) =>
-        profileSaved(ctx, settings.setQuiet(ctx.tx, ctx.accountId, quiet))
+        profileSaved(ctx, settings.setQuiet(ctx.tx, ctx.accountId, quiet, AuditChannel.Bot))
 
   private def profileSaved(ctx: Ctx, outcome: Either[ReminderRefusal, ?]): Reply =
     outcome match
@@ -192,7 +192,7 @@ final class RemindersHandler(
     )
 
   private def applyPreset(ctx: Ctx, preset: PromptPreset): Reply =
-    settings.apply(ctx.tx, ctx.accountId, preset) match
+    settings.apply(ctx.tx, ctx.accountId, preset, AuditChannel.Bot) match
       case Right(_)                             => hub(ctx, Some(PromptCopy.applied(PromptCopy.presetName(preset.id))))
       case Left(ReminderRefusal.ConsentMissing) => toast(PromptCopy.needsConsent)
       case Left(ReminderRefusal.NotWired)       => toast(PromptCopy.notWired)
@@ -200,13 +200,13 @@ final class RemindersHandler(
 
   /** `/reminders summary 07:45`: the morning summary at the typed time, then the hub headed by it. */
   private def morningSummary(ctx: Ctx, time: LocalTime): Reply =
-    settings.applyMorningSummary(ctx.tx, ctx.accountId, time) match
+    settings.applyMorningSummary(ctx.tx, ctx.accountId, time, AuditChannel.Bot) match
       case Right(plan) => hub(ctx, Some(PromptCopy.applied(PromptCopy.presetName(plan.presetId))))
       case Left(ReminderRefusal.InQuietHours(quiet)) => toast(RemindersHandler.summaryInQuiet(time, quiet))
       case Left(_)                                   => stale
 
   private def turnOff(ctx: Ctx, kind: PromptKind): Reply =
-    settings.turnOff(ctx.tx, ctx.accountId, kind)
+    settings.turnOff(ctx.tx, ctx.accountId, kind, AuditChannel.Bot)
     hub(ctx, Some(PromptCopy.turnedOff(kind)))
 
   /** "Stop these" on a scheduled report (VISUALS VA-PS-01): the report's plan is turned off, and the message says so in
@@ -215,23 +215,23 @@ final class RemindersHandler(
   private def stopReport(ctx: Ctx, kind: PromptKind): Reply =
     if !PromptKind.Reports(kind) then stale
     else
-      settings.turnOff(ctx.tx, ctx.accountId, kind)
+      settings.turnOff(ctx.tx, ctx.accountId, kind, AuditChannel.Bot)
       show(ctx, "reminders.report_stopped", List(ReportCopy.stopped(kind)), Nil)
 
   /** "Yes" to the report offer of ROADMAP conflict X-19: the report's preset is turned on. */
   private def takeOffer(ctx: Ctx, preset: PromptPreset): Reply =
-    settings.apply(ctx.tx, ctx.accountId, preset) match
+    settings.apply(ctx.tx, ctx.accountId, preset, AuditChannel.Bot) match
       case Right(_) => show(ctx, "reminders.report_offer", List(ReportCopy.offerTaken(preset.kind)), Nil)
       case Left(_)  => stale
 
   /** "No": the plan stays off, and the offer is never made again. */
   private def declineOffer(ctx: Ctx, preset: PromptPreset): Reply =
-    settings.turnOff(ctx.tx, ctx.accountId, preset.kind)
+    settings.turnOff(ctx.tx, ctx.accountId, preset.kind, AuditChannel.Bot)
     show(ctx, "reminders.report_offer", List(ReportCopy.offerDeclined(preset.kind)), Nil)
 
   /** Resume after the adaptive pause (VA-PS-06): the plan the user had, on again from now. */
   private def resumeReport(ctx: Ctx, preset: PromptPreset): Reply =
-    settings.resume(ctx.tx, ctx.accountId, preset.kind) match
+    settings.resume(ctx.tx, ctx.accountId, preset.kind, AuditChannel.Bot) match
       case Some(_) => show(ctx, "reminders.report_resumed", List(ReportCopy.resumed(preset.kind)), Nil)
       case None    => stale
 
@@ -248,7 +248,7 @@ final class RemindersHandler(
       case PromptKind.DailyReport => PromptPresets.MorningSummaries.head
 
   private def pauseAll(ctx: Ctx, hours: Option[Int]): Reply =
-    settings.pauseAll(ctx.tx, ctx.accountId, hours)
+    settings.pauseAll(ctx.tx, ctx.accountId, hours, AuditChannel.Bot)
     hub(ctx, None)
 
   private def dayCard(ctx: Ctx, headline: Option[String]): Reply =

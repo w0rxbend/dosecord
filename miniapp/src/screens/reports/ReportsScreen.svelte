@@ -2,6 +2,7 @@
   import { ApiError, newIdempotencyKey, toApiError } from '../../api/client';
   import type { ExportItem, ExportRequest } from '../../api/types';
   import { useApp } from '../../app/context';
+  import { useMainButton } from '../../app/main-button.svelte';
   import { dateLocale, t as en, errorText } from '../../i18n/index.svelte';
   import { Resource } from '../../state/resource.svelte';
   import AsyncView from '../../ui/AsyncView.svelte';
@@ -18,6 +19,14 @@
   let busy = $state(false);
   let notice = $state<string | null>(null);
 
+  // The full export is the page's one request of the table of MINI_APP 6.1, so MainButton makes it; the summary keeps
+  // its in-page button beside its period (supervisor decision, 2026-11-28).
+  useMainButton(tg, {
+    text: en.reports.requestExport,
+    enabled: () => !busy,
+    busy: () => busy,
+    onPress: () => void request({ kind: 'full_zip' }),
+  });
   const pending = $derived(
     (items.data ?? []).some((item) => item.state === 'awaiting_confirmation' || item.state === 'preparing'),
   );
@@ -121,9 +130,6 @@
     <h2 class="section-title" id="export-title">{en.reports.exportTitle}</h2>
     <div class="section-body pad stack">
       <p>{en.reports.exportText}</p>
-      <button class="btn btn-tinted" type="button" disabled={busy} onclick={() => request({ kind: 'full_zip' })}
-        >{en.reports.requestExport}</button
-      >
     </div>
   </section>
 

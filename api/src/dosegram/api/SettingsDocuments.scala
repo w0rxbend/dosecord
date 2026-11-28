@@ -21,7 +21,8 @@ final case class LanguageChoice(code: String, label: String) derives ReadWriter,
   * MA-THEME-2); `animatedMood` is "Animated mood": the answer to a mood check-in in the chat moves (VISUALS section
   * 4.6). It has no effect while discreet mode is on. `countsInReports` is "Counts in reports" (PRODUCT_SPEC R-GAM-5)
   * and `whatsNew` "Notes after updates" (BOT_UX section 6.5): the same stored values as the switches of the chat's
-  * `/settings` (BOT_UX section 17).
+  * `/settings` (BOT_UX section 17). `animatedMoodOffered` says the mood consent is given: without it the switch is not
+  * shown and cannot be turned on (BOT_UX BUX-SET-09).
   */
 final case class SettingsView(
     language: String,
@@ -31,7 +32,8 @@ final case class SettingsView(
     animatedMood: Boolean,
     countsInReports: Boolean,
     whatsNew: Boolean,
-    version: Long
+    version: Long,
+    animatedMoodOffered: Boolean = false
 ) derives ReadWriter,
       Schema
 

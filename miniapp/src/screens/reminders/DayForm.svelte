@@ -1,8 +1,11 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { DayProfile, DayProfileInput } from '../../api/types';
+  import { useApp } from '../../app/context';
+  import { useLeaveGuard, useMainButton } from '../../app/main-button.svelte';
   import { t as en } from '../../i18n/index.svelte';
   import Field from '../../ui/Field.svelte';
+  import { rt } from './copy';
 
   interface Props {
     day: DayProfile;
@@ -18,9 +21,21 @@
   type Draft = { -readonly [K in keyof DayProfileInput]: DayProfileInput[K] } & { workDays: number[] };
 
   let { day, busy, onSave, heading = true }: Props & { heading?: boolean } = $props();
+  const { tg, router } = useApp();
   // The form edits a copy of the day it was opened with; the screen opens a new form for a saved day.
-  let draft = $state<Draft>(untrack(() => ({ ...day, workDays: [...day.workDays] })));
+  const opened = untrack(() => ({ ...day, workDays: [...day.workDays] }));
+  let draft = $state<Draft>({ ...opened, workDays: [...opened.workDays] });
   const order = $derived(draft.workStart >= draft.workEnd);
+  const savable = $derived(!order && draft.workDays.length > 0);
+  const dirty = $derived(JSON.stringify(draft) !== JSON.stringify(opened));
+
+  function save(): void {
+    if (savable) onSave(draft);
+  }
+
+  // The page is one form, so MainButton saves it, and leaving it changed asks first (MINI_APP 6.1, MA-NAV-5).
+  useMainButton(tg, { text: rt.saveDay, enabled: () => savable, busy: () => busy, onPress: save });
+  useLeaveGuard(tg, (guard) => router.setGuard(guard), () => dirty && !busy, en.common.leave);
 
   function toggleDay(day: number, on: boolean): void {
     const days = new Set(draft.workDays);
@@ -35,16 +50,16 @@
   aria-labelledby="day-title"
   onsubmit={(event) => {
     event.preventDefault();
-    if (!order && draft.workDays.length > 0) onSave(draft);
+    save();
   }}
 >
   <!-- On its own page the screen title names the form; the heading stays for assistive technology. -->
-  <h2 class="section-title" class:visually-hidden={!heading} id="day-title">{en.reminders.day}</h2>
+  <h2 class="section-title" class:visually-hidden={!heading} id="day-title">{rt.day}</h2>
   <div class="section-body pad form">
     {#snippet times(fields: readonly TimeField[])}
       <div class="times">
         {#each fields as field (field)}
-          <Field id={`day-${field}`} label={en.reminders[field]} error={field === 'workStart' && order ? en.reminders.workOrder : undefined}>
+          <Field id={`day-${field}`} label={rt[field]} error={field === 'workStart' && order ? rt.workOrder : undefined}>
             {#snippet children(attributes)}
               <input {...attributes} class="input numeric" type="time" bind:value={draft[field]} disabled={busy} />
             {/snippet}
@@ -53,17 +68,17 @@
       </div>
     {/snippet}
     <fieldset class="group">
-      <legend>{en.reminders.groupMeals}</legend>
+      <legend>{rt.groupMeals}</legend>
       {@render times(MEALS)}
     </fieldset>
     <fieldset class="group">
-      <legend>{en.reminders.groupWork}</legend>
+      <legend>{rt.groupWork}</legend>
       {@render times(WORK)}
       <fieldset class="days">
-        <legend class="visually-hidden">{en.reminders.workDays}</legend>
-        <span class="muted" aria-hidden="true">{en.reminders.workDays}</span>
+        <legend class="visually-hidden">{rt.workDays}</legend>
+        <span class="muted" aria-hidden="true">{rt.workDays}</span>
         <div class="chips">
-          {#each en.reminders.weekdays as label, index (label)}
+          {#each rt.weekdays as label, index (label)}
             <label class="chip">
               <input type="checkbox" checked={draft.workDays.includes(index + 1)} disabled={busy} onchange={(event) => toggleDay(index + 1, event.currentTarget.checked)} />
               <span>{label}</span>
@@ -73,11 +88,11 @@
       </fieldset>
     </fieldset>
     <fieldset class="group">
-      <legend>{en.reminders.groupQuiet}</legend>
+      <legend>{rt.groupQuiet}</legend>
       {@render times(QUIET)}
+      {#if draft.quietStart === draft.quietEnd}<p class="muted">{rt.quietOffHelp}</p>{/if}
     </fieldset>
-    <p class="muted">{en.reminders.dayHelp}</p>
-    <button class="btn btn-filled" type="submit" disabled={busy || order || draft.workDays.length === 0}>{en.reminders.saveDay}</button>
+    <p class="muted">{rt.dayHelp}</p>
   </div>
 </form>
 

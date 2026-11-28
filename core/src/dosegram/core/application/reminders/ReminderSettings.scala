@@ -1,5 +1,6 @@
 package dosegram.core.application.reminders
 
+import dosegram.core.application.settings.AccountSettingsEdits
 import dosegram.core.domain.OccurrenceStatus
 import dosegram.core.domain.QuietHours
 import dosegram.core.domain.reminders.Anchor
@@ -11,10 +12,12 @@ import dosegram.core.domain.reminders.PromptKind
 import dosegram.core.domain.reminders.PromptPreset
 import dosegram.core.domain.reminders.PromptPresets
 import dosegram.core.ports.AccountSettings
+import dosegram.core.ports.AuditChannel
 import dosegram.core.ports.Clock
 import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.IdSource
 import dosegram.core.ports.PromptSchedule
+import dosegram.core.ports.ReminderAudit
 import dosegram.core.ports.ScheduleStatus
 import dosegram.core.ports.Tx
 
@@ -56,11 +59,15 @@ final case class HubView(
 final case class TimelineItem(at: Instant, kind: Option[PromptKind], presetId: Option[String])
 
 /** The settings use cases of the prompts (ADR-023): the day profile, the preset catalogue with its preview, turning a
-  * plan on and off, and the pauses. They run on the caller's transaction, like the tracking use cases.
+  * plan on and off, and the pauses. They run on the caller's transaction, like the tracking use cases. They are the one
+  * writer of the chat and the Mini App: a write that changed something records one `audit_log` row of codes on the
+  * channel it came from, and a repeated write changes nothing and records nothing.
   */
 final class ReminderSettings(clock: Clock, ids: IdSource):
 
   import ReminderSettings.*
+
+  private val edits = AccountSettingsEdits(clock)
 
   def zone(tx: Tx, accountId: UUID): ZoneId = ZoneId.of(tx.accounts.timezoneOf(accountId).getOrElse("UTC"))
 
@@ -87,35 +94,57 @@ final class ReminderSettings(clock: Clock, ids: IdSource):
   def preview(tx: Tx, accountId: UUID, preset: PromptPreset, limit: Int = 5): List[NudgeSlot] =
     NudgeSlots.upcoming(preset.plan, profile(tx, accountId), zone(tx, accountId), seedOf(accountId), clock.now(), limit)
 
-  /** Turns the preset's plan on, replacing the plan of its kind. Slots before now are never decided for it. */
-  def apply(tx: Tx, accountId: UUID, preset: PromptPreset): Either[ReminderRefusal, PromptSchedule] =
+  /** Turns the preset's plan on, replacing the plan of its kind. Slots before now are never decided for it. The plan
+    * that is already on, unpaused, is kept as it is.
+    */
+  def apply(
+      tx: Tx,
+      accountId: UUID,
+      preset: PromptPreset,
+      channel: AuditChannel
+  ): Either[ReminderRefusal, PromptSchedule] =
     if !PromptPresets.wired(preset.kind) then Left(ReminderRefusal.NotWired)
     else if !consented(tx, accountId, preset.kind) then Left(ReminderRefusal.ConsentMissing)
     else
-      val now = clock.now()
       val existing = tx.reminders.prompts.schedule(accountId, preset.kind)
-      val schedule = PromptSchedule(
-        id = existing.fold(ids.next(now))(_.id),
-        accountId = accountId,
-        kind = preset.kind,
-        presetId = preset.id,
-        plan = preset.plan,
-        ownCap = preset.ownCap,
-        enabled = true,
-        sound = existing.exists(_.sound),
-        pausedUntil = None,
-        activeFrom = now
-      )
-      Right(tx.reminders.prompts.save(schedule, now))
+      existing.filter(isOn(_, preset)) match
+        case Some(same) => Right(same)
+        case None       =>
+          audit(tx, accountId, channel, "turn_on", preset.kind)
+          Right(save(tx, accountId, preset, existing))
+
+  private def isOn(plan: PromptSchedule, preset: PromptPreset): Boolean =
+    plan.enabled && plan.presetId == preset.id && plan.plan == preset.plan && plan.pausedUntil.isEmpty
+
+  private def save(tx: Tx, accountId: UUID, preset: PromptPreset, existing: Option[PromptSchedule]): PromptSchedule =
+    val now = clock.now()
+    val schedule = PromptSchedule(
+      id = existing.fold(ids.next(now))(_.id),
+      accountId = accountId,
+      kind = preset.kind,
+      presetId = preset.id,
+      plan = preset.plan,
+      ownCap = preset.ownCap,
+      enabled = true,
+      sound = existing.exists(_.sound),
+      pausedUntil = None,
+      activeFrom = now
+    )
+    tx.reminders.prompts.save(schedule, now)
 
   /** Turns the morning summary on at `time`, typed in `/reminders` or picked in `/settings`. A time inside the quiet
     * hours is refused, because a summary that falls in them is skipped that day (VISUALS section 10.2), so it would
     * never come.
     */
-  def applyMorningSummary(tx: Tx, accountId: UUID, time: LocalTime): Either[ReminderRefusal, PromptSchedule] =
+  def applyMorningSummary(
+      tx: Tx,
+      accountId: UUID,
+      time: LocalTime,
+      channel: AuditChannel
+  ): Either[ReminderRefusal, PromptSchedule] =
     val quiet = profile(tx, accountId).quiet
     if quiet.contains(time) then Left(ReminderRefusal.InQuietHours(quiet))
-    else apply(tx, accountId, PromptPresets.morningSummaryAt(time))
+    else apply(tx, accountId, PromptPresets.morningSummaryAt(time), channel)
 
   /** Records that a report was offered (ROADMAP conflict X-19): its plan exists, off, so it is never offered again and
     * stays off until the user turns it on.
@@ -137,19 +166,30 @@ final class ReminderSettings(clock: Clock, ids: IdSource):
     tx.reminders.prompts.save(schedule, now)
 
   /** Turns a plan that was switched off back on as it was, from now on (Resume of VA-PS-06). */
-  def resume(tx: Tx, accountId: UUID, kind: PromptKind): Option[PromptSchedule] =
+  def resume(tx: Tx, accountId: UUID, kind: PromptKind, channel: AuditChannel): Option[PromptSchedule] =
     tx.reminders.prompts
       .schedule(accountId, kind)
-      .map(plan => tx.reminders.prompts.save(plan.copy(enabled = true, activeFrom = clock.now()), clock.now()))
+      .map: plan =>
+        audit(tx, accountId, channel, "turn_on", kind)
+        tx.reminders.prompts.save(plan.copy(enabled = true, activeFrom = clock.now()), clock.now())
 
-  def turnOff(tx: Tx, accountId: UUID, kind: PromptKind): Boolean =
-    tx.reminders.prompts.setEnabled(accountId, kind, enabled = false, clock.now())
+  /** True when a plan was on and is off now; a plan already off is left and records nothing. */
+  def turnOff(tx: Tx, accountId: UUID, kind: PromptKind, channel: AuditChannel): Boolean =
+    val changed = tx.reminders.prompts.schedule(accountId, kind).exists(_.enabled) &&
+      tx.reminders.prompts.setEnabled(accountId, kind, enabled = false, clock.now())
+    if changed then audit(tx, accountId, channel, "turn_off", kind)
+    changed
 
-  /** Pauses every prompt for `hours`, or resumes them with `None`. Medication reminders are not affected. */
-  def pauseAll(tx: Tx, accountId: UUID, hours: Option[Int]): Option[Instant] =
+  /** Pauses every prompt for `hours`, or resumes them with `None`. Medication reminders are not affected. A resume
+    * without a pause changes nothing and records nothing.
+    */
+  def pauseAll(tx: Tx, accountId: UUID, hours: Option[Int], channel: AuditChannel): Option[Instant] =
     val now = clock.now()
     val until = hours.map(h => now.plus(Duration.ofHours(h.toLong)))
+    val changed = hours.isDefined || activePause(tx, accountId, now).isDefined
     tx.reminders.dayProfiles.pauseAll(accountId, until, DayAnchors.of(DayProfile.Default), now)
+    if changed then
+      tx.auditLog.record(ReminderAudit.changed(accountId, channel, if hours.isDefined then "pause" else "resume", Nil))
     until
 
   def setAnchor(tx: Tx, accountId: UUID, anchor: Anchor, time: LocalTime): Either[ReminderRefusal, DayProfile] =
@@ -165,15 +205,24 @@ final class ReminderSettings(clock: Clock, ids: IdSource):
     saved(tx, accountId)(profile(tx, accountId).workHours(days, start, end))
 
   /** Replaces the whole day: the anchors, the work hours and the quiet hours (the editor of the Mini App). */
-  def saveProfile(tx: Tx, accountId: UUID, profile: DayProfile): Either[ReminderRefusal, DayProfile] =
-    setQuiet(tx, accountId, profile.quiet).flatMap(_ => saved(tx, accountId)(Right(profile)))
+  def saveProfile(
+      tx: Tx,
+      accountId: UUID,
+      profile: DayProfile,
+      channel: AuditChannel
+  ): Either[ReminderRefusal, DayProfile] =
+    setQuiet(tx, accountId, profile.quiet, channel).flatMap(_ => saved(tx, accountId)(Right(profile)))
 
-  def setQuiet(tx: Tx, accountId: UUID, quiet: QuietHours): Either[ReminderRefusal, DayProfile] =
-    tx.accounts.settingsOf(accountId) match
-      case None           => Left(ReminderRefusal.UnknownAccount)
-      case Some(settings) =>
-        tx.accounts.saveSettings(accountId, settings.copy(quietHours = Some(quiet)), clock.now())
-        Right(profile(tx, accountId))
+  /** Quiet hours as the account settings' writer stores and audits them (BOT_UX BUX-SET-08). Hours the prompts already
+    * use are left as they are, so the default an account never set stays unset. Equal ends turn them off.
+    */
+  def setQuiet(tx: Tx, accountId: UUID, quiet: QuietHours, channel: AuditChannel): Either[ReminderRefusal, DayProfile] =
+    if quietOf(tx, accountId) == quiet && tx.accounts.settingsOf(accountId).isDefined then Right(profile(tx, accountId))
+    else
+      edits
+        .save(tx, accountId, channel)(_.copy(quietHours = Some(quiet)))
+        .toRight(ReminderRefusal.UnknownAccount)
+        .map(_ => profile(tx, accountId))
 
   /** The prompts of `kind` wait until `until`: "Snooze 1 h" and "Pause for today" on a prompt. */
   def pauseKind(tx: Tx, scheduleId: UUID, until: Instant): Unit =
@@ -214,6 +263,9 @@ final class ReminderSettings(clock: Clock, ids: IdSource):
       case Right(profile) =>
         tx.reminders.dayProfiles.save(accountId, DayAnchors.of(profile), clock.now())
         Right(profile)
+
+  private def audit(tx: Tx, accountId: UUID, channel: AuditChannel, action: String, kind: PromptKind): Unit =
+    tx.auditLog.record(ReminderAudit.changed(accountId, channel, action, List(kind.id)))
 
   private def quietOf(tx: Tx, accountId: UUID): QuietHours =
     tx.accounts.settingsOf(accountId).getOrElse(AccountSettings.Default).quietHours.getOrElse(DayProfile.DefaultQuiet)

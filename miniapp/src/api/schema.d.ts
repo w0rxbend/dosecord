@@ -2298,6 +2298,7 @@ export interface components {
             from?: string;
             until?: string;
             weekdays?: number[];
+            at?: string;
         };
         /** ReminderPresets */
         ReminderPresets: {
@@ -2575,6 +2576,7 @@ export interface components {
             whatsNew: boolean;
             /** Format: int64 */
             version: number;
+            animatedMoodOffered: boolean;
         };
         /** SleepCheckinInput */
         SleepCheckinInput: {

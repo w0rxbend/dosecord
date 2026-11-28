@@ -41,6 +41,7 @@ import type {
   ReportCardPreview,
   Reminders,
   ReminderTimeline,
+  WaterInterval,
   SleepEpisode,
   SleepEpisodeInput,
   SleepSettings,
@@ -56,6 +57,7 @@ import type {
   WaterSummary,
   InsightsOverview,
   LocalDate,
+  LocalTime,
   Meal,
   MealInput,
   MealKind,
@@ -179,6 +181,10 @@ export interface ApiClient {
   reminders(): Promise<Reminders>;
   reminderPresets(): Promise<ReminderPresets>;
   turnOnReminder(presetId: string, idempotencyKey: string): Promise<Reminders>;
+  /** The morning summary at any minute (`report.daily` with `at`); a time in quiet hours is refused. */
+  turnOnMorningSummary(at: LocalTime, idempotencyKey: string): Promise<Reminders>;
+  /** The custom water interval (`water.custom`). */
+  turnOnWaterInterval(plan: WaterInterval, idempotencyKey: string): Promise<Reminders>;
   turnOffReminder(kind: string): Promise<Reminders>;
   pauseReminders(hours: number, idempotencyKey: string): Promise<Reminders>;
   saveDayProfile(input: DayProfileInput, version: number): Promise<DayProfile>;

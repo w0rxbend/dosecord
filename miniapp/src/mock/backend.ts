@@ -199,6 +199,12 @@ export class MockBackend implements ApiClient {
   turnOnReminder: ApiClient['turnOnReminder'] = (presetId, key) =>
     this.respond('reminders/plans:create', () => this.once(key, () => this.reminderState.turnOn(presetId)));
 
+  turnOnMorningSummary: ApiClient['turnOnMorningSummary'] = (at, key) =>
+    this.respond('reminders/plans:create', () => this.once(key, () => this.reminderState.turnOnMorningSummary(at)));
+
+  turnOnWaterInterval: ApiClient['turnOnWaterInterval'] = (plan, key) =>
+    this.respond('reminders/plans:create', () => this.once(key, () => this.reminderState.turnOnWaterInterval(plan)));
+
   turnOffReminder: ApiClient['turnOffReminder'] = (kind) =>
     this.respond('reminders/plans/{kind}:delete', () => this.reminderState.turnOff(kind));
 
@@ -283,7 +289,11 @@ export class MockBackend implements ApiClient {
     this.respond('notification-settings', () => this.tracking.notificationSettings());
 
   saveNotificationSettings: ApiClient['saveNotificationSettings'] = (input, version) =>
-    this.respond('notification-settings:update', () => this.tracking.saveNotificationSettings(input, version));
+    this.respond('notification-settings:update', () => {
+      const saved = this.tracking.saveNotificationSettings(input, version);
+      this.reminderState.setQuiet(saved.quietHours);
+      return saved;
+    });
 
   timeZones: ApiClient['timeZones'] = () => this.respond('time-zones', () => this.tracking.timeZones());
 

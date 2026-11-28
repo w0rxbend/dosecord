@@ -619,6 +619,7 @@ export function toAccountSettings(wire: Wire['SettingsView']): AccountSettings {
     timeZone: wire.timeZone,
     imageTheme: wire.imageTheme,
     animatedMood: wire.animatedMood,
+    animatedMoodOffered: wire.animatedMoodOffered ?? false,
     countsInReports: wire.countsInReports,
     whatsNew: wire.whatsNew,
     version: wire.version,

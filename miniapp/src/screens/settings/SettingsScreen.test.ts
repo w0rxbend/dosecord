@@ -96,6 +96,47 @@ describe('Settings', () => {
     }
   });
 
+  it('does not show "Animated mood" without the mood consent (BOT_UX BUX-SET-09)', async () => {
+    const harness = createHarness();
+    harness.api.tracking.withdraw('mood');
+    open(SettingsScreen, harness);
+
+    expect(await screen.findByRole('switch', { name: /Discreet reminders/ })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: /Animated mood/ })).toBeNull();
+  });
+
+  it('keeps "Vibration" and "Reduce motion" for this device, and reduced motion keeps "Animated mood" from turning on', async () => {
+    const harness = createHarness();
+    const user = open(SettingsScreen, harness);
+    try {
+      await user.click(await screen.findByRole('switch', { name: /^Vibration/ }));
+      expect(harness.tg.preferences.values.get('ui_v1_haptics')).toBe('off');
+      expect(document.documentElement.dataset.haptics).toBe('off');
+
+      await user.click(screen.getByRole('switch', { name: /^Reduce motion/ }));
+      expect(harness.tg.preferences.values.get('ui_v1_reduce_motion')).toBe('on');
+      expect(document.documentElement.dataset.reducedMotion).toBe('true');
+      expect((screen.getByRole('switch', { name: /Animated mood/ }) as HTMLInputElement).disabled).toBe(true);
+      expect(harness.api.calls).not.toContain('settings:update');
+    } finally {
+      delete document.documentElement.dataset.haptics;
+      delete document.documentElement.dataset.reducedMotion;
+    }
+  });
+
+  it('shows "Reduce motion" on and fixed while the system asks for reduced motion', async () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' })) as typeof window.matchMedia;
+    try {
+      open(SettingsScreen, createHarness());
+      const reduce = (await screen.findByRole('switch', { name: /^Reduce motion/ })) as HTMLInputElement;
+      expect([reduce.checked, reduce.disabled]).toEqual([true, true]);
+      expect(screen.getByText('On because this device asks for reduced motion.')).toBeTruthy();
+    } finally {
+      window.matchMedia = matchMedia;
+    }
+  });
+
   it('switches "Counts in reports" and "Notes after updates", the two switches of the chat\'s /settings', async () => {
     const harness = createHarness();
     const user = open(SettingsScreen, harness);
@@ -132,7 +173,8 @@ describe('Settings', () => {
     const user = open(SettingsScreen, harness);
 
     expect((await screen.findByRole('link', { name: /Time zone/ })).textContent).toContain('Europe/Kyiv');
-    expect(screen.getByRole('link', { name: /Quiet hours/ }).textContent).toContain('Off');
+    // Until set, the default the prompts use (supervisor decision, 2026-11-28).
+    expect(screen.getByRole('link', { name: /Quiet hours/ }).textContent).toContain('22:00 to 07:00');
     await user.click(screen.getByRole('link', { name: /Privacy and consent/ }));
     expect(harness.router.route).toEqual({ screen: 'settings-privacy' });
   });
@@ -197,6 +239,8 @@ describe('Quiet hours', () => {
 
   it('accepts a range across midnight and refuses equal ends', async () => {
     const harness = createHarness();
+    const read = await harness.api.notificationSettings();
+    await harness.api.saveNotificationSettings({ discreet: read.discreet }, read.version);
     const user = open(QuietHoursScreen, harness);
 
     await user.click(await screen.findByRole('switch', { name: 'Use quiet hours' }));
@@ -245,6 +289,26 @@ describe('Settings, complete', () => {
     expect(harness.router.route).toEqual({ screen: 'setup' });
   });
 
+  it('refuses work that ends before it starts before any request, on the day page with MainButton', async () => {
+    const harness = createHarness();
+    await harness.router.navigate('/settings/day');
+    const user = open(DayProfileScreen, harness);
+
+    const start = (await screen.findByLabelText('Work starts')) as HTMLInputElement;
+    await user.clear(start);
+    await user.type(start, '19:00');
+    expect(screen.getByText('Work must start before it ends')).toBeTruthy();
+    expect(harness.tg.mainButton.state.enabled).toBe(false);
+    harness.tg.mainButton.press();
+    expect(harness.api.calls).not.toContain('reminders/day:update');
+
+    await user.clear(start);
+    await user.type(start, '10:00');
+    harness.tg.mainButton.press();
+    await vi.waitFor(() => expect(harness.api.calls).toContain('reminders/day:update'));
+    expect((await harness.api.reminders()).day.workStart).toBe('10:00');
+  });
+
   it('saves the day profile on the version it read and goes back', async () => {
     const harness = createHarness();
     await harness.router.navigate('/settings');
@@ -252,9 +316,11 @@ describe('Settings, complete', () => {
     const user = open(DayProfileScreen, harness);
 
     const wake = await screen.findByLabelText('Wake');
+    expect(harness.tg.mainButton.state).toMatchObject({ text: 'Save day', visible: true });
     await user.clear(wake);
     await user.type(wake, '06:30');
-    await user.click(screen.getByRole('button', { name: 'Save day' }));
+    expect(harness.tg.closingConfirmation).toBe(true);
+    harness.tg.mainButton.press();
 
     await vi.waitFor(() => expect(harness.toasts.current?.message).toBe('Day saved'));
     expect(harness.api.calls).toContain('reminders/day:update');
