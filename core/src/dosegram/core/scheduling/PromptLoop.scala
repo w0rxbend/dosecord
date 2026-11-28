@@ -47,6 +47,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import scala.util.control.NonFatal
 
@@ -175,7 +176,7 @@ final class PromptLoop(
     val due = NudgeSlots.dueBy(plan.plan, profile, zone, ReminderSettings.seedOf(plan.accountId), now)
     val decided = tx.reminders.prompts.decided(plan.id, due.map(_.planDate).distinct)
     val recorded = decided.map(d => (d.planDate, d.slotKey)).toSet
-    val split = PromptPlanner.split(due, recorded, plan.activeFrom, now, PromptExpiry.of(plan.plan))
+    val split = PromptPlanner.split(due, recorded, plan.activeFrom, now, PromptLoop.freshUntil(plan, zone))
     split.passed.foreach(slot => record(tx, plan, slot, PromptStatus.Suppressed, Some(SuppressReason.CatchUp)))
     split.stale.foreach(slot => record(tx, plan, slot, PromptStatus.Suppressed, Some(SuppressReason.Stale)))
     split.current.foreach(decideSlot(tx, plan, profile, zone, _, decided, now))
@@ -191,11 +192,13 @@ final class PromptLoop(
       now: Instant
   ): Unit =
     val accountId = plan.accountId
+    val report = PromptLoop.isReport(plan.kind)
     val progress = progressOf(tx, plan, zone, now)
     val accountDay = tx.reminders.prompts.decidedOn(accountId, slot.planDate)
     val channel = tx.channels.activePrimaryChannels(accountId).find(_.chatId.isDefined)
     val input = PromptInput(
-      slot = slot,
+      // A held report is judged again at each pass, so its quiet hours, pause and bedtime mode are read at the pass.
+      slot = if report then PromptLoop.atPass(slot, now, zone) else slot,
       kind = plan.kind,
       plan = plan.plan,
       ownCap = plan.ownCap,
@@ -209,10 +212,11 @@ final class PromptLoop(
         decided.filter(_.planDate == slot.planDate).map(d => DecidedPrompt(d.dueAt, d.status, d.reason, d.notice)),
       sharedSentToday = accountDay.count(o => o.budgeted && o.status.wasSent),
       budget = PromptDecision.DefaultBudget,
-      lastOtherPromptAt = accountDay.filter(o => o.scheduleId != plan.id && o.status.wasSent).map(_.dueAt).maxOption,
+      lastOtherPromptAt = accountDay.filter(o => o.scheduleId != plan.id && o.status.wasSent).map(sentAt).maxOption,
       consented = settings.consented(tx, accountId, plan.kind),
       reachable = channel.isDefined,
-      bedtimeSince = openNightAt(tx, accountId)
+      bedtimeSince = openNightAt(tx, accountId),
+      reportDueNear = !report && reportDueNear(tx, accountId, profile, zone, slot, accountDay, now)
     )
     val previous = tx.reminders.prompts.lastSent(plan.id)
     // A meal nudge is answered by any entry of its meal on its day, however long before the slot it was made (G8.4).
@@ -231,6 +235,10 @@ final class PromptLoop(
         else
           previous.foreach(replace(tx, _, target, progress, now))
           send(tx, plan, SlotOf(slot, profile), notice, target, now)
+      // A report held back waits for a later pass the same morning (supervisor decision, 2026-11-28).
+      case PromptOutcome.Suppress(reason, _)
+          if report && PromptDecision.ReportHolds(reason) && now.isBefore(PromptExpiry.reportHoldUntil(slot, zone)) =>
+        ()
       case PromptOutcome.Suppress(reason, announce) =>
         record(tx, plan, slot, PromptStatus.Suppressed, Some(reason))
         if announce then
@@ -447,6 +455,41 @@ final class PromptLoop(
       decidedAt = now
     )
 
+  /** Whether a scheduled report of the account falls due within the minimum spacing after `slot`, or fell due before it
+    * and still waits to go this morning, and is not decided yet: the nudge of `slot` yields to it (supervisor decision,
+    * 2026-11-28). A report paused on its own, or due before its plan took its form, is not waited for.
+    */
+  private def reportDueNear(
+      tx: Tx,
+      accountId: UUID,
+      profile: DayProfile,
+      zone: ZoneId,
+      slot: NudgeSlot,
+      accountDay: List[PromptOccurrence],
+      now: Instant
+  ): Boolean =
+    val decided = accountDay.map(o => (o.scheduleId, o.slotKey)).toSet
+    tx.reminders.prompts
+      .schedules(accountId)
+      .filter(other => other.enabled && PromptLoop.isReport(other.kind) && !other.pausedUntil.exists(_.isAfter(now)))
+      .exists: other =>
+        NudgeSlots
+          .on(other.plan, profile, slot.planDate, zone, ReminderSettings.seedOf(accountId))
+          .exists: due =>
+            due.at.isAfter(other.activeFrom) &&
+              !due.at.isAfter(slot.at.plus(PromptDecision.MinSpacing)) &&
+              now.isBefore(PromptExpiry.reportHoldUntil(due, zone)) &&
+              !decided((other.id, due.slotKey))
+
+  /** When a sent prompt went, for the spacing: a nudge at its slot, a report at the minute of the pass that sent it,
+    * since a report held back goes after its slot.
+    */
+  private def sentAt(o: PromptOccurrence): Instant =
+    if PromptLoop.isReport(o.kind) then
+      val pass = o.decidedAt.truncatedTo(ChronoUnit.MINUTES)
+      if pass.isAfter(o.dueAt) then pass else o.dueAt
+    else o.dueAt
+
   /** What the user recorded in the prompt's domain, read at due time (REM-14). Without the consent nothing is read. */
   private def progressOf(tx: Tx, plan: PromptSchedule, zone: ZoneId, now: Instant): DomainProgress =
     if !settings.consented(tx, plan.accountId, plan.kind) then DomainProgress.Empty
@@ -514,6 +557,17 @@ private final case class SlotOf(slot: NudgeSlot, profile: DayProfile)
 object PromptLoop:
 
   def isReport(kind: PromptKind): Boolean = PromptKind.Reports(kind)
+
+  /** Until when the newest due slot of `plan` may still be decided: a report until it can no longer go the same morning
+    * ([[PromptExpiry.reportHoldUntil]]), a nudge for its plan's expiry (REM-16).
+    */
+  def freshUntil(plan: PromptSchedule, zone: ZoneId): NudgeSlot => Instant =
+    if isReport(plan.kind) then PromptExpiry.reportHoldUntil(_, zone)
+    else slot => slot.at.plus(PromptExpiry.of(plan.plan))
+
+  /** `slot` as the pass at `now` sees it: a report held at its due time is judged again at a later pass. */
+  def atPass(slot: NudgeSlot, now: Instant, zone: ZoneId): NudgeSlot =
+    slot.copy(local = now.atZone(zone).toLocalDateTime, at = now)
 
   /** Whether a report of `plan` due on `planDate` carries its pages (VA-PS-03), given the prompts decided that day: a
     * weekly report goes as text after the day's monthly report, and the morning summary goes as text when a weekly or

@@ -187,3 +187,40 @@ class PromptDecisionSuite extends munit.FunSuite:
     val split = PromptPlanner.split(due, recorded, at("10:15"), at("12:00"), Duration.ofMinutes(30))
     assertEquals(split.passed.map(_.slotKey), List("1030", "1100", "1130"))
     assertEquals(split.current.map(_.slotKey), Some("1200"))
+
+  // ---------- A scheduled report and the nudges (supervisor decision, 2026-11-28) ----------
+
+  private val weekly = PromptPresets.WeeklyReport
+  private val weeklySlot = NudgeSlots.on(weekly.plan, DayProfile.Default, day, zone, 1L).head
+
+  private def report: PromptInput =
+    input(weeklySlot).copy(kind = PromptKind.WeeklyReport, plan = weekly.plan, ownCap = false, window = None)
+
+  test("a scheduled report is never crowded out by a nudge sent just before it"):
+    assertEquals(PromptDecision.decide(report.copy(lastOtherPromptAt = Some(weeklySlot.at))), send)
+    assertEquals(PromptDecision.decide(report.copy(lastOtherPromptAt = Some(at("08:50")))), send)
+
+  test("a scheduled report is sent when the nudges spent the shared budget, and still counts as one unit"):
+    assertEquals(PromptDecision.decide(report.copy(sharedSentToday = 4)), send)
+    assertEquals(PromptDecision.decide(report.copy(sharedSentToday = 12, budget = 0)), send)
+
+  test("a nudge yields to a scheduled report that falls due within the spacing and is not decided yet"):
+    assertEquals(PromptDecision.decide(input().copy(reportDueNear = true)), suppress(SuppressReason.Crowded))
+    assertEquals(PromptDecision.decide(report.copy(reportDueNear = true)), send, "a report never yields")
+
+  test("quiet hours, a pause, bedtime mode and no chat hold a report; nothing else stops it but its consent rules"):
+    assertEquals(
+      PromptDecision.ReportHolds,
+      Set(SuppressReason.Unreachable, SuppressReason.QuietHours, SuppressReason.Paused, SuppressReason.Bedtime)
+    )
+    val early = DayProfile.Default.quiet.copy(end = dosegram.contracts.HhMm.unsafe("09:30"))
+    assertEquals(PromptDecision.decide(report.copy(quiet = early)), suppress(SuppressReason.QuietHours))
+
+  test("a held report may go until the end of its local morning, or an hour after a report due from 11:00"):
+    assertEquals(PromptExpiry.reportHoldUntil(weeklySlot, zone), at("12:00"))
+    val kyiv = ZoneId.of("Europe/Kyiv")
+    val kyivSlot = NudgeSlots.on(weekly.plan, DayProfile.Default, day, kyiv, 1L).head
+    assertEquals(PromptExpiry.reportHoldUntil(kyivSlot, kyiv), Instant.parse(s"${day}T10:00:00Z"))
+    val lateSummary = PromptPresets.morningSummaryAt(java.time.LocalTime.of(11, 30))
+    val lateSlot = NudgeSlots.on(lateSummary.plan, DayProfile.Default, day, zone, 1L).head
+    assertEquals(PromptExpiry.reportHoldUntil(lateSlot, zone), at("12:30"))

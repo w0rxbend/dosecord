@@ -811,7 +811,7 @@ class PromptLoopPgSuite extends PgSuite:
     assertEquals(rig.allPrompts.map(p => (p.status, p.reason)), List(PromptStatus.Suppressed -> Some(SuppressReason.NoRecords)))
     assertEquals(chatOf(rig), Nil)
 
-  test("the morning summary is held in quiet hours and by the shared daily budget"):
+  test("a morning summary due in quiet hours goes at their end the same morning (supervisor decision, 2026-11-28)"):
     val quiet = Rig(start = sundayAt("09:00"), preset = PromptPresets.morningSummary(7))
     quiet.uow.transaction(tx =>
       assert(quiet.settings.setQuiet(tx, quiet.account, QuietHours(HhMm.unsafe("22:00"), HhMm.unsafe("07:30"))).isRight)
@@ -820,11 +820,16 @@ class PromptLoopPgSuite extends PgSuite:
     quiet.drink(700, "q-sunday")
     quiet.clock.at = mondayAt("07:00").plusSeconds(5)
     quiet.tickAndSend()
-    assertEquals(
-      quiet.allPrompts.filter(_.kind == PromptKind.DailyReport).map(_.reason),
-      List(Some(SuppressReason.QuietHours))
-    )
+    assertEquals(quiet.allPrompts.filter(_.kind == PromptKind.DailyReport), Nil, "held, not recorded")
     assertEquals(chatOf(quiet), Nil)
+    quiet.clock.at = mondayAt("07:30").plusSeconds(5)
+    quiet.tickAndSend()
+    val summaries = quiet.allPrompts.filter(_.kind == PromptKind.DailyReport)
+    assertEquals(summaries.map(p => (p.status, p.dueAt)), List(PromptStatus.Sent -> mondayAt("07:00")))
+    val List((_, text)) = chatOf(quiet): @unchecked
+    assert(text.toString.contains("Yesterday, Sun 22 Nov"), text)
+
+  test("a morning summary is sent after the nudges spent the shared budget, and counts as one more unit"):
     // Three meal nudges and an evening mood prompt spend the default budget of four before the summary at 10:00.
     val busy = Rig(start = sundayAt("09:00"), preset = PromptPresets.MealAnchors, consent = ConsentPurpose.Nutrition)
     List(ConsentPurpose.Mood, ConsentPurpose.Hydration).foreach(fixtures.grant(busy.account, _))
@@ -839,8 +844,88 @@ class PromptLoopPgSuite extends PgSuite:
       busy.clock.at = mondayAt(hhmm).plusSeconds(5)
       busy.tickAndSend()
     val monday = busy.allPrompts.filter(_.planDate == LocalDate.parse("2026-11-23"))
-    assertEquals(monday.count(p => p.budgeted && p.status.wasSent), 4)
-    assertEquals(monday.filter(_.kind == PromptKind.DailyReport).map(_.reason), List(Some(SuppressReason.Budget)))
+    assertEquals(monday.filter(_.kind == PromptKind.DailyReport).map(p => (p.status, p.reason)), List(PromptStatus.Sent -> None))
+    assertEquals(monday.count(p => p.budgeted && p.status.wasSent), 5)
+
+  /** A rig with the owner's water plan from 08:30, so a slot falls at Monday 09:00, and the weekly report on: `first`
+    * is the plan made first, so its plan row is decided first in a pass.
+    */
+  private def collidingRig(first: PromptPreset, second: PromptPreset): Rig =
+    val rig = Rig(start = sundayAt("09:00"), preset = first)
+    rig.clock.at = sundayAt("09:01")
+    rig.uow.transaction: tx =>
+      assert(rig.settings.apply(tx, rig.account, second).isRight)
+      assert(rig.settings.setAnchor(tx, rig.account, Anchor.WorkStart, LocalTime.parse("08:30")).isRight)
+    rig.clock.at = sundayAt("10:00")
+    rig.drink(700, "c-sunday")
+    rig
+
+  test("a weekly report due with a water nudge at Monday 09:00 is sent and the nudge yields, whichever is decided first"):
+    List(
+      PromptPresets.WaterWorkHours -> PromptPresets.WeeklyReport,
+      PromptPresets.WeeklyReport -> PromptPresets.WaterWorkHours
+    ).foreach: (first, second) =>
+      val rig = collidingRig(first, second)
+      rig.clock.at = mondayAt("09:00").plusSeconds(5)
+      rig.tickAndSend()
+      val decided = rig.allPrompts.filter(_.planDate == LocalDate.parse("2026-11-23"))
+      assertEquals(
+        decided.map(p => (p.kind, p.slotKey, p.status, p.reason)).toSet,
+        Set[(PromptKind, String, PromptStatus, Option[SuppressReason])](
+          (PromptKind.WeeklyReport, "0900", PromptStatus.Sent, None),
+          (PromptKind.Water, "0900", PromptStatus.Suppressed, Some(SuppressReason.Crowded))
+        ),
+        s"${first.id} first"
+      )
+      val (_, report) = chatOf(rig).lastOption.getOrElse(fail(s"${first.id} first: no report was sent"))
+      assert(report.toString.contains("Your week: the last 7 days"), report)
+      // The next slot, 30 minutes on, is a nudge again.
+      rig.clock.at = mondayAt("09:30").plusSeconds(5)
+      rig.tickAndSend()
+      assertEquals(rig.allPrompts.find(_.slotKey == "0930").map(_.status), Some(PromptStatus.Sent), s"${first.id} first")
+
+  test("a weekly report missed by downtime goes later the same morning; one still not sent at noon is recorded stale"):
+    val late = collidingRig(PromptPresets.WeeklyReport, PromptPresets.WaterWorkHours)
+    late.clock.at = mondayAt("11:40")
+    late.tickAndSend()
+    val reports = late.allPrompts.filter(_.kind == PromptKind.WeeklyReport)
+    assertEquals(reports.map(p => (p.status, p.dueAt)), List(PromptStatus.Sent -> mondayAt("09:00")))
+    assert(chatOf(late).exists(_._2.toString.contains("Your week: the last 7 days")), chatOf(late))
+    val tooLate = collidingRig(PromptPresets.WeeklyReport, PromptPresets.WaterWorkHours)
+    tooLate.clock.at = mondayAt("12:01")
+    tooLate.tickAndSend()
+    assertEquals(
+      tooLate.allPrompts.filter(_.kind == PromptKind.WeeklyReport).map(p => (p.status, p.reason)),
+      List(PromptStatus.Suppressed -> Some(SuppressReason.Stale))
+    )
+
+  test("a weekly report held by a pause of every prompt goes when the pause ends; still held at noon it is stale"):
+    val rig = collidingRig(PromptPresets.WeeklyReport, PromptPresets.WaterWorkHours)
+    rig.clock.at = mondayAt("08:55")
+    rig.uow.transaction(tx => rig.settings.pauseAll(tx, rig.account, Some(1)))
+    rig.clock.at = mondayAt("09:00").plusSeconds(5)
+    rig.tickAndSend()
+    assertEquals(rig.allPrompts.filter(_.kind == PromptKind.WeeklyReport), Nil, "held while paused")
+    rig.clock.at = mondayAt("10:00").plusSeconds(5)
+    rig.tickAndSend()
+    val reports = rig.allPrompts.filter(_.kind == PromptKind.WeeklyReport)
+    assertEquals(reports.map(p => (p.status, p.dueAt)), List(PromptStatus.Sent -> mondayAt("09:00")))
+    val waters = rig.allPrompts.filter(p => p.kind == PromptKind.Water && p.slotKey == "1000")
+    assertEquals(waters.map(_.reason), List(Some(SuppressReason.Crowded)), "the water nudge yields to the waiting report")
+    val long = collidingRig(PromptPresets.WeeklyReport, PromptPresets.WaterWorkHours)
+    long.clock.at = mondayAt("08:55")
+    long.uow.transaction(tx => long.settings.pauseAll(tx, long.account, Some(4)))
+    List("09:00", "10:00", "11:00", "11:59").foreach: hhmm =>
+      long.clock.at = mondayAt(hhmm).plusSeconds(5)
+      long.tickAndSend()
+    assertEquals(long.allPrompts.filter(_.kind == PromptKind.WeeklyReport), Nil, "held all morning")
+    long.clock.at = mondayAt("12:00").plusSeconds(5)
+    long.tickAndSend()
+    assertEquals(
+      long.allPrompts.filter(_.kind == PromptKind.WeeklyReport).map(p => (p.status, p.reason)),
+      List(PromptStatus.Suppressed -> Some(SuppressReason.Stale))
+    )
+    assert(!chatOf(long).exists(_._2.toString.contains("Your week")), "never sent after the morning")
 
   test("meal nudges (G8.4): each meal anchor names its meal, a meal logged that day suppresses it, a tap logs it"):
     val rig = Rig(start = kyiv("07:00"), preset = PromptPresets.MealAnchors, consent = ConsentPurpose.Nutrition)

@@ -20,9 +20,19 @@ object PromptPlanner:
       now: Instant,
       expiry: Duration
   ): DueSlots =
+    split(due, recorded, activeFrom, now, slot => slot.at.plus(expiry))
+
+  /** As above, with the instant until which each slot is fresh: a scheduled report stays fresh longer than a nudge. */
+  def split(
+      due: List[NudgeSlot],
+      recorded: Set[(LocalDate, String)],
+      activeFrom: Instant,
+      now: Instant,
+      freshUntil: NudgeSlot => Instant
+  ): DueSlots =
     val open = due.filter(slot => slot.at.isAfter(activeFrom) && !recorded((slot.planDate, slot.slotKey)))
     open.lastOption match
       case None         => DueSlots(Nil, None, None)
       case Some(newest) =>
-        val fresh = Duration.between(newest.at, now).compareTo(expiry) <= 0
+        val fresh = !now.isAfter(freshUntil(newest))
         DueSlots(open.init, Option.when(fresh)(newest), Option.unless(fresh)(newest))

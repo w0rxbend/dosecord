@@ -190,6 +190,7 @@ Further values of the policy (all PROPOSED):
 
 - Default daily budget: 4; range 0 to 12 (R-SCH-22).
 - Minimum spacing: two budgeted messages (nudges or reports) to one chat are at least 20 minutes apart. Outcomes and reminders are not spaced by this rule.
+- Supervisor decision, 2026-11-28 (the weekly report lost behind a water nudge, OPERATIONS section 31): a scheduled report (morning summary, weekly, monthly) is never suppressed by a nudge. When a report and a nudge fall within the minimum spacing of each other, the nudge yields: it is skipped (`suppressed`, reason `crowded`), whichever of the two is decided first; a nudge is not moved. Neither the spacing nor a budget spent by nudges stops a report, which still counts as one unit of the day. A report held back for any other reason (quiet hours, a pause, bedtime mode, no reachable chat, or downtime) goes later the same local morning, as soon as the hold ends, until 12:00 local, or until an hour after its time for a report due from 11:00; after that it is recorded as `stale` and not sent. A report goes at most once per period.
 - Jitter: a report is sent at its chosen time plus a deterministic per-account offset of 0 to 600 seconds, so that accounts with the same chosen time do not share one second. Reminders and nudges carry no product-level jitter.
 - Unprompted images: at most one unprompted personal image per account per local day, inside the budget, not in addition to it.
 - A lower class never delays a higher one (R-SCH-26, PC-05).

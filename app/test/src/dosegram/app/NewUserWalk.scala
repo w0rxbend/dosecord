@@ -97,6 +97,21 @@ final class NewUserWalk(
       record()
     settle()
 
+  /** Moves the clock to `until` in one step, as a long quiet spell does, then waits until `decided` holds and nothing due
+    * by now waits for its worker, moving the clock only by tenths of a second. False when that did not happen within
+    * 60 s.
+    */
+  def jumpTo(until: Instant, decided: () => Boolean): Boolean =
+    record()
+    if clock.now().isBefore(until) then clock.advance(Duration.between(clock.now(), until))
+    val deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos
+    Thread.sleep(5)
+    while (!decided() || behind()) && System.nanoTime() < deadline do
+      clock.advance(Duration.ofMillis(100))
+      Thread.sleep(10)
+    record()
+    decided() && !behind()
+
   /** Waits until the workers have done what is due by now, moving the clock only by tenths of a second: on a loaded
     * machine a repeat decided two steps late is folded into the next one, and a send paced behind a delete in the same
     * second would wait while the walk runs the clock on by many minutes.

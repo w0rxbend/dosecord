@@ -567,7 +567,7 @@ any open state --schedule changed or disabled--> cancelled
 | REM-13 | `decidePrompt` is a pure, exhaustive function with a table test per cell, like `decide`. |
 | REM-14 | Suppression is decided at due time from current data: a water nudge is suppressed when today's total already meets the goal; a mood prompt when a check-in exists in the last 3 hours; any prompt inside quiet hours, which becomes `suppressed` with the reason `quiet_hours` and is not deferred to the end of quiet hours (PRODUCT_SPEC section 3.2 and R-SCH-23; a report, in contrast, is held until quiet hours end). A suppressed prompt sends nothing. |
 | REM-15 | At most one prompt-class message per chat per 20 minutes (configuration). A prompt that would violate this is deferred, never dropped silently; a deferral beyond its expiry becomes `suppressed` with reason `crowded`. Dose reminders are never deferred by this rule. |
-| REM-16 | Catch-up after downtime sends no stale prompt: a prompt whose expiry passed becomes `expired` without a message; summaries are folded into the next one. |
+| REM-16 | Catch-up after downtime sends no stale prompt: a prompt whose expiry passed becomes `expired` without a message; summaries are folded into the next one. A scheduled report's expiry is the end of its local morning (12:00, or an hour after a report due from 11:00), and quiet hours, a pause, bedtime mode or no reachable chat hold it until then instead of suppressing it (PRODUCT_SPEC section 3.2, supervisor decision, 2026-11-28). |
 | REM-17 | Prompts are sent with `disable_notification = true` `V[S3]` unless the account chose otherwise per prompt kind. Dose reminders notify unless quiet-hours mode is `silent`. |
 
 ### 8.5 Catch-up after downtime
