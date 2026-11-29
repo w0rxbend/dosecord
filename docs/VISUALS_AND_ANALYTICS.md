@@ -792,6 +792,7 @@ Conventions for every entry:
 | IMG-27 | Two periods side by side (section 6.27) | `card.compare.v1` | square up to three rows, portrait above | personal | L1 | on demand (`/stats compare`) |
 | IMG-28 | The rhythm of the day (section 6.28) | `card.rhythm.v1` | square up to three rows, portrait above | personal | L1 | on demand (`/stats rhythm`) |
 | IMG-30 | The year, week by week (section 6.30) | `card.year.v1` | square up to two areas, portrait above | personal | L1 | on demand (`/stats year`) |
+| IMG-31 | The month in motion (section 6.31) | `card.month.motion.v1` | square, a 720 px video | personal | L1 | scheduled (after the pages of IMG-05), opt-in |
 | DOC-01 | Record summary (PDF) | `doc.summary.v1` | a4 | personal | L3 | on demand only |
 
 ### 6.2 IMG-01 Reminder card (withdrawn)
@@ -1593,6 +1594,28 @@ Text equivalent: the chat's lines with the counts kept, whatever the counts swit
 | ID | What it draws | Text equivalent | Where it is offered |
 |---|---|---|---|
 | IMG-28 | Per shown area a 24-hour band with a bar per hour on the row's scale, its recorded days and short line; a dotted track below the gate | The chat's lines of `/stats rhythm` with the counts | "Show as image" on `/stats rhythm` |
+
+### 6.31 The month in motion (IMG-31)
+
+Supervisor decision, 2026-11-28 (motion track, no human in the loop). IMG-31, `card.month.motion.v1` (`MonthMotionCard`), is an optional animated recap of a calendar month: a silent H.264 MP4 sent with `sendAnimation` after the pages of the monthly report (IMG-05 and IMG-24), with "Animated recaps" on (`users.animated_recaps`, V29, off by default; BOT_UX section 17, MINI_APP MA-SET-14). Each frame is a square 1080 px card with its header ("Your month in motion" and the month) and its footer, drawn at two thirds for the video (720 by 720 px, a multiple of 16 for the encoder; the type sizes of section 3.4 are those of the 1080 px canvas, which the lints judge). Every frame is a function of the month's figures and the frame number only, so the same month draws the same frames.
+
+| Part | Frames at 15 a second | What it draws |
+|---|---|---|
+| The days, when mood met its gate | one a day of the month, then 10 held | The mood blob (section 4.6 motion pose) moving from the first day to the last along the width, over a strip with one place per day: a `beet` dot for a day with a check-in, an `ink3` ring for a day without one, a small `grid` dot for a day still to come; the counter "Day 12 of 30" under the blob; a legend for the dot and the ring. The blob shows the latest check-in so far and changes its state at most every 6 frames (2.5 times a second, under the 3 flashes a second of WCAG 2.3.1); before the first check-in it is a dotted circle |
+| The bars, when water or sleep met its gate | 22 growing on a smooth step, then 12 held | One panel per area (water, then sleep): a bar a day from the baseline on the month's own scale in the area's hue, an `ink3` ring for a day without a record, never a bar of zero (VA-PR-03); a legend with "Each row on its own scale" when there are two |
+| The close | 26 | The days with records of the month ("27 of 30 days with records", the poster's fact line) and, per shown area, its hue dot, name and figure: mood its check-in days, water its mean a day and recorded days, sleep its mean night and nights; the mean only when it passed its gate |
+
+The whole lasts about 6.7 s for a month of mood, water and sleep (30 + 10 + 34 + 26 frames), 4 s without mood; no video is longer than 8 s (`CardMotion.MaxSeconds`, `MonthMotionCard.MaxSeconds`). Gates: the same as pages 2 and 3, an area is drawn only when it met the 14-day gate of R-INS-11 with its consent active, the images-in-chat consent is needed as for every report image, and medication and food are never on it (section 7.3, as IMG-24). A month with none of mood, water and sleep at its gate has no recap. Discreet mode keeps the recap but draws no value: the blob is one generic state (V4, E3) in every frame, the strip marks only the days gone by, there are no bars, and the close is the generic line under the generic blob; the video goes behind the spoiler with the generic caption "Your month in motion." (VA-PV-03). Nothing ranks a day, scores the month or joins days into a run.
+
+Delivery: the pre-render (VA-PS-08) draws the closing frame as a still and then the video, in the 30 minutes before the report, within its own budget of 30 s (`StatusImages.AheadMotionBudgetMillis`); a video over 4 MB (`StatusImages.MaxAnimationBytes`) is not kept. Both are personal: the report keys them by the account and their picture or frames, under the account's prefix, so the account deletion finds them. At the send the recap goes as its own message after the album, captioned with its text equivalent, and before the text with "Stop these"; a recap whose video was not drawn in time is left out (its still would repeat the pages, which are the still month cards) and counted by template id. The attachment carries the closing frame as its still, which the adapter sends when the video's bytes are gone or the Bot API refuses it. The recap is not offered on `/stats month` on demand: drawing it takes seconds the chat would wait for. The Mini App has no moving preview of it (supervisor decision, 2026-11-28): its share builder previews stills only, and a video route would be a second encoder path; under reduced motion its switch can be turned off but not on, as "Animated mood".
+
+Goldens: the middle of the days, the bars grown in and the close of three months (`month-motion/typical`, `mood-only`, `water-sleep`) as SVG goldens in light, dark and discreet, their text equivalents in English and Ukrainian, their pixel hashes, the greyscale check and the colour-vision sheets of G4.7 (they are fixtures of the review set); the decoded pixels of four 720 px video frames of the typical month, named and discreet (`report-renderer/motion`); `MonthMotionSuite` for the timeline, the caps, the pace of the blob, the discreet form and every frame inside the lints and profile 1.
+
+| ID | What it draws | Text equivalent | Where it is offered |
+|---|---|---|---|
+| IMG-31 | The blob along the month's days over a strip of check-ins with a day counter, the month's water and sleep bars growing in, then the month's figures | "November 2026, your month in motion. 27 of 30 days with records. Mood: 23 check-in days. Water: 1.72 l a day on average, 25 days. Sleep: 7 h 05 min on average, 20 nights." | After the pages of the monthly report, with "Animated recaps" on |
+
+Open: playback on real clients and the size Telegram keeps, a contact-sheet review of the key frames by another reviewer, and the native-speaker review of the Ukrainian words.
 
 ### 7.1 Common definitions
 
