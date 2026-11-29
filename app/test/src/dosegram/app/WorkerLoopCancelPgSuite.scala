@@ -23,6 +23,9 @@ class WorkerLoopCancelPgSuite extends PgSuite:
 
   private val Rounds = 200
 
+  /** The logger of the pool's warning about a connection that a failed statement broke. */
+  private val BrokenConnectionLogger = "com.zaxxer.hikari.pool.ProxyConnection"
+
   test("cancelling the scope ends the reminder loop wherever the interrupt lands in its pass"):
     // One wake and one unit of work for every round: an interrupt that lands in the wake's read breaks its connection,
     // and the next round's first wait opens a new one, as in production. A fresh wake per round cost a connection and
@@ -33,6 +36,12 @@ class WorkerLoopCancelPgSuite extends PgSuite:
     val wake = PgNotifyWake(pg.jdbcUrl, pg.username, pg.password)
     val uow = PgUnitOfWork(dataSource, clock, DataKeys.development)
     val loop = ReminderLoop(uow, Materialiser(uow, clock), wake, clock, instance = "cancel-pg", pollInterval = Duration.ofMillis(2))
+    // An interrupt that lands in a statement breaks its connection, and the pool warns about it with a stack trace on
+    // the worker's own thread. On the console that warning is a native write no interrupt ends: with a slow reader of
+    // the test output (the gate's load, or a reader that pauses) the worker sat in it past its scope (2026-11-29).
+    // The expected warnings go nowhere during this test.
+    val pool = scribe.Logger(BrokenConnectionLogger)
+    pool.orphan().clearHandlers().replace(): Unit
     try
       (1 to Rounds).foreach: round =>
         val worker = AtomicReference[Thread]()
@@ -48,7 +57,9 @@ class WorkerLoopCancelPgSuite extends PgSuite:
         // Where the worker is when it outlives its scope, so a failure names the call that kept it.
         def where: String = Option(worker.get()).fold("not started")(_.getStackTrace.take(40).mkString("\n  at "))
         assert(!scope.isAlive, s"round $round: the scope ended after its body; worker log: ${log.toArray.toList}; worker: $where")
-    finally wake.close()
+    finally
+      pool.replace(): Unit
+      wake.close()
 
   test("cancelling the scope ends a wait for a wake that the interrupt never reached"):
     // The hang of 2026-11-14: a scope joined the reminder loop for more than ten minutes while the loop's fork sat in
