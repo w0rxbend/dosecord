@@ -1858,3 +1858,79 @@ section 32's, to `580bcd2`.
 
 Verified on 2026-11-29 at `54761a0`: `./mill __.test` ran four times, once alone and three times beside six niced
 CPU burners on the 16-core host, each with 4103 tests and none failing; `TelegramStartSuite` took 107 to 113 s.
+
+## 34. Deploying `main` after the integration of 2026-11-29, second round, over the live V27 database
+
+This section replaces section 33 as the owner's deploy. The live bot runs `580bcd2` (section 31's head); `e4da6d8`
+(section 32) never started on live (section 33.1). The head of `main` at or after the commit that adds this section
+carries, beyond `580bcd2`, everything sections 32 and 33 list (the record summary, version 2; the reminders hub; the
+start-up retry `bdaac83`; the record summary drawn between two transactions `54761a0`) and two merges (supervisor
+decisions, 2026-11-28 and 2026-11-29):
+
+- The month in motion (merge `4bd5c64`, VISUALS IMG-31): with "Animated recaps" on (`/settings`, action id 614, off by
+  default), the monthly report's album is followed by one short silent animation (`sendAnimation`, about 6.7 s,
+  about 1.3 MB), then the text with "Stop these". The pre-render draws the video in the 30 minutes before the report
+  with a 30 s budget; a video that is not ready is left out and counted (`card.month.motion.v1`), a video over 4 MB
+  is not kept.
+- A pattern card for every insight rule (merge `3705bcf`, VISUALS section 6.14): "Show as image" on `/insights` now
+  appears whenever a pattern is listed (IR-07 and IR-11 included) and sends one card per pattern as one album of up to
+  5 photos; `/insights` with no pattern names the areas that are not turned on. IR-07 cards name no medication, only
+  the time of day.
+
+**Migration V28** (`V28__animated_recaps_setting.sql`, `cd3b055`):
+`ALTER TABLE users ADD COLUMN animated_recaps boolean NOT NULL DEFAULT false;`. It is additive, with a constant default,
+so PostgreSQL rewrites no row; no table, no environment variable, no binary and no Dockerfile change. V29 and V30 stay
+unused. In the API, `GET /insights/correlations` items now carry `chart`, `period` and `evidence`, and `SettingsView`
+carries `animatedRecaps`; the container serves the backend and the Mini App together (the Mini App is off on live). The
+settings version (ETag) includes the new switch, so each account's version changes once after the deploy.
+
+Every step is the owner's; `<sha>` is that head and `<pg>` is `dosegram-live-pg`.
+
+1. Back up, with the bot still running:
+   `umask 077; docker exec -u postgres <pg> pg_dump -U dosegram -d dosegram_v2 -Fc > <off-host dir>/dosegram-v27-$(date -u +%F).dump`.
+   The file has mode 600; it is the V27 restore point.
+2. `stat -c %a .live/purge-list` prints `600`, or the file does not exist. Note the number of quarantined updates:
+   `docker exec -u postgres <pg> psql -U dosegram -d dosegram_v2 -tA -c "SELECT count(*) FROM inbound_inbox WHERE status = 'quarantined';"`.
+3. Build the release next to the running one:
+   `git worktree add --detach .live/wt-<sha> <sha>`, then `(cd .live/wt-<sha> && ./mill app.assembly)`.
+4. Stop `580bcd2` (Ctrl-C or SIGTERM to its `java` process; the log ends with `shutdown: pool closed`), then start
+   `LIVE_WT="$PWD/.live/wt-<sha>" .live/run.sh`. Its log shows the 25 `sealing:` lines, each `sealed 0 value(s)`,
+   `migrate: 1 migration(s) applied, schema 28, 0 value(s) sealed, 0 key(s) rewrapped`,
+   `purge: replayed 0 deletion(s) of the purge list`, and
+   `/healthz, /readyz and /metrics listening on 127.0.0.1:18081`. If the network fails at start, the log shows
+   `telegram ... failed at start (...)` lines and the start goes on by itself for up to 5 minutes of pauses
+   (section 33.3).
+5. Check, read-only (`docker exec -u postgres <pg> psql -U dosegram -d dosegram_v2 -tA -c '...'`):
+   - `SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success AND version::int > 26;`
+     returns `27,28`;
+   - `SELECT count(*) FROM users WHERE animated_recaps;` returns 0;
+   - the quarantined count is that of step 2, and `curl -fsS http://127.0.0.1:18081/readyz` answers 200.
+6. In the chat:
+   - `/meds` lists the medications by name; no onboarding question;
+   - `/settings` shows "Animated recaps" off; tapping it edits the card in place ("Saved. ..."), and
+     `SELECT count(*) FROM audit_log WHERE occurred_at > now() - interval '10 minutes' AND object_type = 'settings';`
+     (codes only) counts one row; turn it back off unless the recap is wanted;
+   - `/insights`, when a pattern is listed, offers "Show as image", which sends the pattern cards, each captioned with
+     its text; with none, the message names the areas not turned on;
+   - the checks of section 32 step 6 (the record summary on `/export` and `/stats`, `/reminders quiet`) and buttons
+     sent by `580bcd2` still answer.
+7. The next monthly report (the 1st, 10:00) with "Animated recaps" on arrives as the album, the animation, then the
+   text; with it off, as before. Playback on every client the owner uses is an owner check, not done.
+8. Delete the old worktree only after a day of normal use.
+
+Rollback without a restore: wait until
+`SELECT count(*) FROM report_requests WHERE status IN ('queued', 'rendering');` and
+`SELECT count(*) FROM export_jobs WHERE status = 'queued';` return 0, stop the bot and start
+`LIVE_WT="$PWD/.live/wt-580bcd2" .live/run.sh`. Flyway in `580bcd2` treats the applied V28 as a future migration: it
+logs `migrate: 0 migration(s) applied, schema 28` and starts, as `4a9b03a` did over V27 (section 23). `580bcd2` neither
+reads nor writes `users.animated_recaps`, and a new account gets the default. The head's `settings.recaps` button
+(action id 614) and its month and names buttons (601 to 603) answer "This button no longer works. Open /today."; a
+recap video already stored is emptied after its hour like every render asset. Restore the backup of step 1 only if the
+database itself must go back.
+
+Checked on 2026-11-29, not rehearsed with the release jars: against a throwaway `postgres:18-alpine`, Flyway 13.6.0
+(the version the app links) applied the migrations of `580bcd2` (25, schema 27), then the head's (V28, schema 28); the
+migrations of `580bcd2` then validated over that database and `migrate` only warned that the schema is newer than its
+latest migration. The upgrade from every earlier version to V28 runs in `SealingBackfillPgSuite` and `RlsSuite`
+(`./mill __.test`). Not done: a rehearsal of these steps with both assemblies through the chat, a real client, the
+Telegram transport.

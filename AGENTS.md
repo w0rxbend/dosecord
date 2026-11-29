@@ -39,7 +39,7 @@ engine, and they govern nothing.
 
 ## Current entry point
 
-State of `main` on 2026-11-29 (`3530146` and the docs after it), after seventeen rounds of parallel tracks were merged and wired together (the
+State of `main` on 2026-11-29 (`3705bcf` and the docs after it), after eighteen rounds of parallel tracks were merged and wired together (the
 ninth: the new-user review and trends with the share builder, no
 migration; the tenth: chat analytics, V23, and image round 4; the
 eleventh: image round 5 and the Mini App go-live rehearsal, no
@@ -50,7 +50,9 @@ images drawn ahead of their send time, no migration; the fifteenth: two
 periods compared and the native Mini App, no migration; the sixteenth:
 the rhythm of the day and corrections of past entries in the Mini App,
 no migration; the seventeenth: version 2 of the record summary and one
-reminders hub in the Mini App, no migration), plus the fixes of the verifications of 2026-11-14 (V13),
+reminders hub in the Mini App, no migration; the eighteenth: the month
+in motion, V28, and a pattern card for every insight rule, no
+migration), plus the fixes of the verifications of 2026-11-14 (V13),
 2026-11-15 (V18) and 2026-11-27, and V22 (sealed file ids and export
 parameters), and V24 (the order of an answer's messages, 2026-11-28),
 and the leftovers of the verification of 2026-11-28 and of `9ac3b88`,
@@ -58,17 +60,18 @@ and the two fixes of the verification of the fifth round, and the
 fixes of its open findings (reports never dropped for a nudge, one
 restore of a deleted entry, a rollup day read while the worker holds it;
 no migration).
-The migrations are V1 to V19 and V22 to V27, 25 files
-(`scripts/check-frozen-migrations.sh` prints `25 migrations unchanged
-(V1 to V19, V22 to V27)`); V20 and V21 must never be added; V28 to V30
-were assigned to the seventeenth round's tracks and stay unused, so the
-next migration is V28; the highest action id in use is 603. The live
-database is at V27 and runs `580bcd2` (the deploy of
-`docs/OPERATIONS.md` section 31); section 33 is the owner's deploy of
-the head, with no migration (it replaces section 32, whose start of
-`e4da6d8` on 2026-11-29 ended on one failed `getMe`; section 33.2 has
-the cause, a network failure at that moment, not a code change, and
-the start now asks again; sections 8 to 31 the earlier parts). The Mini App
+The migrations are V1 to V19 and V22 to V28, 26 files
+(`scripts/check-frozen-migrations.sh` prints `26 migrations unchanged
+(V1 to V19, V22 to V28)`); V20 and V21 must never be added; the motion
+track's V29 merged as V28 (supervisor decision, 2026-11-29), V29 and
+V30 stay unused, so the next migration is V29; the highest action id in
+use is 614. The live database is at V27 and runs `580bcd2` (the deploy
+of `docs/OPERATIONS.md` section 31); section 34 is the owner's deploy
+of the head, with V28 (it replaces section 33, which replaced section
+32, whose start of `e4da6d8` on 2026-11-29 ended on one failed `getMe`;
+section 33.2 has the cause, a network failure at that moment, not a
+code change, and the start now asks again; sections 8 to 31 the
+earlier parts). The Mini App
 is off on live; `docs/DEPLOY_MINIAPP.md` is the owner's switch to turn
 it on.
 Appendix B and its status notes are the record; this is the short form.
@@ -101,7 +104,10 @@ Appendix B and its status notes are the record; this is the short form.
   `sendAnimation`, the still card as its fallback. The scheduled reports
   (morning summary, weekly album, monthly pages) are drawn in the 30
   minutes before their send time by `ReportPrerender` (VA-PS-08); a
-  report with a page not drawn ahead goes as its text.
+  report with a page not drawn ahead goes as its text. With "Animated
+  recaps" on (`/settings`, V28, off by default) the monthly report's
+  album is followed by the month in motion (IMG-31), a video drawn ahead
+  with the pages and left out when it is not ready.
   `GreyscaleContrastSuite` keeps every mark of every review card at 3:1
   in greyscale, and the CI job `image-review` attaches the contact and
   vision sheets (G4.7; first green on the runner with `aa3c6c0`).
@@ -122,7 +128,10 @@ Appendix B and its status notes are the record; this is the short form.
   timeline; weekly and monthly reports sent by the prompt loop, the weekly
   card with a food row. `/stats year` per area and month with the one-year
   card (IMG-30), IR-05 (mood on days every planned meal was logged), and
-  the "What's new" note after a release (`/whatsnew`, V26).
+  the "What's new" note after a release (`/whatsnew`, V26). Every shown
+  insight has its pattern card from one source (`PatternCards.of`): IMG-13
+  in the chat (one album from "Show as image" on `/insights`) and the
+  chart of each `GET /insights/correlations` item in the Mini App.
 - Export (G3.10, G10.4, V6 `export_jobs`, `export_download_tickets`): one ZIP
   of every account-owned table (`ExportCoverage` decides each table), download
   tickets, the file into the chat after two taps, and the record summary PDF
@@ -392,8 +401,8 @@ Useful next, in this order:
     the 0 to 600 second per-account offset and pre-rendering a report
     decided late after downtime (it goes as text); IMG-12's typical times
     over the nights; no Ukrainian alias for `summary`; the Mini App's
-    summary picker in whole hours only; pattern cards in the Mini App for
-    IR-01, IR-02, IR-04 and IR-06, and no IR-05 card in the chat's IMG-13;
+    summary picker in whole hours only (the pattern cards of every rule
+    are on `main` since `3705bcf`, item 21);
     "Animated mood" shown in the Mini App without the mood consent; the
     Year tab, pattern card and new switches unchecked live (OA-8, LS-6);
     the native-speaker review of the new Ukrainian copy.
@@ -477,6 +486,24 @@ Useful next, in this order:
     a plan already on, and the live check once the Mini App is on (OA-8,
     LS-6); initial JavaScript at 69.38 of the 70 KB budget; the
     native-speaker review of the new Ukrainian copy.
+21. What the eighteenth round left open (ROADMAP Appendix B,
+    integration of 2026-11-29, second round): the deploy of the head
+    with V28 (OPERATIONS section 34, which replaces section 33; checked
+    with Flyway, not rehearsed with the jars); of the month in motion
+    (IMG-31, "Animated recaps") live playback on real clients, a
+    contact-sheet review of its key frames by another reviewer, the
+    recap on `/stats month`, a moving preview in the Mini App, the
+    "What's new" line, a retry of a video that timed out in the
+    pre-render, a PERFORMANCE.md probe of laying out its frames on the
+    prompt loop's transaction; of the pattern cards (IMG-13 for every
+    rule, `GET /insights/correlations` with `chart`, `period` and
+    `evidence`) a contact-sheet review of the 7 new fixtures by another
+    reviewer, live sends of the `/insights` album and empty state, a
+    PERFORMANCE.md probe of the route; the Mini App checks on real
+    clients (OA-8, LS-6); initial JavaScript at 69.64 of the 70 KB
+    budget; the native-speaker review of the new Ukrainian copy; the
+    Ukrainian `NewUserWalkSuite` summary without its daily card on a
+    loaded host, seen again once (cause not proven).
 
 ## Agent workflow
 
