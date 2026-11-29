@@ -64,9 +64,11 @@ The migrations are V1 to V19 and V22 to V27, 25 files
 were assigned to the seventeenth round's tracks and stay unused, so the
 next migration is V28; the highest action id in use is 603. The live
 database is at V27 and runs `580bcd2` (the deploy of
-`docs/OPERATIONS.md` section 31); section 32 is the owner's deploy of
-the head, with no migration, not rehearsed (it replaces section 31;
-sections 8 to 30 the earlier parts). The Mini App
+`docs/OPERATIONS.md` section 31); section 33 is the owner's deploy of
+the head, with no migration (it replaces section 32, whose start of
+`e4da6d8` on 2026-11-29 ended on one failed `getMe`; section 33.2 has
+the cause, a network failure at that moment, not a code change, and
+the start now asks again; sections 8 to 31 the earlier parts). The Mini App
 is off on live; `docs/DEPLOY_MINIAPP.md` is the owner's switch to turn
 it on.
 Appendix B and its status notes are the record; this is the short form.
@@ -459,9 +461,12 @@ Useful next, in this order:
     integration of 2026-11-29): the deploy of the head (OPERATIONS
     section 32, which replaces section 31, rehearsed on 2026-11-29 with
     `14d1f7f`; the verification's fixes `313c7a0` and `383c025` after it
-    are a test and the order of two reads of the rollups); the
-    record summary's pictures drawn inside the export worker's
-    transaction (ARCHITECTURE section 9.7 says outside); live sends of
+    are a test and the order of two reads of the rollups; now section
+    33, after the failed start of 2026-11-29: transient start-up
+    failures are asked again for up to 5 minutes of pauses, and
+    `TelegramStartSuite` starts the production `main` against a local
+    Bot API; the record summary is drawn between two transactions);
+    live sends of
     the record summary buttons on `/export` and `/stats`, the month
     picker, the names question and the PDF in the chat; of DOC-01 a
     PDF/UA checker (spike S8), the cross-representation test VA-DOC-01a,

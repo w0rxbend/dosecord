@@ -1855,3 +1855,6 @@ of pauses before it ends with the same exception as on 2026-11-29. The export wo
 between two transactions (ARCHITECTURE section 9.7): it no longer holds a database connection and its job's row while
 the pictures are drawn, and a job deleted or ended while it was drawn is neither stored nor announced. Rollback is
 section 32's, to `580bcd2`.
+
+Verified on 2026-11-29 at `54761a0`: `./mill __.test` ran four times, once alone and three times beside six niced
+CPU burners on the 16-core host, each with 4103 tests and none failing; `TelegramStartSuite` took 107 to 113 s.
