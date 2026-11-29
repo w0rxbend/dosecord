@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ExportRequest } from '../../api/types';
   import { dateLocale, t as en } from '../../i18n/index.svelte';
+  import { summaryCopy as copy } from './copy';
 
   /**
    * The record summary's choices (VISUALS DOC-01, version 2): the last 30, 90 or 365 days or a month of the last
@@ -38,7 +39,7 @@
 </script>
 
 <fieldset>
-  <legend class="muted">{en.reports.period}</legend>
+  <legend class="muted">{copy.period}</legend>
   <div class="chips">
     {#each SUMMARY_DAYS as option (option)}
       <label class="chip">
@@ -48,13 +49,13 @@
     {/each}
     <label class="chip">
       <input type="radio" name="summary-days" value="month" bind:group={period} />
-      <span>{en.reports.month}</span>
+      <span>{copy.month}</span>
     </label>
   </div>
 </fieldset>
 {#if period === 'month'}
   <label class="field">
-    <span class="muted">{en.reports.monthLabel}</span>
+    <span class="muted">{copy.monthLabel}</span>
     <select bind:value={month}>
       {#each months as option (option.value)}
         <option value={option.value}>{option.label}</option>
@@ -65,12 +66,12 @@
 {#if discreet}
   <label class="check">
     <input type="checkbox" bind:checked={includeNames} />
-    <span>{en.reports.includeNames}</span>
+    <span>{copy.includeNames}</span>
   </label>
-  <p class="muted">{en.reports.includeNamesHelp}</p>
+  <p class="muted">{copy.includeNamesHelp}</p>
 {/if}
 <button class="btn btn-tinted" type="button" disabled={busy} onclick={() => onrequest(summaryRequest())}
-  >{en.reports.makeSummary}</button
+  >{copy.makeSummary}</button
 >
 
 <style>
