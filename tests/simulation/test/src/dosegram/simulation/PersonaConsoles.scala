@@ -24,7 +24,8 @@ import java.io.StringReader
 final class PersonaConsole(val personaId: String, userId: String, clock: Clock):
   val chatId: String = s"dm:$userId"
   private val out = ByteArrayOutputStream()
-  private val inner = ConsoleAdapter(userId, BufferedReader(StringReader("")), PrintStream(out), "sim", () => clock.now())
+  private val inner =
+    ConsoleAdapter(userId, BufferedReader(StringReader("")), PrintStream(out), "sim", () => clock.now())
 
   def send(chat: ChatRef, rendered: RenderedMessage, sendKey: String): MessageHandle =
     inner.send(chat, rendered, sendKey)

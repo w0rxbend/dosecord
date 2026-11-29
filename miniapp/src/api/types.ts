@@ -201,6 +201,8 @@ export interface Schedule extends ScheduleDraft {
   readonly medicationId: string;
   readonly status: ScheduleStatus;
   readonly revision: number;
+  /** A pause with a date: the local date reminders come back on (ROADMAP G9.12). */
+  readonly resumeOn?: LocalDate;
   /** The server's sentence for the rule, as the registry row shows it (MA-REG-2). */
   readonly summary: string;
 }

@@ -76,7 +76,10 @@ class NudgeSlotsProperties extends munit.ScalaCheckSuite:
     val slots = NudgeSlots.on(plan(LocalTime.of(2, 0), LocalTime.of(6, 0), 30), profile, fallBack, zone, 1L)
     assertEquals(slots.size, 7)
     val atThree = slots.find(_.local.toLocalTime == LocalTime.of(3, 0)).get
-    assertEquals(atThree.at, LocalDateTime.of(fallBack, LocalTime.of(3, 0)).atZone(zone).withEarlierOffsetAtOverlap.toInstant)
+    assertEquals(
+      atThree.at,
+      LocalDateTime.of(fallBack, LocalTime.of(3, 0)).atZone(zone).withEarlierOffsetAtOverlap.toInstant
+    )
 
   test("the owner's preset: sixteen slots from 09:30 to 17:00 on a work day, none at the weekend"):
     val zone = ZoneId.of("Europe/Kyiv")

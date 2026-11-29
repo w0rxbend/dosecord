@@ -12,7 +12,7 @@ class AdvisoryLockSuite extends PgSuite:
       stmt.execute(s"SELECT pg_advisory_lock(${Migrator.AdvisoryLockKey})")
 
       val completed = AtomicBoolean(false)
-      val failure   = AtomicReference[Throwable](null)
+      val failure = AtomicReference[Throwable](null)
       val contender = new Thread(() =>
         try
           Migrator(dataSource).migrateLocked()

@@ -19,8 +19,8 @@ import java.time.Instant
 import scala.io.Source
 import scala.util.Using
 
-/** M0.12d acceptance on the real console module: the `/start` -> timezone -> confirm -> `/help` transcript
-  * through the actual `ConsoleAdapter` (its input grammar, its `[#n]` printing), golden-filed. The core-profile half is
+/** M0.12d acceptance on the real console module: the `/start` -> timezone -> confirm -> `/help` transcript through the
+  * actual `ConsoleAdapter` (its input grammar, its `[#n]` printing), golden-filed. The core-profile half is
   * `FirstFlowsSuite`; the Postgres half is `FirstFlowsPgSuite`.
   */
 class ConsoleFirstFlowsSuite extends munit.FunSuite:
@@ -88,9 +88,12 @@ private object ConsoleFlowRig:
   /** The acceptance script: create with a wrong turn, the refused /mood, help, and the refused second create. */
   val Script: List[String] = List(
     "/start",
+    "1", // I am 18 or older
+    "2", // Ukraine
     "1", // Medication
     "1", // I agree
     "1", // Confirm
+    "1", // Show names
     "22", // Other — type your timezone
     "Mars/Olympus_Mons", // invalid zone: the picker is re-shown, no row written
     "13", // UTC+03:00 — Europe/Kyiv

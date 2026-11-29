@@ -1,5 +1,6 @@
 package dosegram.core.application
 
+import dosegram.core.domain.Region
 import dosegram.core.domain.VoidReason
 import dosegram.core.domain.hydration.GoalChange
 import dosegram.core.domain.hydration.HydrationEntry
@@ -33,6 +34,7 @@ final class FakeConsent(initial: Set[(UUID, ConsentPurpose)]) extends ConsentLed
   override def isGranted(accountId: UUID, purpose: ConsentPurpose): Boolean = current((accountId, purpose))
   override def grant(accountId: UUID, purpose: ConsentPurpose, notice: ConsentNotice, taps: ConsentTaps): Boolean =
     current.add((accountId, purpose))
+  override def attest(accountId: UUID, policyVersion: Int, at: Instant): Unit = ()
   override def withdraw(accountId: UUID, purpose: ConsentPurpose, at: Instant): Boolean =
     current.remove((accountId, purpose))
   override def granted(accountId: UUID): List[GrantedConsent] =
@@ -60,6 +62,13 @@ final class InMemoryConsentLedger extends ConsentLedger:
       events += s"${purpose.id}:granted"
       grants += ((purpose, notice, taps))
     changed
+
+  /** The attestation events: the account and the instant of the adult attestation. */
+  val attestations: mutable.ListBuffer[(UUID, Instant)] = mutable.ListBuffer.empty
+
+  override def attest(accountId: UUID, policyVersion: Int, at: Instant): Unit =
+    attestations += ((accountId, at))
+    events += "attestation:attested"
 
   override def withdraw(accountId: UUID, purpose: ConsentPurpose, at: Instant): Boolean =
     val removed = state.remove((accountId, purpose)).isDefined
@@ -111,7 +120,12 @@ final class InMemoryTracking(zones: Map[UUID, ZoneId]) extends TrackingRepositor
     for
       instant <- List(Some(input.scheduledFor), input.effectiveAt, input.resolvedAt).flatten
       shift <- List(-1L, 0L, 1L)
-    do dirty += RollupKey(accountId, LocalDate.ofInstant(instant, ZoneId.of("UTC")).plusDays(shift), RollupDomain.Medication)
+    do
+      dirty += RollupKey(
+        accountId,
+        LocalDate.ofInstant(instant, ZoneId.of("UTC")).plusDays(shift),
+        RollupDomain.Medication
+      )
 
   override val hydration: HydrationRepository = new HydrationRepository:
     override def insert(entry: HydrationEntry): Boolean =
@@ -221,7 +235,8 @@ final class TrackingTxDouble(
     tables: InMemoryTracking,
     ledger: ConsentLedger,
     reminderGroup: Option[ReminderRepositories] = None
-) extends Tx, UnitOfWork:
+) extends Tx,
+      UnitOfWork:
   override def transaction[A](f: Tx => A): A = f(this)
   override def reminders: ReminderRepositories = reminderGroup.getOrElse(super.reminders)
   override def consents: ConsentLedger = ledger
@@ -234,6 +249,8 @@ final class TrackingTxDouble(
     override def saveSettings(accountId: UUID, settings: AccountSettings, now: Instant): Unit = absent("accounts")
     override def gamificationOf(accountId: UUID): Boolean = absent("accounts")
     override def setGamification(accountId: UUID, enabled: Boolean, now: Instant): Unit = absent("accounts")
+    override def regionOf(accountId: UUID): Option[Region] = absent("accounts")
+    override def recordRegion(accountId: UUID, region: Region, now: Instant): Unit = absent("accounts")
   override def sessions: SessionRepository = absent("sessions")
   override def outbox: OutboxRepository = absent("outbox")
   override def renderedMessages: RenderedMessageRepository = absent("renderedMessages")

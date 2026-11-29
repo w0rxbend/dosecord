@@ -26,11 +26,11 @@ import scala.jdk.CollectionConverters.*
 
 /** M1.10 acceptance on the in-memory ports through the real mediator and the M1.10 [[Application]] composition: the
   * one-tap Taken / Snooze / Skip / Undo / Keep-missed flows, the two-choice correction (from [Correct], from a Taken
-  * past the 15-minute undo window, and from a direct Taken beyond the 24 h late-log window reached by a `#<n> 1`
-  * quoted reply on a 3-day-old missed notice), manual logging through `/log` and Medications -> Log dose, the
-  * universal commands, finalize-on-every-recorded-handle, the repeat's supersede finalize, and the action rows'
-  * idempotency keys and vendor attribution. The tap-on-a-row-claimed-by-an-in-flight-tick concurrency half is the
-  * Postgres `DoseActionHandlerPgSuite`.
+  * past the 15-minute undo window, and from a direct Taken beyond the 24 h late-log window reached by a `#<n> 1` quoted
+  * reply on a 3-day-old missed notice), manual logging through `/log` and Medications -> Log dose, the universal
+  * commands, finalize-on-every-recorded-handle, the repeat's supersede finalize, and the action rows' idempotency keys
+  * and vendor attribution. The tap-on-a-row-claimed-by-an-in-flight-tick concurrency half is the Postgres
+  * `DoseActionHandlerPgSuite`.
   */
 class DoseIntakeSuite extends munit.FunSuite:
 
@@ -72,8 +72,8 @@ class DoseIntakeSuite extends munit.FunSuite:
     )
 
   private def seedDueDose(rig: MedicationWizardRig, account: UUID): UUID =
-    val outcome = rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv,
-      dose = (Some(BigDecimal(1000)), Some("IU")))
+    val outcome =
+      rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv, dose = (Some(BigDecimal(1000)), Some("IU")))
     rig.clock.at = due
     outcome.scheduleId
 
@@ -126,9 +126,12 @@ class DoseIntakeSuite extends munit.FunSuite:
       // Dispatching the finalize replaces the outcome onto the chat (the console profile cannot edit, DESIGN.md
       // section 4.3's last rung) with the kept [Undo][Correct] follow-up resolving on the new message.
       rig.dispatchOnce()
-      val outcome = rig.ops.collect {
-        case VendorOp.Send(_, m, _, _) if m.choiceMap.nonEmpty => m
-      }.lastOption.get
+      val outcome = rig.ops
+        .collect {
+          case VendorOp.Send(_, m, _, _) if m.choiceMap.nonEmpty => m
+        }
+        .lastOption
+        .get
       assert(outcome.chunks.exists(_.contains("Recorded at 09:05.")), s"the finalize outcome: ${outcome.chunks}")
       val kept = outcome.choiceMap.map(e => MedicationWizardRig.codec.decode(e.callback).toOption.get.action.name)
       assertEquals(kept, List("dose.undo", "dose.correct"), "the post-Taken follow-up stays one tap away")
@@ -159,8 +162,13 @@ class DoseIntakeSuite extends munit.FunSuite:
     withRig: rig =>
       val account = rig.seedAccount()
       channel(rig, account)
-      val outcome = rig.seedSchedule(account, "Vitamin D", dailyAt("09:00", "09:30"), kyiv,
-        dose = (Some(BigDecimal(1000)), Some("IU")))
+      val outcome = rig.seedSchedule(
+        account,
+        "Vitamin D",
+        dailyAt("09:00", "09:30"),
+        kyiv,
+        dose = (Some(BigDecimal(1000)), Some("IU"))
+      )
       rig.clock.at = due
       rig.tickLoop()
       rig.dispatchOnce()
@@ -199,10 +207,15 @@ class DoseIntakeSuite extends munit.FunSuite:
       assertEquals(occ.status, OccurrenceStatus.Due)
       assertEquals(occ.state.takenAt, None)
       val actions = rig.uow.doseActions.listForOccurrence(occurrenceId)
-      assertEquals(actions.map(_.action), List(DoseActionKind.ReminderSent, DoseActionKind.Taken, DoseActionKind.Undone))
+      assertEquals(
+        actions.map(_.action),
+        List(DoseActionKind.ReminderSent, DoseActionKind.Taken, DoseActionKind.Undone)
+      )
       assertEquals(actions.last.undoesSeq, Some(2))
 
-  test("Taken 20 minutes past the undo window offers Correct and records manually_corrected with an explicit effective_at"):
+  test(
+    "Taken 20 minutes past the undo window offers Correct and records manually_corrected with an explicit effective_at"
+  ):
     withRig: rig =>
       val account = rig.seedAccount()
       channel(rig, account)
@@ -225,7 +238,10 @@ class DoseIntakeSuite extends munit.FunSuite:
         s"${handle.calls}"
       )
       val actions = rig.uow.doseActions.listForOccurrence(occurrenceId)
-      assertEquals(actions.map(_.action), List(DoseActionKind.ReminderSent, DoseActionKind.Taken, DoseActionKind.ManuallyCorrected))
+      assertEquals(
+        actions.map(_.action),
+        List(DoseActionKind.ReminderSent, DoseActionKind.Taken, DoseActionKind.ManuallyCorrected)
+      )
       assertEquals(
         actions.last.effectiveAt,
         Some(Instant.parse("2026-09-21T06:00:00Z")),
@@ -236,11 +252,19 @@ class DoseIntakeSuite extends munit.FunSuite:
     withRig: rig =>
       val account = rig.seedAccount()
       channel(rig, account)
-      val outcome = rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv,
-        dose = (Some(BigDecimal(1000)), Some("IU")))
-      val occurrenceId = rig.seedOccurrence(outcome.scheduleId, daysBack = 3, LocalTime.of(9, 0), "old0900",
-        _.copy(status = OccurrenceStatus.Missed, nextActionAt = None,
-          missedAt = Some(Instant.parse("2026-09-18T08:00:00Z"))))
+      val outcome =
+        rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv, dose = (Some(BigDecimal(1000)), Some("IU")))
+      val occurrenceId = rig.seedOccurrence(
+        outcome.scheduleId,
+        daysBack = 3,
+        LocalTime.of(9, 0),
+        "old0900",
+        _.copy(
+          status = OccurrenceStatus.Missed,
+          nextActionAt = None,
+          missedAt = Some(Instant.parse("2026-09-18T08:00:00Z"))
+        )
+      )
       rig.clock.at = due
       enqueueMissedNotice(rig, account, occurrenceId)
       rig.dispatchOnce() // the missed notice is message m1 with [I took it][Skip][Keep missed]
@@ -261,12 +285,22 @@ class DoseIntakeSuite extends munit.FunSuite:
     withRig: rig =>
       val account = rig.seedAccount()
       channel(rig, account)
-      val outcome = rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv,
-        dose = (Some(BigDecimal(1000)), Some("IU")))
-      val missedId = rig.seedOccurrence(outcome.scheduleId, daysBack = 0, LocalTime.of(9, 0), "missed0900",
-        _.copy(status = OccurrenceStatus.Missed, nextActionAt = None, missedAt = Some(due)))
-      val keptId = rig.seedOccurrence(outcome.scheduleId, daysBack = 0, LocalTime.of(9, 0), "missed0900b",
-        _.copy(status = OccurrenceStatus.Missed, nextActionAt = None, missedAt = Some(due)))
+      val outcome =
+        rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv, dose = (Some(BigDecimal(1000)), Some("IU")))
+      val missedId = rig.seedOccurrence(
+        outcome.scheduleId,
+        daysBack = 0,
+        LocalTime.of(9, 0),
+        "missed0900",
+        _.copy(status = OccurrenceStatus.Missed, nextActionAt = None, missedAt = Some(due))
+      )
+      val keptId = rig.seedOccurrence(
+        outcome.scheduleId,
+        daysBack = 0,
+        LocalTime.of(9, 0),
+        "missed0900b",
+        _.copy(status = OccurrenceStatus.Missed, nextActionAt = None, missedAt = Some(due))
+      )
       rig.clock.at = due
       enqueueMissedNotice(rig, account, missedId)
       enqueueMissedNotice(rig, account, keptId)
@@ -368,7 +402,8 @@ class DoseIntakeSuite extends munit.FunSuite:
     ox.supervised:
       test(MedicationWizardRig(Profile.Telegram))
 
-  /** An as-needed Vitamin C, the clock at 09:05 Kyiv, and the `/log` picker: its handle and its [Log Vitamin C] wire. */
+  /** An as-needed Vitamin C, the clock at 09:05 Kyiv, and the `/log` picker: its handle and its [Log Vitamin C] wire.
+    */
   private def openPicker(rig: MedicationWizardRig, others: String*): (MessageHandle, String) =
     val account = rig.seedAccount()
     channel(rig, account)
@@ -516,13 +551,19 @@ class DoseIntakeSuite extends munit.FunSuite:
       rig.dispatchOnce()
       // The superseded finalize goes out as a replacement (the console cannot edit) carrying the reminder text with
       // the controls dropped; the repeat itself is the new reminder with a fresh choice_map.
-      val replacement = rig.ops.collect {
-        case VendorOp.Send(_, m, _, _) if m.chunks.exists(_.contains("Time for Vitamin D")) => m
-      }.filter(_.choiceMap.isEmpty).lastOption
+      val replacement = rig.ops
+        .collect {
+          case VendorOp.Send(_, m, _, _) if m.chunks.exists(_.contains("Time for Vitamin D")) => m
+        }
+        .filter(_.choiceMap.isEmpty)
+        .lastOption
       assert(replacement.isDefined, s"the superseded replacement drops its controls: ${rig.ops}")
-      val repeat = rig.ops.collect {
-        case VendorOp.Send(_, m, _, _) if m.chunks.exists(_.contains("Time for Vitamin D")) => m
-      }.lastOption.get
+      val repeat = rig.ops
+        .collect {
+          case VendorOp.Send(_, m, _, _) if m.chunks.exists(_.contains("Time for Vitamin D")) => m
+        }
+        .lastOption
+        .get
       assert(repeat.choiceMap.nonEmpty, "the repeat carries fresh controls")
 
   // ---------- ROADMAP G9.12: the limits the user set for an as-needed medication ----------
@@ -543,7 +584,10 @@ class DoseIntakeSuite extends munit.FunSuite:
     withTelegramRig: rig =>
       limitedPicker(rig, Rule.AsNeeded(maxPerDay = 2, minGapMinutes = 0))
       val first = logOnce(rig)
-      assertEquals(rig.messageAt(first).chunks.mkString, "Logged Ibuprofen at 09:05. You set at most 2 a day; 1 logged today.")
+      assertEquals(
+        rig.messageAt(first).chunks.mkString,
+        "Logged Ibuprofen at 09:05. You set at most 2 a day; 1 logged today."
+      )
       logOnce(rig)
       val third = logOnce(rig)
       assertEquals(manualTakenRows(rig).size, 2, "nothing is recorded before the answer")
@@ -552,7 +596,10 @@ class DoseIntakeSuite extends munit.FunSuite:
       assertEquals(question.choiceMap.map(_.label), List("Log it", "Cancel"))
       rig.tapFrom(third, rig.controlOn("Log Ibuprofen anyway?", "Log it")._2)
       assertEquals(manualTakenRows(rig).size, 3, "the log is never refused")
-      assertEquals(rig.messageAt(third).chunks.mkString, "Logged Ibuprofen at 09:05. You set at most 2 a day; 3 logged today.")
+      assertEquals(
+        rig.messageAt(third).chunks.mkString,
+        "Logged Ibuprofen at 09:05. You set at most 2 a day; 3 logged today."
+      )
       Copy.all.map(_.text).foreach(text => assertEquals(ForbiddenPhrases.violations(text), Nil, text))
 
   test("G9.12: a log closer than the user's own gap asks; Cancel records nothing; the default limits say nothing"):
@@ -561,7 +608,10 @@ class DoseIntakeSuite extends munit.FunSuite:
       logOnce(rig)
       rig.clock.at = due.plusSeconds(3600)
       val soon = logOnce(rig)
-      assertEquals(rig.messageAt(soon).chunks.mkString, "You set at least 4 h between; 1 logged today. Log Ibuprofen anyway?")
+      assertEquals(
+        rig.messageAt(soon).chunks.mkString,
+        "You set at least 4 h between; 1 logged today. Log Ibuprofen anyway?"
+      )
       rig.tapFrom(soon, rig.controlOn("Log Ibuprofen anyway?", "Cancel")._2)
       assertEquals(rig.messageAt(soon).chunks.mkString, "Nothing was logged.")
       assertEquals(manualTakenRows(rig).size, 1)

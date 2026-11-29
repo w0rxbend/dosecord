@@ -19,7 +19,8 @@ class EdgeStoresPgSuite extends PgSuite:
 
   override def beforeEach(context: BeforeEach): Unit =
     val conn = dataSource.getConnection
-    try conn.createStatement().execute("TRUNCATE render_assets, telegram_file_cache, miniapp_sessions, idempotency_keys")
+    try
+      conn.createStatement().execute("TRUNCATE render_assets, telegram_file_cache, miniapp_sessions, idempotency_keys")
     finally conn.close()
 
   private def count(table: String): Int =
@@ -130,7 +131,10 @@ class EdgeStoresPgSuite extends PgSuite:
     val now = t0.plus(Duration.ofMinutes(15))
     sessions.touch("hash-of-old", now)
     sessions.touch("hash-of-live", now)
-    val ended = sessions.deleteEnded(idleBefore = now.minus(Duration.ofMinutes(15)), createdBefore = now.minus(Duration.ofHours(12)))
+    val ended = sessions.deleteEnded(
+      idleBefore = now.minus(Duration.ofMinutes(15)),
+      createdBefore = now.minus(Duration.ofHours(12))
+    )
     assertEquals(ended, 2)
     assertEquals(sessions.listForAccount(account).map(_.tokenHash), List("hash-of-live"))
 

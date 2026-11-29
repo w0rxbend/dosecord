@@ -158,7 +158,15 @@ final class SessionApiSuite extends ApiSuite:
     val mine = telegramAccount("Europe/Kyiv")
     val theirs = telegramAccount("Europe/Kyiv")
     val kyiv = ZoneId.of("Europe/Kyiv")
-    val created = fixtures.schedule(clock, mine.accountId, "Mine D3", everyDayAtNine, kyiv, doseAmount = Some(BigDecimal(1000)), doseUnit = Some("IU"))
+    val created = fixtures.schedule(
+      clock,
+      mine.accountId,
+      "Mine D3",
+      everyDayAtNine,
+      kyiv,
+      doseAmount = Some(BigDecimal(1000)),
+      doseUnit = Some("IU")
+    )
     fixtures.schedule(clock, theirs.accountId, "Theirs B12", everyDayAtNine, kyiv)
     val reply = get("/api/v1/today", login(mine))
     assertEquals(reply.status, 200, reply.body)

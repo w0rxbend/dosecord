@@ -486,6 +486,8 @@ Manual path, used when the probe returns nothing within 60 seconds, when the use
 | Time from `/start` to the first saved medication | under 120 seconds, median | Same |
 | Typed messages in onboarding | 0 on the probe path; 1 on the manual time zone path | Transcript |
 
+Supervisor decision, 2026-11-15 (ROADMAP G2.8). Steps W, L and A are one card: `onb.age` greets, says Dosegram is for adults and asks; the language is the client's (BUX-LANG-01) and `/language` changes it, so the card has no "Language" button. Then G (`onb.region`, "EU or EEA", "Ukraine", "Other"), N, C1, C2, D (`onb.discreet`, after C2 as the table says) and Z. A served region is one the setting `ONBOARDING_REGIONS` lists; "Other" and an unserved region end with `onb.region.stopped`, "I am under 18" with `onb.age.stopped`, both "Nothing about you was stored", and the set-up session is deleted at once. Every card carries the engine's Back and Cancel, the first one included (Back there re-renders it). The tap budget on the picker path is 8: 18 or older, region, domain, I agree, Confirm, discreet choice, zone, Yes. The set-up session goes idle after 23.5 hours, the "Still there?" grace follows, and the session is deleted at 24 hours.
+
 The owner's "first medication in under a minute" is met from "Add medication", not from `/start`, because the notice and the two consent taps cannot be removed (section 1.2).
 
 ## 6. Commands, menu button and bot profile

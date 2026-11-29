@@ -21,6 +21,7 @@ import dosegram.core.domain.reminders.DayAnchors
 import dosegram.core.domain.reminders.DayProfile
 import dosegram.core.ports.AccountSettings
 import dosegram.core.ports.Clock
+import dosegram.core.ports.FinishedCourse
 import dosegram.core.ports.IdSource
 import dosegram.core.ports.MedicationEdit
 import dosegram.core.ports.MedicationStatus
@@ -59,7 +60,8 @@ final class MedicationDepthLoop(
 ):
   import MedicationDepthLoop.*
 
-  /** One pass: the due resumes, then the refill notices; returns the number of messages queued. */
+  /** One pass: the due resumes, the refill notices, then the finished courses; returns the number of messages queued.
+    */
   def tick(): Int =
     val now = clock.now()
     val resumes = uow.transaction(_.medicationDepth.pauses.dueResumes(now, batch))
@@ -67,7 +69,41 @@ final class MedicationDepthLoop(
       resumes.count(due =>
         guarded(due.scheduleId)(uow.transaction(tx => inLanguage(tx, due.accountId)(resume(tx, due, now))))
       )
-    resumed + notices(now, after = None)
+    val finished = uow.transaction(_.medicationDepth.pauses.finishedCourses(now, batch))
+    val courses =
+      finished.count(course =>
+        guarded(course.scheduleId)(
+          uow.transaction(tx => inLanguage(tx, course.accountId)(courseFinished(tx, course, now)))
+        )
+      )
+    resumed + notices(now, after = None) + courses
+
+  /** R-SCH-4: one silent message once the last occurrence of a schedule with an end date has resolved, with "Archive"
+    * and "Extend". It states the date the user set and gives no advice about continuing; in discreet mode it names
+    * nothing. The mark is set even when the account has no channel, so a course is never looked at twice.
+    */
+  private def courseFinished(tx: Tx, course: FinishedCourse, now: Instant): Boolean =
+    tx.medicationDepth.pauses.markFinishedNotice(course.scheduleId, now)
+    val settings = tx.accounts.settingsOf(course.accountId).getOrElse(AccountSettings.Default)
+    val name = tx.medications.get(course.medicationId).map(_.name).getOrElse("")
+    val line =
+      if settings.isDiscreet then MedicationDepthCopy.courseFinishedDiscreet(course.endDate)
+      else MedicationDepthCopy.courseFinished(name, course.endDate)
+    enqueue(
+      tx,
+      course.accountId,
+      s"course.finished:${course.scheduleId}:${course.endDate}",
+      List(line),
+      List(
+        Choice.callback(
+          MedicationDepthCopy.courseArchive,
+          token(MedicationDepthChat.CourseArchive, course.medicationId, 0)
+        ),
+        Choice
+          .callback(MedicationDepthCopy.courseExtend, token(MedicationDepthChat.CourseExtend, course.medicationId, 0))
+      ),
+      now
+    )
 
   /** Every page of candidates: a page of counts that owe nothing must not hold back the counts after it. */
   @scala.annotation.tailrec

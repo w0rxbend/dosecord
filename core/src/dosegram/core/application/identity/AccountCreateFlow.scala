@@ -7,10 +7,13 @@ import dosegram.core.chat.Step
 import dosegram.core.chat.StepInput
 import dosegram.core.chat.StepKind
 import dosegram.core.chat.StepTransition
+import dosegram.core.chat.WizardEngine
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.ConsentCopy
 import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.Labels
 import dosegram.core.domain.copy.Lang
+import dosegram.core.domain.copy.OnboardingCopy
 import dosegram.core.domain.copy.WizardCopy
 import dosegram.core.domain.input.ZoneText
 import dosegram.core.ports.AccountSettings
@@ -19,21 +22,27 @@ import dosegram.core.ports.ConsentNotice
 import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.ConsentTaps
 
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-/** The account-create flow (ROADMAP M0.12d and the consent part of G2.8; BOT_UX section 5.3): `ConversationStarted` /
-  * `/start` run it. The notice card names what is stored and offers the domains; the two consent stages follow for the
-  * one domain the user chose (BUX-CONS-03), and only then the timezone — a `ChoiceSet(select)` of zones grouped by
-  * current offset with "Other" leading to text entry, confirmed with the live echo "It is 14:32 for you now, right?
-  * [Yes][Change]" (R10). The handle is generated and the display name left NULL (both editable later, never the vendor
-  * nickname, K8). Link and Restore are absent until M4.1/M5.3 — not hidden menu entries, no "available later" copy.
+/** The account-create flow (ROADMAP M0.12d and G2.8; BOT_UX section 5.3): `ConversationStarted` / `/start` run it. The
+  * adult attestation comes first ("I am under 18" ends set-up and stores nothing), then the region from the offered
+  * list (a region the deployment does not serve ends set-up the same way, AC-IDC-15). The notice card names what is
+  * stored and offers the domains; the two consent stages follow for the one domain the user chose (BUX-CONS-03), then
+  * the forced discreet choice with no default (BUX-DISC-01), and only then the timezone — a `ChoiceSet(select)` of
+  * zones grouped by current offset with "Other" leading to text entry, confirmed with the live echo "It is 14:32 for
+  * you now, right? [Yes][Change]" (R10). The handle is generated and the display name left NULL (both editable later,
+  * never the vendor nickname, K8). Link and Restore are absent until M4.1/M5.3 — not hidden menu entries, no "available
+  * later" copy.
   *
   * Until the flow completes, the wizard session is the only row about the person (PRODUCT_SPEC R-IDC-3): it holds the
-  * step, the chosen domain and the two tap times. Completing the flow inserts `users`, links `platform_identities`,
-  * inserts the `delivery_channels` row and records the consent with both tap times in the mediator's transaction, so no
-  * account exists without its consent. It answers with the consent receipt, a message of its own (BUX-ONB-01), and with
-  * `dosegram.identity.account_created.v1` on the reply.
+  * step, the attestation instant, the region, the chosen domain, the two tap times and the discreet choice, and it is
+  * deleted 24 hours after the last interaction (BOT_UX step W). Completing the flow inserts `users` with its region and
+  * discreet setting, links `platform_identities`, inserts the `delivery_channels` row and records the attestation and
+  * the consent with both tap times in the mediator's transaction, so no account exists without its consent. It answers
+  * with the consent receipt, a message of its own (BUX-ONB-01), and with `dosegram.identity.account_created.v1` on the
+  * reply.
   */
 object AccountCreateFlow:
 
@@ -47,6 +56,21 @@ object AccountCreateFlow:
   private val PurposeKey = "consent_purpose"
   private val AgreedAtKey = "consent_agreed_at"
   private val ConfirmedAtKey = "consent_confirmed_at"
+  private val AttestedAtKey = "attested_at"
+  private val RegionKey = "region"
+  private val DiscreetKey = "discreet"
+
+  // Step choice keys of the attestation, region and discreet steps.
+  private val AdultKey = "adult"
+  private val UnderAgeKey = "under_18"
+  private val OtherRegionKey = "region.other"
+  private val ShowNamesKey = "names.show"
+  private val HideNamesKey = "names.hide"
+
+  /** The set-up session is deleted 24 hours after the last interaction (PRODUCT_SPEC R-IDC-3, AC-IDC-1): it goes idle
+    * after 23.5 hours, and the sweeper's 30-minute grace ends it at 24.
+    */
+  val SetupIdle: Duration = Duration.ofHours(24).minus(WizardEngine.GracePeriod)
 
   /** The curated picker zones; labels are computed per render so the offset grouping follows DST. Together with the
     * "Other" entry the picker stays inside the 25-choice `ChoiceSet` bound.
@@ -93,11 +117,62 @@ object AccountCreateFlow:
 
   private def paragraph(text: String): Node = Node.Paragraph(List(Inline.Text(text)))
 
-  def flow(clock: Clock): Flow = Flow(
+  /** `regions` are the served regions (setting `ONBOARDING_REGIONS`); every region when a composition names none. */
+  def flow(clock: Clock, regions: Set[Region] = Region.all): Flow = Flow(
     id = Id,
-    firstStep = "notice",
-    steps = consentSteps(clock) ++ timezonePickerSteps(clock, intro = Nil),
-    onComplete = (data, ctx) => complete(data, ctx)
+    firstStep = "age",
+    steps = gateSteps(clock, regions) ++ consentSteps(clock) ++ discreetStep ++ timezonePickerSteps(clock, intro = Nil),
+    onComplete = (data, ctx) => complete(data, ctx),
+    idleAfter = Some(SetupIdle)
+  )
+
+  /** The adult attestation and the region (BOT_UX steps A and G): two equal choices with no preselection (BUX-ONB-05).
+    * Neither is stored before the consent; a stop deletes the set-up session at once (BUX-ONB-04).
+    */
+  private def gateSteps(clock: Clock, regions: Set[Region]): Map[String, Step] = Map(
+    "age" -> Step(
+      id = "age",
+      kind = StepKind.choices(List(AdultKey -> OnboardingCopy.adult, UnderAgeKey -> OnboardingCopy.underAge)),
+      render = _ => OnboardingCopy.age.map(paragraph),
+      accept = {
+        case (StepInput.Chosen(AdultKey), _) =>
+          Right(StepTransition.Next("region", Map(AttestedAtKey -> clock.now().toString)))
+        case (StepInput.Chosen(UnderAgeKey), _) => Right(StepTransition.Stop(OnboardingCopy.underAgeStopped))
+        case _                                  => Left(OnboardingCopy.chooseHint)
+      }
+    ),
+    "region" -> Step(
+      id = "region",
+      // The offered list is the same everywhere; only the served regions continue.
+      kind = StepKind.choices(
+        Region.values.toList.map(region => region.code -> OnboardingCopy.regionLabel(region)) :+
+          (OtherRegionKey -> OnboardingCopy.otherRegion)
+      ),
+      render = _ => List(paragraph(OnboardingCopy.region)),
+      accept = {
+        case (StepInput.Chosen(code), _) if Region.ofCode(code).exists(regions.contains) =>
+          Right(StepTransition.Next("notice", Map(RegionKey -> code)))
+        case (StepInput.Chosen(code), _) if code == OtherRegionKey || Region.ofCode(code).isDefined =>
+          Right(StepTransition.Stop(OnboardingCopy.regionStopped))
+        case _ => Left(OnboardingCopy.chooseHint)
+      }
+    )
+  )
+
+  /** The forced discreet choice after the consent (BOT_UX step D, BUX-DISC-01): two equal buttons, no default. */
+  private def discreetStep: Map[String, Step] = Map(
+    "discreet" -> Step(
+      id = "discreet",
+      kind = StepKind.choices(List(ShowNamesKey -> OnboardingCopy.showNames, HideNamesKey -> OnboardingCopy.hideNames)),
+      render = _ => List(paragraph(OnboardingCopy.discreet)),
+      accept = {
+        case (StepInput.Chosen(ShowNamesKey), _) =>
+          Right(StepTransition.Next("timezone", Map(DiscreetKey -> "false", ErrorKey -> "")))
+        case (StepInput.Chosen(HideNamesKey), _) =>
+          Right(StepTransition.Next("timezone", Map(DiscreetKey -> "true", ErrorKey -> "")))
+        case _ => Left(OnboardingCopy.chooseHint)
+      }
+    )
   )
 
   private def purposeOf(data: Map[String, String]): ConsentPurpose =
@@ -136,7 +211,7 @@ object AccountCreateFlow:
       render = data => List(paragraph(ConsentCopy.confirmation(purposeOf(data)))),
       accept = {
         case (StepInput.Chosen("confirm"), _) =>
-          Right(StepTransition.Next("timezone", Map(ConfirmedAtKey -> clock.now().toString, ErrorKey -> "")))
+          Right(StepTransition.Next("discreet", Map(ConfirmedAtKey -> clock.now().toString)))
         case _ => Left(ConsentCopy.confirmHint)
       }
     )
@@ -205,9 +280,22 @@ object AccountCreateFlow:
         // The account dates from the confirming tap: the account and its consent are one record.
         val accountId = ctx.tx.accounts.createAccount(ctx.principal.identityId, data(TimezoneKey), taps.confirmedAt)
         // BUX-LANG-02: the language onboarding ran in becomes the account's own choice, so that reminders sent without
-        // an inbound event, and later events from a client with another language, keep it.
-        val settings = AccountSettings.Default.copy(locale = Some(Lang.current.code))
+        // an inbound event, and later events from a client with another language, keep it. The discreet choice of
+        // step D is the account's setting (BUX-DISC-01).
+        val settings = AccountSettings.Default.copy(
+          locale = Some(Lang.current.code),
+          isDiscreet = data.get(DiscreetKey).contains("true")
+        )
         ctx.tx.accounts.saveSettings(accountId.uuid, settings, taps.confirmedAt)
+        // The region first, so the ledger rows that follow carry it (R-IDC-8). A set-up session started before these
+        // steps existed has neither key and creates the account without them.
+        data
+          .get(RegionKey)
+          .flatMap(Region.ofCode)
+          .foreach(ctx.tx.accounts.recordRegion(accountId.uuid, _, taps.confirmedAt))
+        data
+          .get(AttestedAtKey)
+          .foreach(at => ctx.tx.consents.attest(accountId.uuid, ConsentCopy.NoticeVersion, Instant.parse(at)))
         ctx.tx.consents.grant(accountId.uuid, purpose, notice, taps)
         val date = ConsentCopy.dateOf(taps.confirmedAt, ZoneId.of(data(TimezoneKey)))
         Reply(

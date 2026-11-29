@@ -101,9 +101,13 @@ final class MedicationDepthChat(
         if tap.tx.medicationDepth.inventory.stopNotices(tap.accountId, medication.id, clock.now()) then
           tap.show("refill.stopped", List(MedicationDepthCopy.refillStopped))
         else Reply(toast = Some(MedicationDepthCopy.refillUnavailable))
-      case PauseFor.name if ref.value == 0 => pauseChoices(tap, medication)
-      case PauseFor.name                   => pause(tap, medication, ref.value.toInt)
-      case LimitConfirm.name               =>
+      case CourseArchive.name                  => courseArchive(tap, medication)
+      case CourseExtend.name if ref.value == 0 => courseExtendChoices(tap, medication)
+      case CourseExtend.name                   => courseEnd(tap, medication, Some(ref.value.toInt))
+      case CourseOpenEnded.name                => courseEnd(tap, medication, None)
+      case PauseFor.name if ref.value == 0     => pauseChoices(tap, medication)
+      case PauseFor.name                       => pause(tap, medication, ref.value.toInt)
+      case LimitConfirm.name                   =>
         // The confirmed log is the picker's own log: the same message, so the picker's one-intent guard still holds.
         val logRef = CallbackRef(DoseLog.id, medication.id, 0, slot = false, raw = token(DoseLog, medication.id, 0))
         inner.handle(
@@ -191,6 +195,45 @@ final class MedicationDepthChat(
           tap.tx.medicationDepth.pauses.setResumeOn(schedule.id, Some(resumeOn), now)
           tap.show("med.paused_until", List(MedicationDepthCopy.pausedUntil(medication.name, resumeOn)))
 
+  // ---------- course finished (R-SCH-4) ----------
+
+  /** The schedule a course-finished notice is about: the medication's live schedule with an end date. */
+  private def endedSchedule(tap: Tap, medication: StoredMedication) =
+    tap.tx.schedules
+      .listForMedication(medication.id)
+      .find(schedule => schedule.status != ScheduleStatus.Archived && schedule.endDate.isDefined)
+
+  private def courseArchive(tap: Tap, medication: StoredMedication): Reply =
+    endedSchedule(tap, medication) match
+      case None           => Reply(toast = Some(ReminderCopy.staleControlToast))
+      case Some(schedule) =>
+        lifecycle.archiveInTx(tap.tx, schedule.id, clock.now())
+        tap.show("course.archived", List(MedicationDepthCopy.courseArchived(medication.name)))
+
+  private def courseExtendChoices(tap: Tap, medication: StoredMedication): Reply =
+    tap.show(
+      "course.extend",
+      List(MedicationDepthCopy.courseExtendPrompt(medication.name)),
+      MedicationDepthCopy.courseExtendDays.map(days =>
+        Choice.callback(MedicationDepthCopy.courseExtendLabel(days), token(CourseExtend, medication.id, days.toLong))
+      ) :+ Choice.callback(MedicationDepthCopy.courseOpenEnded, token(CourseOpenEnded, medication.id, 0))
+    )
+
+  /** "Extend": the end date moves to `days` from today in the schedule's zone, or goes; the reminders follow it. */
+  private def courseEnd(tap: Tap, medication: StoredMedication, days: Option[Int]): Reply =
+    endedSchedule(tap, medication) match
+      case None => Reply(toast = Some(ReminderCopy.staleControlToast))
+      case Some(_) if days.exists(d => !MedicationDepthCopy.courseExtendDays.contains(d)) =>
+        Reply(toast = Some(ReminderCopy.staleControlToast))
+      case Some(schedule) =>
+        val now = clock.now()
+        val endDate = days.map(d => now.atZone(schedule.tz).toLocalDate.plusDays(d.toLong))
+        lifecycle.setEndDateInTx(tap.tx, schedule.id, endDate, now)
+        val line = endDate.fold(MedicationDepthCopy.courseOpenEndedDone(medication.name))(date =>
+          MedicationDepthCopy.courseExtended(medication.name, date)
+        )
+        tap.show("course.extended", List(line))
+
   private def token(action: ActionEntry, subject: UUID, value: Long): String =
     codec.encode(CallbackMode.Direct, action, subject, value).wire
 end MedicationDepthChat
@@ -206,9 +249,23 @@ object MedicationDepthChat:
   val PauseFor: ActionEntry = named("med.pause_for")
   val LimitConfirm: ActionEntry = named("take.limit_confirm")
   val LimitCancel: ActionEntry = named("take.limit_cancel")
+  val CourseArchive: ActionEntry = named("course.archive")
+  val CourseExtend: ActionEntry = named("course.extend")
+  val CourseOpenEnded: ActionEntry = named("course.open_ended")
 
   private val Own: Set[String] =
-    Set(RefillAdd, RefillCard, RefillStop, PauseFor, LimitConfirm, LimitCancel).map(_.name)
+    Set(
+      RefillAdd,
+      RefillCard,
+      RefillStop,
+      PauseFor,
+      LimitConfirm,
+      LimitCancel,
+      CourseArchive,
+      CourseExtend,
+      CourseOpenEnded
+    )
+      .map(_.name)
 
   /** The unit a medication's count is kept in: its dose unit when countable, otherwise "units" (R-REG-14). */
   def countableUnit(medication: StoredMedication): DoseUnit = DoseUnits.countable(medication.doseUnit)

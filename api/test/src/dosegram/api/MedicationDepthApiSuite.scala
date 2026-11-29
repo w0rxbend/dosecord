@@ -32,14 +32,18 @@ final class MedicationDepthApiSuite extends ApiSuite:
     val none = get(s"/api/v1/medications/$id/inventory", token)
     assertEquals(none.status, 200)
     assert(!none.json.obj.contains("count"), none.body)
-    val saved = put(s"/api/v1/medications/$id/inventory", ujson.Obj("onHand" -> "5", "perIntake" -> "1"), token, newKey())
+    val saved =
+      put(s"/api/v1/medications/$id/inventory", ujson.Obj("onHand" -> "5", "perIntake" -> "1"), token, newKey())
     assertEquals(saved.status, 200, saved.body)
     assertEquals(saved.header("ETag"), Some("\"v1\""))
     assertEquals(saved.json("daysOfSupply").num.toInt, 10)
     assertEquals(saved.json("coversUntil").str, "2027-02-09")
     assertEquals(saved.json("thresholdDays").num.toInt, 7, "the default threshold of R-REG-11")
     assertEquals(saved.json("belowThreshold").bool, false)
-    assertEquals(saved.json("summary").str, "About 5 tablets of Iron left by your count. At your current schedule that covers until about Tue 9 Feb.")
+    assertEquals(
+      saved.json("summary").str,
+      "About 5 tablets of Iron left by your count. At your current schedule that covers until about Tue 9 Feb."
+    )
     assertEquals(get(s"/api/v1/medications/$id/inventory", token).json("count"), saved.json)
 
   test("a count is replaced on the version read; a stale version is 412, a repeated key changes nothing"):
@@ -54,8 +58,16 @@ final class MedicationDepthApiSuite extends ApiSuite:
     assertEquals(second.json("version").num.toInt, 2)
     val repeat = put(path, ujson.Obj("onHand" -> "30", "perIntake" -> "0.5"), token, key ++ Map("If-Match" -> "\"v2\""))
     assertEquals(repeat.json("version").num.toInt, 2, "the same key is the same request")
-    assertProblem(put(path, ujson.Obj("onHand" -> "9", "perIntake" -> "1"), token, newKey() ++ ifMatch(first)), 412, "version_conflict")
-    assertProblem(put(path, ujson.Obj("onHand" -> "9", "perIntake" -> "1"), token, newKey()), 428, "precondition_required")
+    assertProblem(
+      put(path, ujson.Obj("onHand" -> "9", "perIntake" -> "1"), token, newKey() ++ ifMatch(first)),
+      412,
+      "version_conflict"
+    )
+    assertProblem(
+      put(path, ujson.Obj("onHand" -> "9", "perIntake" -> "1"), token, newKey()),
+      428,
+      "precondition_required"
+    )
 
   test("a repeated threshold-only edit answers with the first answer, not 412 (API-16)"):
     clock.at = utcMorning
@@ -64,13 +76,16 @@ final class MedicationDepthApiSuite extends ApiSuite:
     val path = s"/api/v1/medications/$id/inventory"
     val first = put(path, ujson.Obj("onHand" -> "20", "perIntake" -> "1"), token, newKey())
     val key = newKey()
-    val edit = put(path, ujson.Obj("onHand" -> "20", "perIntake" -> "1", "thresholdDays" -> 3), token, key ++ ifMatch(first))
+    val edit =
+      put(path, ujson.Obj("onHand" -> "20", "perIntake" -> "1", "thresholdDays" -> 3), token, key ++ ifMatch(first))
     assertEquals(edit.status, 200, edit.body)
-    val repeat = put(path, ujson.Obj("onHand" -> "20", "perIntake" -> "1", "thresholdDays" -> 3), token, key ++ ifMatch(first))
+    val repeat =
+      put(path, ujson.Obj("onHand" -> "20", "perIntake" -> "1", "thresholdDays" -> 3), token, key ++ ifMatch(first))
     assertEquals(repeat.status, 200, repeat.body)
     assertEquals(repeat.json, edit.json)
     assertEquals(repeat.header("ETag"), edit.header("ETag"))
-    val other = put(path, ujson.Obj("onHand" -> "20", "perIntake" -> "1", "thresholdDays" -> 5), token, key ++ ifMatch(edit))
+    val other =
+      put(path, ujson.Obj("onHand" -> "20", "perIntake" -> "1", "thresholdDays" -> 5), token, key ++ ifMatch(edit))
     assertProblem(other, 422, "idempotency_key_reuse")
 
   test("a repeated refill answers with the first answer and adds once"):
@@ -92,7 +107,8 @@ final class MedicationDepthApiSuite extends ApiSuite:
     val body = ujson.Obj("language" -> "uk", "timeZone" -> "UTC", "imageTheme" -> "auto")
     assertEquals(patch("/api/v1/settings", body, token, ifMatch(read)).status, 200)
     val id = medication(token)
-    val saved = put(s"/api/v1/medications/$id/inventory", ujson.Obj("onHand" -> "21", "perIntake" -> "1"), token, newKey())
+    val saved =
+      put(s"/api/v1/medications/$id/inventory", ujson.Obj("onHand" -> "21", "perIntake" -> "1"), token, newKey())
     assert(saved.json("summary").str.startsWith("Iron: за вашим підрахунком лишилося близько 21 таблетка."), saved.body)
 
   test("invalid members answer 422 per member; a stranger's medication is 404"):
@@ -100,7 +116,12 @@ final class MedicationDepthApiSuite extends ApiSuite:
     val token = login(telegramAccount("UTC"))
     val id = medication(token)
     val path = s"/api/v1/medications/$id/inventory"
-    val bad = put(path, ujson.Obj("onHand" -> "-1", "perIntake" -> "0", "thresholdDays" -> 0, "thresholdUnits" -> "x"), token, newKey())
+    val bad = put(
+      path,
+      ujson.Obj("onHand" -> "-1", "perIntake" -> "0", "thresholdDays" -> 0, "thresholdUnits" -> "x"),
+      token,
+      newKey()
+    )
     assertEquals(
       bad.fieldErrors,
       List(
@@ -125,8 +146,14 @@ final class MedicationDepthApiSuite extends ApiSuite:
     assertEquals(refilled.status, 201, refilled.body)
     assertEquals(refilled.json("onHand").str, "32")
     assertEquals(refilled.json("lastRefill").str, "30")
-    assertEquals(post(s"/api/v1/medications/$id/refills", ujson.Obj("quantity" -> "30"), token, key).json("onHand").str, "32")
-    assertEquals(post(s"/api/v1/medications/$id/refills", ujson.Obj("quantity" -> "0"), token, newKey()).fieldErrors, List("quantity" -> "invalid"))
+    assertEquals(
+      post(s"/api/v1/medications/$id/refills", ujson.Obj("quantity" -> "30"), token, key).json("onHand").str,
+      "32"
+    )
+    assertEquals(
+      post(s"/api/v1/medications/$id/refills", ujson.Obj("quantity" -> "0"), token, newKey()).fieldErrors,
+      List("quantity" -> "invalid")
+    )
 
   test("a pause may carry a resume date after today; the schedule shows it and a resume forgets it"):
     clock.at = utcMorning
@@ -134,14 +161,25 @@ final class MedicationDepthApiSuite extends ApiSuite:
     val id = medication(token)
     everyOtherDay(token, id)
     val path = s"/api/v1/medications/$id"
-    val tooSoon = post(s"$path/state-changes", ujson.Obj("change" -> "pause", "resumeOn" -> "2027-02-01"), token, ifMatch(get(path, token)))
+    val tooSoon = post(
+      s"$path/state-changes",
+      ujson.Obj("change" -> "pause", "resumeOn" -> "2027-02-01"),
+      token,
+      ifMatch(get(path, token))
+    )
     assertEquals(tooSoon.fieldErrors, List("resumeOn" -> "out_of_range"))
-    val paused = post(s"$path/state-changes", ujson.Obj("change" -> "pause", "resumeOn" -> "2027-02-08"), token, ifMatch(get(path, token)))
+    val paused = post(
+      s"$path/state-changes",
+      ujson.Obj("change" -> "pause", "resumeOn" -> "2027-02-08"),
+      token,
+      ifMatch(get(path, token))
+    )
     assertEquals(paused.json("status").str, "paused", paused.body)
     assertEquals(paused.json("schedules")(0)("resumeOn").str, "2027-02-08")
     val resumed = post(s"$path/state-changes", ujson.Obj("change" -> "resume"), token, ifMatch(paused))
     assert(!resumed.json("schedules")(0).obj.contains("resumeOn"), resumed.body)
-    val notWithResume = post(s"$path/state-changes", ujson.Obj("change" -> "resume", "resumeOn" -> "2027-02-08"), token, ifMatch(resumed))
+    val notWithResume =
+      post(s"$path/state-changes", ujson.Obj("change" -> "resume", "resumeOn" -> "2027-02-08"), token, ifMatch(resumed))
     assertEquals(notWithResume.fieldErrors, List("resumeOn" -> "not_allowed"))
 
   test("course ends on: end with a date keeps the schedule active, drops doses after it, and refuses a past date"):
@@ -151,13 +189,16 @@ final class MedicationDepthApiSuite extends ApiSuite:
     val daily = ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("09:00"))
     val created = post(s"/api/v1/medications/$id/schedules", daily, token, newKey())
     val path = s"/api/v1/schedules/${created.json("id").str}"
-    val past = post(s"$path/state-changes", ujson.Obj("change" -> "end", "endDate" -> "2027-01-31"), token, ifMatch(created))
+    val past =
+      post(s"$path/state-changes", ujson.Obj("change" -> "end", "endDate" -> "2027-01-31"), token, ifMatch(created))
     assertEquals(past.fieldErrors, List("endDate" -> "out_of_range"))
-    val ending = post(s"$path/state-changes", ujson.Obj("change" -> "end", "endDate" -> "2027-02-01"), token, ifMatch(created))
+    val ending =
+      post(s"$path/state-changes", ujson.Obj("change" -> "end", "endDate" -> "2027-02-01"), token, ifMatch(created))
     assertEquals(ending.status, 200, ending.body)
     assertEquals(ending.json("status").str, "active")
     assertEquals(ending.json("endDate").str, "2027-02-01")
-    val pending = uow.transaction(_.occurrences.listBySchedule(java.util.UUID.fromString(created.json("id").str)))
+    val pending = uow
+      .transaction(_.occurrences.listBySchedule(java.util.UUID.fromString(created.json("id").str)))
       .filter(_.status == dosegram.core.domain.OccurrenceStatus.Pending)
       .map(_.scheduledFor.toString)
     assertEquals(pending, List("2027-02-01T09:00:00Z"), "tomorrow's dose is gone; today's stays")

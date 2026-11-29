@@ -190,7 +190,9 @@ object Gens:
 
   private val CallbackCodecMax = (1L << 48) - 1
   private val genRawToken: Gen[String] =
-    Gen.listOfN(46, Gen.oneOf(('a' to 'z') ++ ('A' to 'Z') ++ ('0' to '9') ++ Seq('-', '_'))).map(cs => s"dc:${cs.mkString}")
+    Gen
+      .listOfN(46, Gen.oneOf(('a' to 'z') ++ ('A' to 'Z') ++ ('0' to '9') ++ Seq('-', '_')))
+      .map(cs => s"dc:${cs.mkString}")
   given Arbitrary[CallbackRef] = Arbitrary(
     Gen
       .zip(Gen.choose(0, 0xffff), genUuid, Gen.choose(0L, CallbackCodecMax), Gen.oneOf(true, false), genRawToken)
@@ -420,17 +422,19 @@ object Gens:
       genText.map(ChatError.Unreachable.apply),
       genText.map(ChatError.TooOld.apply),
       genText.map(ChatError.Unsupported.apply),
-      Gen.zip(genText, Gen.oneOf(true, false), Gen.oneOf(ChatError.PermanentReason.values.toSeq))
+      Gen
+        .zip(genText, Gen.oneOf(true, false), Gen.oneOf(ChatError.PermanentReason.values.toSeq))
         .map((msg, fatal, reason) => ChatError.Permanent(msg, fatal, reason))
     )
   )
 
   given Arbitrary[RenderedChoice] = Arbitrary(
-    Gen.zip(Gen.choose(1, 25), genText, Arbitrary.arbitrary[ChoiceAction], Arbitrary.arbitrary[ChoiceStyle], genOptText).map {
-      (index, label, action, style, emoji) =>
+    Gen
+      .zip(Gen.choose(1, 25), genText, Arbitrary.arbitrary[ChoiceAction], Arbitrary.arbitrary[ChoiceStyle], genOptText)
+      .map { (index, label, action, style, emoji) =>
         val numbered = if action.isInstanceOf[ChoiceAction.Callback] then index else 0
         RenderedChoice(numbered, label, action, style, emoji)
-    }
+      }
   )
   given Arbitrary[RenderedControls] = Arbitrary(
     Gen.oneOf(
@@ -440,12 +444,21 @@ object Gens:
     )
   )
   given Arbitrary[ChoiceMapEntry] = Arbitrary(
-    Gen.zip(genText, Gen.choose(1, 25), genText, genOptText, genText, Arbitrary.arbitrary[Boolean]).map(ChoiceMapEntry.apply)
+    Gen
+      .zip(genText, Gen.choose(1, 25), genText, genOptText, genText, Arbitrary.arbitrary[Boolean])
+      .map(ChoiceMapEntry.apply)
   )
   given Arbitrary[RenderedField] = Arbitrary(
     Gen
-      .zip(genText, genText, Arbitrary.arbitrary[FieldType], Gen.oneOf(true, false), genOptText, smallList(genText),
-        genOptText)
+      .zip(
+        genText,
+        genText,
+        Arbitrary.arbitrary[FieldType],
+        Gen.oneOf(true, false),
+        genOptText,
+        smallList(genText),
+        genOptText
+      )
       .map(RenderedField.apply)
   )
   given Arbitrary[RenderedForm] = Arbitrary(

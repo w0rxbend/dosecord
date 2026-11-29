@@ -173,6 +173,18 @@ export const en = {
     times: 'Times',
     changeTimes: 'Change times',
     addTimes: 'Add times',
+    pauseTitle: 'Pause and course end',
+    pauseUntil: 'Pause reminders until',
+    pauseHelp: 'Reminders come back on this day. The history stays.',
+    pause: 'Pause',
+    pausedUntil: (date: string) => `Paused until ${date}. Reminders come back that day.`,
+    pausedNoDate: 'Paused until you resume.',
+    resumeNow: 'Resume now',
+    resumed: 'Reminders are back on',
+    courseEnds: 'Course ends on',
+    courseEndsHelp: 'The last day of reminders. Afterwards the chat asks whether to archive or extend.',
+    saveEnd: 'Save end date',
+    endSaved: (date: string) => `The course ends on ${date}`,
   },
 
   fieldErrors: {

@@ -20,8 +20,8 @@ import scala.collection.mutable
   *   - every timestamp comes from the injected virtual clock — there is no wall-clock read anywhere in the harness;
   *   - occurrence/account/channel ids are random per run, so they are normalised to stable aliases
   *     (`p1-2026-10-05-t0900`, `p1`, …) before rendering;
-  *   - message handles are minted in dispatch order, which is not guaranteed between rows of one dispatcher batch
-  *     tied on `next_attempt_at` (the claim's ORDER BY has no unique tiebreak), so a finalize's target renders as the
+  *   - message handles are minted in dispatch order, which is not guaranteed between rows of one dispatcher batch tied
+  *     on `next_attempt_at` (the claim's ORDER BY has no unique tiebreak), so a finalize's target renders as the
   *     normalised send key of the message it supersedes, and the entries of one batch are sorted by their normalised
   *     text. Everything outside a batch (mediator replies, toasts) is strictly sequential and stays in order.
   */
@@ -46,8 +46,8 @@ final class SimTranscript(clock: Clock):
   private val sessionAliases = mutable.HashMap.empty[String, String]
   private var sessionCount = 0
 
-  /** Opens a dispatcher batch: entries recorded until [[endBatch]] belong to one `dispatchOnce` claim and are sorted
-    * by normalised text at render time.
+  /** Opens a dispatcher batch: entries recorded until [[endBatch]] belong to one `dispatchOnce` claim and are sorted by
+    * normalised text at render time.
     */
   def beginBatch(): Unit =
     batchId += 1
@@ -67,8 +67,8 @@ final class SimTranscript(clock: Clock):
       RecordedMessage(chatId, sendKey, rendered, handle)
     }
 
-  /** Renders the golden text. `aliases` maps occurrence ids to stable aliases and account ids to persona ids; the
-    * codec decodes choice-map callbacks so control maps render as `action(alias, value)` instead of opaque tokens.
+  /** Renders the golden text. `aliases` maps occurrence ids to stable aliases and account ids to persona ids; the codec
+    * decodes choice-map callbacks so control maps render as `action(alias, value)` instead of opaque tokens.
     */
   def render(aliases: Aliases, codec: CallbackCodec): String =
     val b = StringBuilder()
@@ -123,10 +123,9 @@ final class SimTranscript(clock: Clock):
       case Left(_) => "?"
     s"${entry.index}) ${entry.label} -> $target"
 
-  /** `occ:<uuid>:e1:s1:kinitial:c<uuid>` -> `occ:p1-2026-10-05-t0900:e1:s1:kinitial`; a finalize's
-    * `:t<chat>:m<n>` target -> `-><the superseded send's normalised key>`; `digest:<account>:<bucket>` ->
-    * `digest:<persona>:<bucket>`. Any other occurrence/account id is alias-replaced verbatim (deterministic event
-    * ids stay as they are).
+  /** `occ:<uuid>:e1:s1:kinitial:c<uuid>` -> `occ:p1-2026-10-05-t0900:e1:s1:kinitial`; a finalize's `:t<chat>:m<n>`
+    * target -> `-><the superseded send's normalised key>`; `digest:<account>:<bucket>` -> `digest:<persona>:<bucket>`.
+    * Any other occurrence/account id is alias-replaced verbatim (deterministic event ids stay as they are).
     */
   private def normaliseSendKey(
       sendKey: String,
@@ -198,7 +197,9 @@ final class Aliases(occurrences: Map[UUID, String], accounts: Map[UUID, String])
 
   def replaceIds(text: String): String =
     val uuid = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})".r
-    uuid.replaceAllIn(text, m =>
-      val id = UUID.fromString(m.group(1))
-      occurrences.get(id).orElse(accounts.get(id)).getOrElse(m.group(1))
+    uuid.replaceAllIn(
+      text,
+      m =>
+        val id = UUID.fromString(m.group(1))
+        occurrences.get(id).orElse(accounts.get(id)).getOrElse(m.group(1))
     )

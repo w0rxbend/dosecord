@@ -25,7 +25,9 @@ object PixelGoldens:
     val image = ImageIO.read(ByteArrayInputStream(png.toArray))
     val pixels = image.getRGB(0, 0, image.getWidth, image.getHeight, null, 0, image.getWidth)
     val digest = MessageDigest.getInstance("SHA-256")
-    pixels.foreach(pixel => digest.update(Array((pixel >> 24).toByte, (pixel >> 16).toByte, (pixel >> 8).toByte, pixel.toByte)))
+    pixels.foreach(pixel =>
+      digest.update(Array((pixel >> 24).toByte, (pixel >> 16).toByte, (pixel >> 8).toByte, pixel.toByte))
+    )
     digest.digest().map(byte => f"$byte%02x").mkString
 
   def format(hashes: Vector[(String, String)]): String = hashes.map((name, hash) => s"$name $hash\n").mkString
@@ -36,10 +38,12 @@ object PixelGoldens:
     Using.resource(Source.fromInputStream(stream, "UTF-8"))(_.mkString)
 
 @main def pixelGoldenGenerate(): Unit =
-  val binary = ResvgBinary.locate.getOrElse(throw IllegalStateException("resvg is not on the PATH and DOSEGRAM_RESVG is not set"))
+  val binary =
+    ResvgBinary.locate.getOrElse(throw IllegalStateException("resvg is not on the PATH and DOSEGRAM_RESVG is not set"))
   val renderer = CardRenderer(ResvgRasteriser(ResvgBinary.config(binary)))
   val hashes = ContactSheet.entries(Samples.all).map { entry =>
-    val image = renderer.render(entry.card).fold(failure => throw IllegalStateException(s"${entry.name}: $failure"), identity)
+    val image =
+      renderer.render(entry.card).fold(failure => throw IllegalStateException(s"${entry.name}: $failure"), identity)
     entry.name -> PixelGoldens.hash(image.png)
   }
   val target = Path.of(PixelGoldens.ResourceFile)

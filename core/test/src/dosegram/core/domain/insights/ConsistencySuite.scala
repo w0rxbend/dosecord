@@ -8,7 +8,8 @@ import dosegram.core.ports.ConsentPurpose
 
 import java.time.LocalDate
 
-/** PRODUCT_SPEC section 8.14 and ROADMAP G9.4: counts of logging in a window, nothing that resets, nothing on medication.
+/** PRODUCT_SPEC section 8.14 and ROADMAP G9.4: counts of logging in a window, nothing that resets, nothing on
+  * medication.
   */
 class ConsistencySuite extends munit.FunSuite:
 
@@ -42,7 +43,8 @@ class ConsistencySuite extends munit.FunSuite:
 
   test("a milestone is passed once, when the count crosses it within the week"):
     val before = Map(LoggingDomain.Water -> 8, LoggingDomain.Mood -> 49, LoggingDomain.Sleep -> 100)
-    val after = Map(LoggingDomain.Water -> 52, LoggingDomain.Mood -> 49, LoggingDomain.Sleep -> 101, LoggingDomain.Food -> 10)
+    val after =
+      Map(LoggingDomain.Water -> 52, LoggingDomain.Mood -> 49, LoggingDomain.Sleep -> 101, LoggingDomain.Food -> 10)
     assertEquals(
       Consistency.milestones(before, after),
       List(

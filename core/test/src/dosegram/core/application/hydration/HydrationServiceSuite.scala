@@ -21,8 +21,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-/** ROADMAP G5.3, G5.3b, G5.3c acceptance, on the in-memory tables: consent first, exactly-once by client key, Undo,
-  * the user's own goal, "add for yesterday", and a day view that always equals the stored rows.
+/** ROADMAP G5.3, G5.3b, G5.3c acceptance, on the in-memory tables: consent first, exactly-once by client key, Undo, the
+  * user's own goal, "add for yesterday", and a day view that always equals the stored rows.
   */
 class HydrationServiceSuite extends munit.ScalaCheckSuite:
 
@@ -150,7 +150,10 @@ class HydrationServiceSuite extends munit.ScalaCheckSuite:
     rig.log(1000, "k1")
     assertEquals(rig.service.setGoal(rig.tx, account, Some(99)), Left(HydrationRefusal.GoalOutOfBounds(100, 10000)))
     assertEquals(rig.service.setGoal(rig.tx, account, Some(10001)), Left(HydrationRefusal.GoalOutOfBounds(100, 10000)))
-    assertEquals(rig.service.setGoal(rig.tx, account, Some(2000)).map(_.recorded), Right(Some(HydrationDay(1000, 1, Some(2000)))))
+    assertEquals(
+      rig.service.setGoal(rig.tx, account, Some(2000)).map(_.recorded),
+      Right(Some(HydrationDay(1000, 1, Some(2000))))
+    )
     assertEquals(rig.service.setGoal(rig.tx, account, None).map(_.recorded), Right(Some(HydrationDay(1000, 1, None))))
 
   test("the 61st entry of a local day is refused with the limit"):
@@ -183,7 +186,10 @@ class HydrationServiceSuite extends munit.ScalaCheckSuite:
   test("an unknown account is refused"):
     val unknown = UUID.fromString("00000000-0000-7000-8000-0000000000a9")
     val rig = Rig(FakeConsent.all(unknown))
-    assertEquals(rig.service.log(rig.tx, rig.command(250, "k1", owner = unknown)), Left(HydrationRefusal.UnknownAccount))
+    assertEquals(
+      rig.service.log(rig.tx, rig.command(250, "k1", owner = unknown)),
+      Left(HydrationRefusal.UnknownAccount)
+    )
 
   private enum Step:
     case Log(millilitres: Int, day: EntryDay)
@@ -206,7 +212,7 @@ class HydrationServiceSuite extends munit.ScalaCheckSuite:
       steps.zipWithIndex.foreach { (step, index) =>
         val ids = rig.tables.entries.keys.toVector
         step match
-          case Step.Log(millilitres, day) => rig.service.log(rig.tx, rig.command(millilitres, s"k$index", day))
+          case Step.Log(millilitres, day)        => rig.service.log(rig.tx, rig.command(millilitres, s"k$index", day))
           case Step.Undo(pick) if ids.nonEmpty   => rig.service.undo(rig.tx, account, ids(pick % ids.size))
           case Step.Delete(pick) if ids.nonEmpty => rig.service.delete(rig.tx, account, ids(pick % ids.size))
           case Step.Goal(target)                 => rig.service.setGoal(rig.tx, account, target)

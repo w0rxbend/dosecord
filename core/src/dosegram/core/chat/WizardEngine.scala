@@ -216,7 +216,7 @@ final class WizardEngine(
       session.copy(
         data = sessionJson(data + (SelectedKey -> selected.mkString(",")), historyOf(session), isGrace(session)),
         lastPrompt = Some(OutboundMessage.toJson(prompt)),
-        expiresAt = clock.now().plus(idleAfter)
+        expiresAt = clock.now().plus(idleFor(session.flow))
       )
     )
     Reply(replace = Some(prompt.copy(replaces = source)))
@@ -329,7 +329,7 @@ final class WizardEngine(
     tx.sessions.save(
       session.copy(
         lastPrompt = Some(OutboundMessage.toJson(message)),
-        expiresAt = clock.now().plus(idleAfter)
+        expiresAt = clock.now().plus(idleFor(session.flow))
       )
     )
     Reply(replace = Some(message))
@@ -408,7 +408,7 @@ final class WizardEngine(
         tx.sessions.save(
           session.copy(
             lastPrompt = Some(OutboundMessage.toJson(prompt)),
-            expiresAt = clock.now().plus(idleAfter)
+            expiresAt = clock.now().plus(idleFor(session.flow))
           )
         )
         Reply(replace = Some(prompt))
@@ -438,7 +438,7 @@ final class WizardEngine(
         data = sessionJson(entered, Nil, grace = false),
         version = 1,
         lastPrompt = Some(OutboundMessage.toJson(prompt)),
-        expiresAt = now.plus(idleAfter),
+        expiresAt = now.plus(idleFor(flow.id)),
         createdAt = now,
         updatedAt = now
       )
@@ -528,7 +528,8 @@ final class WizardEngine(
         val data = dataOf(session)
         cleanup(session, tx)
         flow.onComplete(data, FlowContext(event, principal, tx))
-      case StepTransition.Abort => abort(session, source, tx)
+      case StepTransition.Abort         => abort(session, source, tx)
+      case StepTransition.Stop(message) => stop(session, source, message, tx)
 
   /** The one write path for a step change: render the prompt (minting fresh slots at the new `step_seq`), then persist
     * step/data/`last_prompt`/expiry in the versioned save — persist-then-send, because the mediator delivers the reply
@@ -578,22 +579,31 @@ final class WizardEngine(
         stepSeq = newSeq,
         data = sessionJson(data, history, grace = false),
         lastPrompt = Some(OutboundMessage.toJson(prompt)),
-        expiresAt = clock.now().plus(idleAfter)
+        expiresAt = clock.now().plus(idleFor(session.flow))
       )
     )
 
   private def abort(session: ConversationSession, source: Option[MessageHandle], tx: Tx): Reply =
+    stop(session, source, WizardCopy.setupCancelled, tx)
+
+  private def stop(session: ConversationSession, source: Option[MessageHandle], message: String, tx: Tx): Reply =
     cleanup(session, tx)
     Reply(replace =
       Some(
         OutboundMessage(
-          body = List(paragraph(WizardCopy.setupCancelled)),
+          body = List(paragraph(message)),
           dedupeKey = s"wizard:${session.id}:${session.stepSeq}:cancelled",
           correlationId = s"wizard:${session.id}",
           replaces = source
         )
       )
     )
+
+  /** A step's tokens live as long as the longest session may: a session's own end deletes them first. */
+  private val slotLifetime: Duration = (flows.values.flatMap(_.idleAfter) ++ List(idleAfter)).max
+
+  /** The idle time of a session of `flowId`: the flow's own, else the engine's. */
+  private def idleFor(flowId: String): Duration = flows.get(flowId).flatMap(_.idleAfter).getOrElse(idleAfter)
 
   private def cleanup(session: ConversationSession, tx: Tx): Unit =
     tx.formRuns.delete(session.id)
@@ -696,7 +706,7 @@ final class WizardEngine(
         payload = WizardDocument.slotPayloadToJson(key),
         sessionId = Some(sessionId),
         stepSeq = Some(stepSeq),
-        expiresAt = Some(clock.now().plus(idleAfter))
+        expiresAt = Some(clock.now().plus(slotLifetime))
       )
     )
     codec.encode(CallbackMode.Slot, action, slotId, stepSeq)

@@ -30,11 +30,18 @@ class ReportWorkerSuite extends munit.FunSuite:
   private final class Fallbacks:
     val templates = ConcurrentLinkedQueue[String]()
 
-  private def worker(world: ReportWorld, drawing: CardDrawing, log: String => Unit = _ => (), fallbacks: Fallbacks = Fallbacks()) =
+  private def worker(
+      world: ReportWorld,
+      drawing: CardDrawing,
+      log: String => Unit = _ => (),
+      fallbacks: Fallbacks = Fallbacks()
+  ) =
     ReportWorker(world.uow, drawing, world.clock, world.ids, log, template => fallbacks.templates.add(template): Unit)
 
   private def queue(world: ReportWorld, pages: Int*): Unit =
-    world.uow.transaction(tx => CardDelivery(world.clock, world.ids).answer(tx, world.account, world.chat, pages.toList.map(page(_))))
+    world.uow.transaction(tx =>
+      CardDelivery(world.clock, world.ids).answer(tx, world.account, world.chat, pages.toList.map(page(_)))
+    )
     ()
 
   /** The messages the worker put in the outbox, in order. */
@@ -52,17 +59,29 @@ class ReportWorkerSuite extends munit.FunSuite:
     queue(world, 1, 2)
     val drawing = FakeDrawing()
     assert(worker(world, drawing).runOnce())
-    assertEquals(drawing.drawn.asScala.toList, List("<svg id='1'/>" -> Some(world.chat), "<svg id='2'/>" -> Some(world.chat)))
+    assertEquals(
+      drawing.drawn.asScala.toList,
+      List("<svg id='1'/>" -> Some(world.chat), "<svg id='2'/>" -> Some(world.chat))
+    )
     val rows = world.uow.outbox.allEnqueued
     assertEquals(rows.map(_.kind), List("interaction_reply", "interaction_reply"))
-    assertEquals(rows.map(_.sendKey), List("image:1", "image:2"), "the key of each message makes a second publish a no-op")
+    assertEquals(
+      rows.map(_.sendKey),
+      List("image:1", "image:2"),
+      "the key of each message makes a second publish a no-op"
+    )
     assertEquals(rows.map(_.accountId), List(Some(world.account), Some(world.account)))
     assertEquals(rows.map(_.nextAttemptAt), List(world.t0, world.t0))
-    assertEquals(outbox(world).map(_.attachment.map(_.assetKey)), List(Some("asset:<svg id='1'/>"), Some("asset:<svg id='2'/>")))
+    assertEquals(
+      outbox(world).map(_.attachment.map(_.assetKey)),
+      List(Some("asset:<svg id='1'/>"), Some("asset:<svg id='2'/>"))
+    )
     assertEquals(outbox(world).map(lines), List(List("caption 1"), List("caption 2")))
     assertEquals(world.uow.reports.all.map(_.status), List(ReportStatus.Sent))
 
-  test("a page that cannot be drawn is sent as its text equivalent and counted by its template; the log names the kind"):
+  test(
+    "a page that cannot be drawn is sent as its text equivalent and counted by its template; the log names the kind"
+  ):
     val world = ReportWorld()
     queue(world, 1, 2)
     val log = ConcurrentLinkedQueue[String]()
@@ -95,7 +114,10 @@ class ReportWorkerSuite extends munit.FunSuite:
     assert(!worker(world, drawing).runOnce(), "the claim holds while its lease runs")
     world.clock.at = world.t0.plus(ReportWorker.Lease)
     assert(worker(world, drawing).runOnce(), "the restarted worker takes it")
-    assert(drawing.drawn.isEmpty, "a request that was taken before is not drawn again: it may be what crashed the worker")
+    assert(
+      drawing.drawn.isEmpty,
+      "a request that was taken before is not drawn again: it may be what crashed the worker"
+    )
     assertEquals(outbox(world).map(_.attachment), List(None))
     assert(!worker(world, drawing).runOnce(), "and it is finished")
     assertEquals(world.uow.outbox.allEnqueued.size, 1)

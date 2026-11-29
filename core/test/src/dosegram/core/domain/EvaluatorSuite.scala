@@ -100,7 +100,8 @@ class EvaluatorSuite extends munit.FunSuite:
   test("G9.8: an every-other-day 03:30 slot on the Kyiv spring-forward date is reminded once, at 04:30"):
     val springForward = LocalDate.of(2026, 3, 29)
     val revision = ScheduleRevision(Rule.EveryNDays(2, List(hm("03:30")), springForward), kyiv)
-    val day = Evaluator.occurrences(revision, Instant.parse("2026-03-28T22:00:00Z"), Instant.parse("2026-03-29T21:00:00Z"))
+    val day =
+      Evaluator.occurrences(revision, Instant.parse("2026-03-28T22:00:00Z"), Instant.parse("2026-03-29T21:00:00Z"))
     assertEquals(day.size, 1)
     assertEquals(day.head.dstKind, DstKind.Gap)
     assertEquals(day.head.scheduledFor.atZone(kyiv).toLocalTime, java.time.LocalTime.of(4, 30))
@@ -118,12 +119,15 @@ class EvaluatorSuite extends munit.FunSuite:
 
   test("G9.8: every 6 hours from 06:00, at most 4 a day, gives 06:00, 12:00, 18:00 and 00:00 keyed int:0..int:3"):
     val revision = ScheduleRevision(Rule.IntervalFixedStart(hm("06:00"), 360, 4, everyDay), kyiv)
-    val day = Evaluator.occurrences(revision, Instant.parse("2026-06-15T03:00:00Z"), Instant.parse("2026-06-16T03:00:00Z"))
+    val day =
+      Evaluator.occurrences(revision, Instant.parse("2026-06-15T03:00:00Z"), Instant.parse("2026-06-16T03:00:00Z"))
     assertEquals(day.map(_.localTime.value), List("06:00", "12:00", "18:00", "00:00"))
     assertEquals(day.map(_.slotKey), List("int:0", "int:1", "int:2", "int:3"))
     assert(day.forall(_.localDate == LocalDate.of(2026, 6, 15)))
 
-  test("G9.8: every 8 hours re-anchors each day: 3 doses on the spring date, 4 on the autumn date, the last gap 23 or 25 h"):
+  test(
+    "G9.8: every 8 hours re-anchors each day: 3 doses on the spring date, 4 on the autumn date, the last gap 23 or 25 h"
+  ):
     val revision = ScheduleRevision(Rule.IntervalFixedStart(hm("00:00"), 480, 4, everyDay), kyiv)
     def dosesOn(date: LocalDate) =
       Evaluator
@@ -133,11 +137,15 @@ class EvaluatorSuite extends munit.FunSuite:
     val autumn = dosesOn(LocalDate.of(2026, 10, 25))
     assertEquals(spring.map(_.localTime.value), List("00:00", "09:00", "17:00"))
     assertEquals(autumn.map(_.localTime.value), List("00:00", "07:00", "15:00", "23:00"))
-    assertEquals(Duration.between(autumn.last.scheduledFor, autumn.head.scheduledFor.plus(Duration.ofHours(25))), Duration.ofHours(1))
+    assertEquals(
+      Duration.between(autumn.last.scheduledFor, autumn.head.scheduledFor.plus(Duration.ofHours(25))),
+      Duration.ofHours(1)
+    )
 
   test("G9.8: an interval anchor in the Kyiv spring gap is moved forward like a fixed time and keeps its wall time"):
     val revision = ScheduleRevision(Rule.IntervalFixedStart(hm("03:30"), 720, 2, everyDay), kyiv)
-    val day = Evaluator.occurrences(revision, Instant.parse("2026-03-28T22:00:00Z"), Instant.parse("2026-03-29T21:00:00Z"))
+    val day =
+      Evaluator.occurrences(revision, Instant.parse("2026-03-28T22:00:00Z"), Instant.parse("2026-03-29T21:00:00Z"))
     assertEquals(day.head.dstKind, DstKind.Gap)
     assertEquals(day.head.localTime.value, "03:30")
     assertEquals(day.head.scheduledFor.atZone(kyiv).toLocalTime, LocalTime.of(4, 30))
@@ -145,7 +153,8 @@ class EvaluatorSuite extends munit.FunSuite:
 
   test("G9.8: an interval rule reminds only on its active days"):
     val revision = ScheduleRevision(Rule.IntervalFixedStart(hm("08:00"), 240, 3, List(Weekday.Sat)), kyiv)
-    val week = Evaluator.occurrences(revision, Instant.parse("2026-06-15T00:00:00Z"), Instant.parse("2026-06-22T00:00:00Z"))
+    val week =
+      Evaluator.occurrences(revision, Instant.parse("2026-06-15T00:00:00Z"), Instant.parse("2026-06-22T00:00:00Z"))
     assertEquals(week.map(_.localDate).distinct, List(LocalDate.of(2026, 6, 20)))
     assertEquals(week.size, 3)
 
@@ -157,7 +166,11 @@ class EvaluatorSuite extends munit.FunSuite:
     )
     rules.foreach { rule =>
       assertEquals(
-        Evaluator.occurrences(ScheduleRevision(rule, kyiv), Instant.parse("2026-06-15T00:00:00Z"), Instant.parse("2026-06-22T00:00:00Z")),
+        Evaluator.occurrences(
+          ScheduleRevision(rule, kyiv),
+          Instant.parse("2026-06-15T00:00:00Z"),
+          Instant.parse("2026-06-22T00:00:00Z")
+        ),
         Nil,
         clue(rule)
       )

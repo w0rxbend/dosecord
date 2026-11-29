@@ -31,8 +31,8 @@ import java.util.UUID
 
 /** docs/PERFORMANCE.md, API latency under a seeded 90-day account: the module's routes on the real Netty interpreter
   * and Testcontainers Postgres (the [[ApiSuite]] harness), after 90 days of two doses, six water entries, three meals,
-  * a mood check-in and a night each day, all written through the production services; the rollup worker drained.
-  * Run: `./mill api.test.runMain dosegram.api.apiLatencyProbe [samples]`.
+  * a mood check-in and a night each day, all written through the production services; the rollup worker drained. Run:
+  * `./mill api.test.runMain dosegram.api.apiLatencyProbe [samples]`.
   */
 abstract class ApiLatencyRig extends ApiSuite:
 
@@ -55,8 +55,12 @@ abstract class ApiLatencyRig extends ApiSuite:
     val account = accountWithoutConsent(zone.getId)
     val id = account.accountId
     ConsentPurpose.values.foreach: purpose =>
-      tracking.consents.grant(id, purpose, ConsentNotice(1, "seeded for the probe", "en"),
-        ConsentTaps(clock.now(), clock.now()))
+      tracking.consents.grant(
+        id,
+        purpose,
+        ConsentNotice(1, "seeded for the probe", "en"),
+        ConsentTaps(clock.now(), clock.now())
+      )
     val rule = Rule.FixedTimes(List(SlotGroup(Weekday.values.toList, List(HhMm.unsafe("08:00"), HhMm.unsafe("20:00")))))
     val schedule = fixtures.schedule(clock, id, "Probe medication", rule, zone).scheduleId
     (0 to days).foreach: offset =>
@@ -64,8 +68,12 @@ abstract class ApiLatencyRig extends ApiSuite:
       val isToday = date == end
       at(date, 7, 30)
       val night = tracking.sleeps.enter(
-        EnterSleep(SleepInput(id, EntrySource.MiniApp, key), SleepKind.Main,
-          date.minusDays(1).atTime(23, 10).toInstant(ZoneOffset.UTC), date.atTime(7, 5).toInstant(ZoneOffset.UTC))
+        EnterSleep(
+          SleepInput(id, EntrySource.MiniApp, key),
+          SleepKind.Main,
+          date.minusDays(1).atTime(23, 10).toInstant(ZoneOffset.UTC),
+          date.atTime(7, 5).toInstant(ZoneOffset.UTC)
+        )
       )
       require(night.isRight, night.toString)
       List((MealType.Breakfast, 8), (MealType.Lunch, 13), (MealType.Dinner, 19))
@@ -74,22 +82,31 @@ abstract class ApiLatencyRig extends ApiSuite:
           at(date, hour, 0)
           val words = MealText.of(s"probe words $offset").toOption.flatten
           val logged = uow.transactionAs(id)(tx =>
-            tracking.nutritionService.log(tx, LogMeal(id, MealInput(meal, words, None), EntrySource.MiniApp, key)))
+            tracking.nutritionService.log(tx, LogMeal(id, MealInput(meal, words, None), EntrySource.MiniApp, key))
+          )
           require(logged.isRight, logged.toString)
       (9 to (if isToday then 9 else 14)).foreach: hour =>
         at(date, hour, 15)
         val water = WaterAmount.ofMillilitres(250).toOption.get
         require(tracking.water.log(LogWater(id, water, EntryDay.Today, EntrySource.MiniApp, key)).isRight)
       at(date, if isToday then 9 else 21, 30)
-      require(tracking.moods.checkIn(
-        CheckIn(id, Valence.of(1 + offset % 5).get, None, Nil, EntryDay.Today, EntrySource.MiniApp, key)).isRight)
+      require(
+        tracking.moods
+          .checkIn(CheckIn(id, Valence.of(1 + offset % 5).get, None, Nil, EntryDay.Today, EntrySource.MiniApp, key))
+          .isRight
+      )
       if offset >= 2 then
         List(("am", 8), ("pm", 20)).foreach: (slot, hour) =>
           val status =
             if isToday then OccurrenceStatus.Pending
             else if offset % 7 == 0 && slot == "pm" then OccurrenceStatus.Skipped
             else OccurrenceStatus.Taken
-          fixtures.occurrenceAt(schedule, date.atTime(hour, 0).toInstant(ZoneOffset.UTC), s"probe-$offset-$slot", status)
+          fixtures.occurrenceAt(
+            schedule,
+            date.atTime(hour, 0).toInstant(ZoneOffset.UTC),
+            s"probe-$offset-$slot",
+            status
+          )
     at(end, 9, 45)
     while tracking.rollups.drain(500) > 0 do ()
     TelegramAccountRef(account, end)
@@ -110,8 +127,10 @@ abstract class ApiLatencyRig extends ApiSuite:
       println(f"seeded a $days-day account in ${(System.nanoTime() - started) / 1e9}%.1f s")
       val token = login(ref.account)
       val month = ref.today.toString.take(7)
-      val counts = List("dose_occurrences", "hydration_entries", "meals", "mood_checkins", "sleep_episodes",
-        "daily_rollups").map(table => s"$table ${rowsOf(table)}")
+      val counts =
+        List("dose_occurrences", "hydration_entries", "meals", "mood_checkins", "sleep_episodes", "daily_rollups").map(
+          table => s"$table ${rowsOf(table)}"
+        )
       println(s"rows: ${counts.mkString(", ")}")
       val statements = List.newBuilder[String]
       def probe(label: String, path: String): Timings =

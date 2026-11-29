@@ -16,9 +16,9 @@ import java.nio.file.Path
 import scala.io.Source
 import scala.util.Using
 
-/** The golden files of the render module (research brief 04 section 12, layers 1 and 5): the exact SVG of every
-  * fixture in its light, dark and discreet variant, the text equivalent of every fixture at the named and the discreet
-  * level, all 36 blob states in both themes (VA-BL-08), and the generated stylesheet. Files live at
+/** The golden files of the render module (research brief 04 section 12, layers 1 and 5): the exact SVG of every fixture
+  * in its light, dark and discreet variant, the text equivalent of every fixture at the named and the discreet level,
+  * all 36 blob states in both themes (VA-BL-08), and the generated stylesheet. Files live at
   * `report-renderer/test/resources/goldens`; regenerate with
   * `./mill report-renderer.test.runMain dosegram.render.renderGoldenGenerate` and review the diff.
   */
@@ -26,7 +26,11 @@ object RenderGoldens:
   val ResourceDir = "report-renderer/test/resources/goldens"
 
   val Variants: Vector[(String, Theme, Privacy)] =
-    Vector(("light", Theme.Light, Privacy.Named), ("dark", Theme.Dark, Privacy.Named), ("discreet", Theme.Dark, Privacy.Discreet))
+    Vector(
+      ("light", Theme.Light, Privacy.Named),
+      ("dark", Theme.Dark, Privacy.Named),
+      ("discreet", Theme.Dark, Privacy.Discreet)
+    )
 
   /** Every golden as its path under the golden directory and its expected content. */
   def expected: Vector[(String, String)] =
@@ -65,7 +69,9 @@ object RenderGoldens:
   private def blobScenes: Vector[(String, String)] =
     for
       theme <- Theme.values.toVector
-      (id, mood) <- MoodState.all.map(state => state.id -> Some(MoodReading(state, isEnergyGiven = true))) :+ (MoodState.NoEntryId -> None)
+      (id, mood) <- MoodState.all.map(state =>
+        state.id -> Some(MoodReading(state, isEnergyGiven = true))
+      ) :+ (MoodState.NoEntryId -> None)
     yield
       val card = MoodCard.render(mood, Samples.context(theme, Privacy.Named))
       s"blob/${theme.toString.toLowerCase}/$id.svg" -> SvgEmitter.emit(card.scene)

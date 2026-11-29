@@ -16,10 +16,12 @@ class OwnedSequencesPgSuite extends PgSuite:
     finally st.close()
 
   private def nextSeq(conn: Connection): Long =
-    val rs = conn.createStatement().executeQuery(
-      """INSERT INTO domain_events (id, type, source, occurred_at, data)
+    val rs = conn
+      .createStatement()
+      .executeQuery(
+        """INSERT INTO domain_events (id, type, source, occurred_at, data)
          VALUES (gen_random_uuid(), 'probe.v1', 'test', now(), '{}') RETURNING seq"""
-    )
+      )
     rs.next()
     rs.getLong(1)
 

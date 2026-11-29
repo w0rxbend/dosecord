@@ -52,6 +52,9 @@ trait InventoryRepository:
 /** A schedule paused until a date (R-REG-5). */
 final case class PausedSchedule(scheduleId: UUID, accountId: UUID, resumeOn: LocalDate)
 
+/** A schedule whose end date has come and whose last occurrence has resolved (PRODUCT_SPEC R-SCH-4). */
+final case class FinishedCourse(scheduleId: UUID, accountId: UUID, medicationId: UUID, endDate: LocalDate)
+
 /** `medication_schedules.resume_on` and `end_date` (V8; R-REG-5, R-SCH-4). */
 trait SchedulePauseRepository:
   def setResumeOn(scheduleId: UUID, resumeOn: Option[LocalDate], now: Instant): Unit
@@ -60,7 +63,16 @@ trait SchedulePauseRepository:
   /** Paused schedules whose resume date has begun in their own zone at `now` (`FOR UPDATE SKIP LOCKED`). */
   def dueResumes(now: Instant, limit: Int): List[PausedSchedule]
 
+  /** Moves the last date; a moved date may finish again, so the course-finished mark is cleared with it. */
   def setEndDate(scheduleId: UUID, endDate: Option[LocalDate], now: Instant): Unit
+
+  /** The active schedules of accounts with the medication consent whose end date is today or earlier in their zone,
+    * with no open occurrence up to it, and no course-finished notice yet (R-SCH-4); locked for this transaction.
+    */
+  def finishedCourses(now: Instant, limit: Int): List[FinishedCourse]
+
+  /** Records that the course-finished notice of the schedule was queued, so it is sent once. */
+  def markFinishedNotice(scheduleId: UUID, at: Instant): Unit
 
 /** The repositories of the medication-depth track on one transaction (ARCHITECTURE section 10.17 rule 6). */
 trait MedicationDepthRepositories:

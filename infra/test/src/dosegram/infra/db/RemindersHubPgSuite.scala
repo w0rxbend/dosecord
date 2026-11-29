@@ -72,16 +72,25 @@ class RemindersHubPgSuite extends PgSuite:
     (reply.replace.toList ++ reply.followUps).flatMap(_.body).map(_.toString).mkString("\n")
 
   private def labels(reply: Reply): List[String] =
-    (reply.replace.toList ++ reply.followUps).flatMap(_.blocks).flatMap:
-      case Block.Choices(set) => set.choices.map(_.label)
-      case _                  => Nil
+    (reply.replace.toList ++ reply.followUps)
+      .flatMap(_.blocks)
+      .flatMap:
+        case Block.Choices(set) => set.choices.map(_.label)
+        case _                  => Nil
 
   test("the hub lists every prompt kind as off, the medication line and the day, with a button per kind"):
     val rig = Rig()
     val hub = rig.command("/reminders")
     val shown = text(hub)
-    List("Water: off", "Mood: off", "Bedtime: off", "Morning: off", "Medication: no schedules", "Mon to Fri 09:00-18:00",
-      "22:00-07:00").foreach(line => assert(shown.contains(line), s"'$line' in $shown"))
+    List(
+      "Water: off",
+      "Mood: off",
+      "Bedtime: off",
+      "Morning: off",
+      "Medication: no schedules",
+      "Mon to Fri 09:00-18:00",
+      "22:00-07:00"
+    ).foreach(line => assert(shown.contains(line), s"'$line' in $shown"))
     assertEquals(labels(hub).take(4), List("Water", "Mood", "Bedtime", "Morning"))
 
   test("a preset is previewed before it is saved, then listed with its name and next time"):
@@ -117,7 +126,10 @@ class RemindersHubPgSuite extends PgSuite:
     val saved = rig.command("/reminders work mon-thu 10:00-19:00")
     assert(text(saved).contains("Work: Mon to Thu 10:00-19:00"), text(saved))
     assert(text(rig.command("/reminders")).contains("next Mon 10:30"))
-    assertEquals(rig.command("/reminders work mon-fri 18:00-09:00").toast, Some("Work hours must start before they end, on at least one day."))
+    assertEquals(
+      rig.command("/reminders work mon-fri 18:00-09:00").toast,
+      Some("Work hours must start before they end, on at least one day.")
+    )
 
   test("the anchors and the quiet hours are edited by command"):
     val rig = Rig()
@@ -160,5 +172,8 @@ class RemindersHubPgSuite extends PgSuite:
       principal = None,
       body = Inbound.InteractionSubmitted(ref, None)
     )
-    assertEquals(rig.uow.transaction(rig.handler.handle(event, principal, _)).toast, Some("This button no longer works. Open /today."))
+    assertEquals(
+      rig.uow.transaction(rig.handler.handle(event, principal, _)).toast,
+      Some("This button no longer works. Open /today.")
+    )
     assertEquals(rig.command("/water").toast, Some("inner"))

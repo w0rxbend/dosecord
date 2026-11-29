@@ -60,7 +60,8 @@ class RlsSuite extends PgSuite:
         else if notAccountOwned.contains(table) then Some(s"$table: listed as not account-owned but has an account")
         else if !(enabled && forced) then Some(s"$table: row-level security not enabled and forced")
         else if found != policies then Some(s"$table: policies ${found.toList.sorted}")
-        else if !tenant.exists(_.contains("dosegram_current_account()")) then Some(s"$table: tenant policy not on the claim")
+        else if !tenant.exists(_.contains("dosegram_current_account()")) then
+          Some(s"$table: tenant policy not on the claim")
         else None
 
   test("every account-owned table has forced row-level security and its four policies; the rest are listed"):
@@ -81,8 +82,8 @@ class RlsSuite extends PgSuite:
   test("no application role is a superuser, bypasses row-level security, may log in or owns a table (SEC-09)"):
     withConnection: conn =>
       given Connection = conn
-      given RowMapper[(String, Boolean, Boolean, Boolean, Long)] = rs =>
-        (rs.getString(1), rs.getBoolean(2), rs.getBoolean(3), rs.getBoolean(4), rs.getLong(5))
+      given RowMapper[(String, Boolean, Boolean, Boolean, Long)] =
+        rs => (rs.getString(1), rs.getBoolean(2), rs.getBoolean(3), rs.getBoolean(4), rs.getLong(5))
       val roles = sql"""SELECT r.rolname, r.rolsuper, r.rolbypassrls, r.rolcanlogin,
                                (SELECT count(*) FROM pg_class c WHERE c.relowner = r.oid)
                         FROM pg_roles r
@@ -173,8 +174,12 @@ class RlsSuite extends PgSuite:
       Flyway.configure().dataSource(ds).target("13").load().migrate()
       val (a, b) = withConnectionOf(ds)(seedAtV13)
       val result = SchemaUpgrade.run(ds, DataKeys.development, _ => ())
-      assertEquals((result.migrationsExecuted, result.schemaVersion), (6, "19"))
-      assertEquals(withConnectionOf(ds)(c => countOf(c, "SELECT count(*) FROM hydration_entries")), 2L, "the owner sees all")
+      assertEquals((result.migrationsExecuted, result.schemaVersion), (7, "21"))
+      assertEquals(
+        withConnectionOf(ds)(c => countOf(c, "SELECT count(*) FROM hydration_entries")),
+        2L,
+        "the owner sees all"
+      )
       assertServing(PgUnitOfWork(ds, MutableClock(at), DataKeys.development), a, b)
     finally ds.close()
 
@@ -195,7 +200,11 @@ class RlsSuite extends PgSuite:
         SchemaUpgrade.run(ds, DataKeys.development, _ => ())
         withConnectionOf(ds): conn =>
           assertEquals(RowSecurity.missingGrant(conn), None, "V14 made the owner a member of the serving roles")
-          assertEquals(countOf(conn, "SELECT count(*) FROM hydration_entries"), 2L, "the owner's start-up stages see all")
+          assertEquals(
+            countOf(conn, "SELECT count(*) FROM hydration_entries"),
+            2L,
+            "the owner's start-up stages see all"
+          )
           assertEquals(countOf(conn, "SELECT count(*) FROM inbound_events"), 1L)
         assertServing(PgUnitOfWork(ds, MutableClock(at), DataKeys.development), a, b)
       finally ds.close()

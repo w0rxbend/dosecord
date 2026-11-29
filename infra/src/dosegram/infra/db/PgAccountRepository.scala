@@ -3,6 +3,7 @@ package dosegram.infra.db
 import dosegram.contracts.AccountId
 import dosegram.contracts.IdentityId
 import dosegram.core.domain.QuietHours
+import dosegram.core.domain.Region
 import dosegram.core.ports.AccountRepository
 import dosegram.core.ports.AccountSettings
 import dosegram.core.ports.ImageTheme
@@ -62,6 +63,13 @@ final class PgAccountRepository(conn: Connection, reads: TransactionReads) exten
 
   override def setGamification(accountId: UUID, enabled: Boolean, now: Instant): Unit =
     sql"UPDATE users SET gamification_enabled = $enabled, updated_at = $now WHERE id = $accountId".execute()
+    ()
+
+  override def regionOf(accountId: UUID): Option[Region] =
+    sql"SELECT region FROM users WHERE id = $accountId AND region IS NOT NULL".queryOne[String]().flatMap(Region.ofCode)
+
+  override def recordRegion(accountId: UUID, region: Region, now: Instant): Unit =
+    sql"UPDATE users SET region = ${region.code}, updated_at = $now WHERE id = $accountId".execute()
     ()
 
 object PgAccountRepository:

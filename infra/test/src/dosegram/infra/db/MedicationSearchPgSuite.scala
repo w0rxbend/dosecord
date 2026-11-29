@@ -52,12 +52,21 @@ class MedicationSearchPgSuite extends PgSuite:
     // name_norm ordering, archived excluded:
     assertEquals(found.map(_.name), List("Vitamin D", "Vitamin K2"))
 
-    assertEquals(uow.transaction(_.medications.searchByNameNormPrefix(account, "vit", 1)).map(_.name), List("Vitamin D"))
-    assertEquals(uow.transaction(_.medications.searchByNameNormPrefix(other, "vit", 25)).map(_.name), List("Vitamin Elsewhere"))
+    assertEquals(
+      uow.transaction(_.medications.searchByNameNormPrefix(account, "vit", 1)).map(_.name),
+      List("Vitamin D")
+    )
+    assertEquals(
+      uow.transaction(_.medications.searchByNameNormPrefix(other, "vit", 25)).map(_.name),
+      List("Vitamin Elsewhere")
+    )
     assertEquals(uow.transaction(_.medications.searchByNameNormPrefix(account, "xyz", 25)), Nil)
 
     // LIKE wildcards stay literal: "100%" matches only a literal "100%" prefix, never "1000 IU".
-    assertEquals(uow.transaction(_.medications.searchByNameNormPrefix(account, "100%", 25)).map(_.name), List("100% Pure"))
+    assertEquals(
+      uow.transaction(_.medications.searchByNameNormPrefix(account, "100%", 25)).map(_.name),
+      List("100% Pure")
+    )
     assertEquals(
       uow.transaction(_.medications.searchByNameNormPrefix(account, "100", 25)).map(_.name),
       List("100% Pure", "1000 IU")

@@ -43,7 +43,11 @@ object ContactSheet:
   private val BlobTile = 180.0
 
   val Variants: Vector[(String, Theme, Privacy)] =
-    Vector(("light", Theme.Light, Privacy.Named), ("dark", Theme.Dark, Privacy.Named), ("discreet", Theme.Dark, Privacy.Discreet))
+    Vector(
+      ("light", Theme.Light, Privacy.Named),
+      ("dark", Theme.Dark, Privacy.Named),
+      ("discreet", Theme.Dark, Privacy.Discreet)
+    )
 
   /** Every fixture page in every variant, in fixture order; with the Ukrainian catalogue each name ends in `-uk`. */
   def entries(fixtures: Vector[Fixture], copy: ImageCopy = EnglishImageCopy): Vector[SheetEntry] =
@@ -52,7 +56,10 @@ object ContactSheet:
       fixture <- fixtures
       (variant, theme, privacy) <- Variants
       (card, page) <- fixture.render(Samples.context(theme, privacy, copy)).zipWithIndex
-    yield SheetEntry(s"${fixture.name.replace('/', '-')}-$variant${if page == 0 then "" else s"-p${page + 1}"}$suffix", card)
+    yield SheetEntry(
+      s"${fixture.name.replace('/', '-')}-$variant${if page == 0 then "" else s"-p${page + 1}"}$suffix",
+      card
+    )
 
   def sheet(entries: Vector[SheetEntry]): Scene =
     val tokens = Tokens.Dark
@@ -68,7 +75,15 @@ object ContactSheet:
       )
     }
     val size = Size(GapPx + Columns * pitchX, blobsTop + MoodState.ValenceLevels * BlobTile + GapPx)
-    Scene("sheet.contact", size, tokens.panel, tiles ++ blobGrid(Theme.Light, Point(GapPx, blobsTop)) ++ blobGrid(Theme.Dark, Point(GapPx + 6 * BlobTile, blobsTop)))
+    Scene(
+      "sheet.contact",
+      size,
+      tokens.panel,
+      tiles ++ blobGrid(Theme.Light, Point(GapPx, blobsTop)) ++ blobGrid(
+        Theme.Dark,
+        Point(GapPx + 6 * BlobTile, blobsTop)
+      )
+    )
 
   // Rows are valence V1 to V7, columns are energy E1 to E5: along a row only liveliness changes, along a column only
   // pleasantness (VISUALS section 4.5).
@@ -83,11 +98,12 @@ object ContactSheet:
     Node.Group(Placement(origin.x, origin.y, scale), backdrop +: scene.nodes)
 
 /** Writes every fixture as its own PNG and the overview sheet into the directory given as the first argument:
-  * `./mill report-renderer.resvg.test.runMain dosegram.render.resvg.renderContactSheet out/report-renderer/preview`.
-  * A second argument `uk` draws the Ukrainian catalogue; a third keeps only the fixtures whose name starts with it.
+  * `./mill report-renderer.resvg.test.runMain dosegram.render.resvg.renderContactSheet out/report-renderer/preview`. A
+  * second argument `uk` draws the Ukrainian catalogue; a third keeps only the fixtures whose name starts with it.
   */
 @main def renderContactSheet(outputDir: String, language: String = "en", prefix: String = ""): Unit =
-  val binary = ResvgBinary.locate.getOrElse(throw IllegalStateException("resvg is not on the PATH and DOSEGRAM_RESVG is not set"))
+  val binary =
+    ResvgBinary.locate.getOrElse(throw IllegalStateException("resvg is not on the PATH and DOSEGRAM_RESVG is not set"))
   val directory = Files.createDirectories(Path.of(outputDir))
   val renderer = CardRenderer(ResvgRasteriser(ResvgBinary.config(binary)))
   val copy = if language == "uk" then UkrainianImageCopy else EnglishImageCopy

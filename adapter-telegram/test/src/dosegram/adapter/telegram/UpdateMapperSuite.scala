@@ -89,7 +89,10 @@ class UpdateMapperSuite extends munit.FunSuite:
       )
 
   test("a command addressed to another bot is not for us"):
-    assertEquals(mapped("command-with-bot-suffix", withText("/today@some_other_bot")), Mapped.Ignore("command_for_another_bot"))
+    assertEquals(
+      mapped("command-with-bot-suffix", withText("/today@some_other_bot")),
+      Mapped.Ignore("command_for_another_bot")
+    )
 
   test("a command keeps its argument in the raw text"):
     assertEquals(body("command-with-argument"), Inbound.CommandInvoked("snooze", Map.empty, "/snooze 10"))
@@ -115,7 +118,10 @@ class UpdateMapperSuite extends munit.FunSuite:
     mapped("callback-query", _("callback_query")("data") = token) match
       case Mapped.Deliver(draft) =>
         val source = MessageHandle("telegram", "7001", "50")
-        assertEquals(draft.body, Inbound.InteractionSubmitted(CallbackRef(2, subject, 30L, slot = false, token), Some(source)))
+        assertEquals(
+          draft.body,
+          Inbound.InteractionSubmitted(CallbackRef(2, subject, 30L, slot = false, token), Some(source))
+        )
         assertEquals(draft.callback, Some(UpdateMapper.CallbackSource("4382bfdwdsb323b2d9", Some(source))))
       case other => fail(other.toString)
 

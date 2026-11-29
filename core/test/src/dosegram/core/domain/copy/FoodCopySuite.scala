@@ -64,4 +64,7 @@ class FoodCopySuite extends munit.FunSuite:
     assertEquals(period.meals, twoBreakfasts(date).mainMeals)
     assertEquals(FoodCopy.statsPeriod(period), Some("Food: 2 meals logged · Breakfast 1, Lunch 0, Dinner 1 of 7 days"))
     val snackOnly = MealStats.period(Map(date -> MealDay(0, 0, 0, 1)), DateRange.endingOn(date, 7))
-    assertEquals(FoodCopy.statsPeriod(snackOnly), Some("Food: 1 snack logged · Breakfast 0, Lunch 0, Dinner 0 of 7 days"))
+    assertEquals(
+      FoodCopy.statsPeriod(snackOnly),
+      Some("Food: 1 snack logged · Breakfast 0, Lunch 0, Dinner 0 of 7 days")
+    )

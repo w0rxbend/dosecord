@@ -8,7 +8,8 @@ import com.dimafeng.testcontainers.munit.TestContainerForAll
 import com.zaxxer.hikari.HikariDataSource
 import org.testcontainers.utility.DockerImageName
 
-/** Testcontainers Postgres 18 harness: one container per suite, migrated to head in `beforeAll` unless the suite opts out.
+/** Testcontainers Postgres 18 harness: one container per suite, migrated to head in `beforeAll` unless the suite opts
+  * out.
   */
 trait PgSuite extends munit.FunSuite, TestContainerForAll:
 

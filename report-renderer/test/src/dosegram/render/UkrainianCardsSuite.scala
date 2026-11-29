@@ -46,13 +46,18 @@ class UkrainianCardsSuite extends munit.FunSuite:
     }
 
   test("every Ukrainian document stays inside SVG profile 1"):
-    everyVariant.foreach((name, card, _) => assertEquals(SvgProfile.violations(SvgEmitter.emit(card.scene)), Vector.empty, name))
+    everyVariant.foreach((name, card, _) =>
+      assertEquals(SvgProfile.violations(SvgEmitter.emit(card.scene)), Vector.empty, name)
+    )
 
   test("every number drawn as a value also appears in the Ukrainian text equivalent (VA-PR-01)"):
     everyVariant.foreach { (name, card, _) =>
       val spoken = Numbers.findAllIn(card.text.full).toSet
-      val drawn = Node.flatten(card.scene.nodes).collect { case text: Node.Text if text.kind == TextKind.Value => text.content }
-      drawn.flatMap(Numbers.findAllIn).foreach(number => assert(spoken(number), s"$name draws $number, which '${card.text.full}' lacks"))
+      val drawn =
+        Node.flatten(card.scene.nodes).collect { case text: Node.Text if text.kind == TextKind.Value => text.content }
+      drawn
+        .flatMap(Numbers.findAllIn)
+        .foreach(number => assert(spoken(number), s"$name draws $number, which '${card.text.full}' lacks"))
     }
 
   test("every personal Ukrainian card carries the Ukrainian non-advice footer (VA-LA-02)"):

@@ -69,12 +69,14 @@ class FakeAdapterSuite extends munit.FunSuite:
     val perThread = 2000
     val start = java.util.concurrent.CountDownLatch(1)
     val workers = (1 to threads).map: t =>
-      Thread.ofVirtual().start: () =>
-        start.await()
-        (1 to perThread).foreach: i =>
-          val handle = adapter.send(ChatRef("telegram", s"dm:u$t"), rendered, s"k$t-$i")
-          if i % 2 == 0 then adapter.edit(handle, rendered)
-          if i % 4 == 0 then adapter.delete(handle)
+      Thread
+        .ofVirtual()
+        .start: () =>
+          start.await()
+          (1 to perThread).foreach: i =>
+            val handle = adapter.send(ChatRef("telegram", s"dm:u$t"), rendered, s"k$t-$i")
+            if i % 2 == 0 then adapter.edit(handle, rendered)
+            if i % 4 == 0 then adapter.delete(handle)
     start.countDown()
     workers.foreach(_.join(java.time.Duration.ofSeconds(20)))
     assert(workers.forall(!_.isAlive), "a worker hung inside the adapter")

@@ -9,8 +9,8 @@ import upickle.default.write
 
 import ScheduleGens.given
 
-/** ROADMAP M1.1 acceptance: any valid policy (and every other M1.1 domain type) round-trips through upickle —
-  * `rule`, `reminder_policy` and `quiet_hours` are persisted as jsonb (DESIGN.md sections 7.1 and 8).
+/** ROADMAP M1.1 acceptance: any valid policy (and every other M1.1 domain type) round-trips through upickle — `rule`,
+  * `reminder_policy` and `quiet_hours` are persisted as jsonb (DESIGN.md sections 7.1 and 8).
   */
 class ScheduleRoundTripSuite extends munit.ScalaCheckSuite:
 

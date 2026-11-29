@@ -3,6 +3,7 @@ package dosegram.core.ports
 import dosegram.contracts.AccountId
 import dosegram.contracts.IdentityId
 import dosegram.core.domain.QuietHours
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.Lang
 
 import java.time.Instant
@@ -66,6 +67,14 @@ trait AccountRepository:
   def gamificationOf(accountId: UUID): Boolean
 
   def setGamification(accountId: UUID, enabled: Boolean, now: Instant): Unit
+
+  /** The region the user declared at onboarding (PRODUCT_SPEC R-IDC-4); `None` for an account created before it was
+    * asked (ROADMAP G2.8, migration V21).
+    */
+  def regionOf(accountId: UUID): Option[Region]
+
+  /** Stores the declared region; written with the account at onboarding, before its first consent event. */
+  def recordRegion(accountId: UUID, region: Region, now: Instant): Unit
 
   /** The language a message for the account is written in, when no inbound event of its own carries one. */
   def languageOf(accountId: UUID): Lang = settingsOf(accountId).fold(Lang.En)(_.lang)

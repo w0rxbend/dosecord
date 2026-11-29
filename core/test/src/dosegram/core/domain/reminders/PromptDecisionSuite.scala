@@ -72,7 +72,11 @@ class PromptDecisionSuite extends munit.FunSuite:
     assertEquals(PromptDecision.decide(report), suppress(SuppressReason.Bedtime))
     val longAgo = input().copy(bedtimeSince = Some(at("10:30").minus(PromptDecision.BedtimeHold)))
     assertEquals(PromptDecision.decide(longAgo), send)
-    assertEquals(PromptDecision.decide(input().copy(bedtimeSince = Some(at("11:00")))), send, "a later tap is not open yet")
+    assertEquals(
+      PromptDecision.decide(input().copy(bedtimeSince = Some(at("11:00")))),
+      send,
+      "a later tap is not open yet"
+    )
 
   test("the morning touchpoint is not held by bedtime mode: its I'm up ends it"):
     val morning = input().copy(
@@ -90,10 +94,15 @@ class PromptDecisionSuite extends munit.FunSuite:
     val morning = input().copy(kind = PromptKind.SleepMorning, plan = plan, ownCap = false, recentSince = since)
     val upAtSix = morning.copy(progress = DomainProgress(Some(at("06:00")), 0, None))
     assertEquals(PromptDecision.decide(upAtSix), suppress(SuppressReason.RecentEntry))
-    assertEquals(PromptExpiry.recentSince(PromptKind.Water, preset.plan, tenThirty), PromptExpiry.recentSince(preset.plan, tenThirty))
+    assertEquals(
+      PromptExpiry.recentSince(PromptKind.Water, preset.plan, tenThirty),
+      PromptExpiry.recentSince(preset.plan, tenThirty)
+    )
 
   test("a plan with its own cap stops at its slot count; a budgeted plan at the shared budget"):
-    val full = (1 to slots.size).toList.map(i => DecidedPrompt(at("09:00").minusSeconds(i.toLong), PromptStatus.Answered, None, None))
+    val full = (1 to slots.size).toList.map(i =>
+      DecidedPrompt(at("09:00").minusSeconds(i.toLong), PromptStatus.Answered, None, None)
+    )
     assertEquals(PromptDecision.decide(input().copy(today = full)), suppress(SuppressReason.Budget))
     val budgeted = input().copy(ownCap = false, sharedSentToday = 4)
     assertEquals(PromptDecision.decide(budgeted), suppress(SuppressReason.Budget))

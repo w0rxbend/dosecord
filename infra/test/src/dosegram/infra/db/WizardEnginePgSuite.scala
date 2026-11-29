@@ -15,8 +15,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 import scala.language.implicitConversions
 
-/** M0.12b acceptance on Testcontainers Postgres 18: restart resume with `last_prompt` re-send, the stale `step_seq`
-  * tap through the full mediator stack, `updated_at` advancing on every step, the sweeper grace/abort lifecycle, the
+/** M0.12b acceptance on Testcontainers Postgres 18: restart resume with `last_prompt` re-send, the stale `step_seq` tap
+  * through the full mediator stack, `updated_at` advancing on every step, the sweeper grace/abort lifecycle, the
   * FormRunner on the text-only console profile, and the direct-token bypass (ROADMAP M0.12b).
   */
 class WizardEnginePgSuite extends PgSuite:
@@ -173,7 +173,9 @@ class WizardEnginePgSuite extends PgSuite:
   private def tap(wire: String): InboundEvent =
     val payload = codec.decode(wire).toOption.get
     event(
-      Inbound.InteractionSubmitted(CallbackRef(payload.action.id, payload.subject, payload.value, payload.mode == CallbackMode.Slot, wire), None
+      Inbound.InteractionSubmitted(
+        CallbackRef(payload.action.id, payload.subject, payload.value, payload.mode == CallbackMode.Slot, wire),
+        None
       )
     )
 

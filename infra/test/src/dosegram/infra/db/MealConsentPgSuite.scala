@@ -27,15 +27,17 @@ class MealConsentPgSuite extends PgSuite:
     withConnection: conn =>
       given Connection = conn
       sql"""SELECT table_name FROM information_schema.tables
-            WHERE table_schema = 'public' AND table_type = 'BASE TABLE'""".query[String]().map: table =>
-        val st = conn.prepareStatement(s"SELECT count(*) FROM $table AS r WHERE r::text LIKE ?")
-        try
-          st.setString(1, s"%$needle%")
-          val rs = st.executeQuery()
-          rs.next()
-          rs.getInt(1)
-        finally st.close()
-      .sum
+            WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"""
+        .query[String]()
+        .map: table =>
+          val st = conn.prepareStatement(s"SELECT count(*) FROM $table AS r WHERE r::text LIKE ?")
+          try
+            st.setString(1, s"%$needle%")
+            val rs = st.executeQuery()
+            rs.next()
+            rs.getInt(1)
+          finally st.close()
+        .sum
 
   private def heldRows(account: UUID): Int =
     withConnection: conn =>

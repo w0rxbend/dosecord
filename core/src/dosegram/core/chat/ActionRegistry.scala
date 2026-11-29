@@ -118,7 +118,12 @@ object ActionRegistry:
     // The shareable card from /stats (VISUALS IMG-17): the picker on the account; a fact on the account, its value the
     // fact's code plus 16 once discreet mode was confirmed (see ShareChat).
     ActionEntry(369, "stats.share", requiresSession = false),
-    ActionEntry(370, "stats.share_send", requiresSession = false)
+    ActionEntry(370, "stats.share_send", requiresSession = false),
+    // Course finished (500 to 529; PRODUCT_SPEC R-SCH-4, ROADMAP G9.12): direct mode on the medication. `course.extend`
+    // carries the days to add from today (0 opens the choice); `course.open_ended` removes the end date.
+    ActionEntry(500, "course.archive", requiresSession = false),
+    ActionEntry(501, "course.extend", requiresSession = false),
+    ActionEntry(502, "course.open_ended", requiresSession = false)
   )
 
   require(entries.forall(e => e.id >= 0 && e.id <= 0xffff), "action ids are UInt16")

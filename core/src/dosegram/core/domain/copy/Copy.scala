@@ -45,5 +45,6 @@ object Copy:
       ImportCopy.entries ++
       PrivacyCopy.entries ++
       GamificationCopy.entries ++
-      ShareCopy.entries
+      ShareCopy.entries ++
+      OnboardingCopy.entries
 end Copy

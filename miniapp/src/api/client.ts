@@ -190,6 +190,11 @@ export interface ApiClient {
   schedule(id: string): Promise<Schedule>;
   /** An edit is a new revision on `revision`, the one the screen loaded (API-17). */
   reviseSchedule(id: string, draft: ScheduleDraft, revision: number): Promise<Schedule>;
+  /** Pause until a date, or resume, on the medication `version` read (ROADMAP G9.12, PRODUCT_SPEC R-REG-5). */
+  pauseMedication(id: string, resumeOn: LocalDate, version: number): Promise<Medication>;
+  resumeMedication(id: string, version: number): Promise<Medication>;
+  /** "Course ends on" (R-SCH-4): the schedule's last date, on the `revision` read; the schedule stays on until then. */
+  setCourseEnd(scheduleId: string, endDate: LocalDate, revision: number): Promise<Schedule>;
 
   // inventory (ROADMAP G9.10): null when the user keeps no count for the medication.
   inventory(medicationId: string): Promise<InventoryView | null>;

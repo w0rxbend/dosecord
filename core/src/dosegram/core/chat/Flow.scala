@@ -7,6 +7,7 @@ import dosegram.contracts.Reply
 import dosegram.contracts.RichText
 import dosegram.core.ports.Tx
 
+import java.time.Duration
 import java.util.UUID
 
 /** The declarative wizard model of DESIGN.md section 4.6: a `Flow` is a map of steps, each step renders a prompt from
@@ -41,6 +42,11 @@ enum StepTransition:
     * like the global `/cancel`, so a mid-flow exit never writes rows.
     */
   case Abort
+
+  /** The flow ends here with `message` (onboarding's "I am under 18" and a region that is not served, BOT_UX
+    * BUX-ONB-04): the engine deletes the session at once, as for [[Abort]], and the card says what happened.
+    */
+  case Stop(message: String)
 
 /** What kind of input a step takes. The engine renders the prompt controls from this and routes inputs accordingly. */
 enum StepKind:
@@ -103,7 +109,11 @@ final case class Flow(
     firstStep: String,
     steps: Map[String, Step],
     /** The closing reply for `StepTransition.Complete`, built from the final session data. */
-    onComplete: (Map[String, String], FlowContext) => Reply
+    onComplete: (Map[String, String], FlowContext) => Reply,
+    /** How long a session of this flow may sit without a step before the "Still there?" prompt; the engine's default
+      * when absent. Onboarding keeps its set-up session for 24 hours in all (BOT_UX section 5.3 step W).
+      */
+    idleAfter: Option[Duration] = None
 ):
   require(steps.contains(firstStep), s"flow '$id' first step '$firstStep' is not a step")
   require(steps.keySet.forall(k => !k.startsWith("_")), s"flow '$id' step ids must not start with '_'")

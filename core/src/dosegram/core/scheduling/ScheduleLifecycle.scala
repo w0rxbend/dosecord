@@ -292,6 +292,15 @@ final class ScheduleLifecycle(uow: UnitOfWork, clock: Clock):
       )
     }
 
+  /** "Course ends on" (R-SCH-4): the last date moves, or goes with `None`; an active schedule takes a revision of its
+    * own rule, which cancels the pending doses after the date and re-creates those before it (ADR-004). The chat's
+    * "Extend" and the API's end date share it.
+    */
+  def setEndDateInTx(tx: Tx, scheduleId: UUID, endDate: Option[LocalDate], now: Instant): Unit =
+    tx.medicationDepth.pauses.setEndDate(scheduleId, endDate, now)
+    if tx.schedules.get(scheduleId).exists(_.status == ScheduleStatus.Active) then
+      tx.revisions.latest(scheduleId).foreach(latest => editInTx(tx, scheduleId, latest.rule, None, None, now))
+
   /** A timezone change as a revision (R10): same rule and policy, new zone. With the default `effective_from` the
     * next-local-midnight rule applies; rows the new revision cannot reach before it governs are kept and flagged
     * (`RevisionOutcome.keptForQuestion`, the eastward-move case of DESIGN.md section 7.1).

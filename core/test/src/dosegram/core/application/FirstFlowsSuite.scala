@@ -1,9 +1,9 @@
 package dosegram.core.application
 
+import dosegram.core.domain.copy.OnboardingCopy
 import dosegram.contracts.*
 import dosegram.core.chat.*
 import dosegram.core.chat.MediatorFakes.*
-import dosegram.core.domain.copy.ConsentCopy
 import dosegram.core.domain.copy.HelpCopy
 import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.Lang
@@ -17,9 +17,9 @@ import scala.io.Source
 import scala.util.Using
 
 /** M0.12d acceptance on `FakeAdapter(CapabilityProfiles.Console)` over the in-memory ports: the `/start` create flow
-  * (timezone pick, invalid zone, confirm), `/help` from the registry, the refusal of `/mood`, and the
-  * already-linked refusal — one transcript golden plus row-level assertions on the in-memory stores. The Postgres half
-  * is `infra`'s `FirstFlowsPgSuite`; the real-console half is `adapter-console`'s `ConsoleFirstFlowsSuite`.
+  * (timezone pick, invalid zone, confirm), `/help` from the registry, the refusal of `/mood`, and the already-linked
+  * refusal — one transcript golden plus row-level assertions on the in-memory stores. The Postgres half is `infra`'s
+  * `FirstFlowsPgSuite`; the real-console half is `adapter-console`'s `ConsoleFirstFlowsSuite`.
   */
 class FirstFlowsSuite extends munit.FunSuite:
 
@@ -58,7 +58,7 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       rig.line("/start")
-      (1 to 3).foreach(_ => rig.line("1")) // Medication, I agree, Confirm
+      List("1", "2", "1", "1", "1", "1").foreach(rig.line(_)) // 18+, Ukraine, Medication, I agree, Confirm, Show names
       rig.line("13")
       rig.line("1")
       val help = rig.line("/help")
@@ -70,16 +70,16 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       val out = rig.push(Inbound.ConversationStarted(None))
-      assert(out.exists(_.contains(ConsentCopy.notice.head)), s"the notice card: $out")
+      assert(out.exists(_.contains(OnboardingCopy.age.head)), s"the attestation card: $out")
       assertEquals(rig.uow.sessions.all.size, 1, "a create session started")
 
   test("a Ukrainian client onboards in Ukrainian and the account keeps the locale (BUX-LANG-01, BUX-LANG-02)"):
     ox.supervised:
       val rig = FirstFlowsRig()
       val notice = rig.push(Inbound.ConversationStarted(None), localeHint = Some("uk"))
-      val ukrainianNotice = Lang.within(Lang.Uk)(ConsentCopy.notice.head)
-      assert(notice.exists(_.contains(ukrainianNotice)), s"the Ukrainian notice card: $notice")
-      (1 to 3).foreach(_ => rig.line("1", localeHint = Some("uk"))) // Ліки, Погоджуюся, Підтвердити
+      val ukrainianAge = Lang.within(Lang.Uk)(OnboardingCopy.age.head)
+      assert(notice.exists(_.contains(ukrainianAge)), s"the Ukrainian first card: $notice")
+      List("1", "2", "1", "1", "1", "1").foreach(rig.line(_, localeHint = Some("uk"))) // 18+, Україна, Ліки, …
       rig.line("13", localeHint = Some("uk"))
       val done = rig.line("1", localeHint = Some("uk"))
       assert(done.exists(_.contains(Lang.within(Lang.Uk)(IdentityCopy.accountCreated))), s"got: $done")
@@ -93,8 +93,8 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       val notice = rig.push(Inbound.ConversationStarted(None), localeHint = Some("pt-BR"))
-      assert(notice.exists(_.contains(ConsentCopy.notice.head)), s"the English notice card: $notice")
-      (1 to 3).foreach(_ => rig.line("1"))
+      assert(notice.exists(_.contains(OnboardingCopy.age.head)), s"the English first card: $notice")
+      List("1", "2", "1", "1", "1", "1").foreach(rig.line(_))
       rig.line("13")
       rig.line("1")
       val account = rig.uow.accounts.all.head
@@ -105,7 +105,7 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       rig.line("/start")
-      (1 to 3).foreach(_ => rig.line("1")) // Medication, I agree, Confirm
+      List("1", "2", "1", "1", "1", "1").foreach(rig.line(_)) // 18+, Ukraine, Medication, I agree, Confirm, Show names
       rig.line("13")
       rig.line("1")
       assert(!CommandRegistry.all.exists(_.name == "mood"), "the registry lists no mood command")
@@ -198,9 +198,12 @@ private object FirstFlowsRig:
   /** The acceptance script: create with a wrong turn, the refused /mood, help, and the refused second create. */
   val Script: List[String] = List(
     "/start",
+    "1", // I am 18 or older
+    "2", // Ukraine
     "1", // Medication
     "1", // I agree
     "1", // Confirm
+    "1", // Show names
     "22", // Other — type your timezone
     "Mars/Olympus_Mons", // invalid zone: the picker is re-shown, no row written
     "13", // UTC+03:00 — Europe/Kyiv

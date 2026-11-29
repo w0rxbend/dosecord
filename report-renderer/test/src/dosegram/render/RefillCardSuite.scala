@@ -63,7 +63,10 @@ class RefillCardSuite extends munit.FunSuite:
       assertEquals(roles(card.scene.nodes).count(_ == "refill.threshold"), 0)
       val rules = LintRules(Tokens.of(theme).palette, Set(card.scene.background), TableTextMeasurer)
       assertEquals(SceneLint.violations(card.scene, rules), Vector.empty, theme.toString)
-      assertEquals(dosegram.render.svg.SvgProfile.violations(dosegram.render.svg.SvgEmitter.emit(card.scene)), Vector.empty)
+      assertEquals(
+        dosegram.render.svg.SvgProfile.violations(dosegram.render.svg.SvgEmitter.emit(card.scene)),
+        Vector.empty
+      )
 
   test("the Ukrainian catalogue draws every fixed word of the card in Ukrainian (ROADMAP G2.22)"):
     val ukrainian = data.copy(

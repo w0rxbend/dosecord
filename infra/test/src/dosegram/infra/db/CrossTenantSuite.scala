@@ -54,7 +54,9 @@ class CrossTenantSuite extends PgSuite:
         rig.line("/meds")
         rig.consent()
         val everyDay = Rule.FixedTimes(List(SlotGroup(Weekday.values.toList, List(HhMm.unsafe("09:00")))))
-        ScheduleLifecycle(rig.uow, clock).create(CreateSchedule(account, s"Med $user", everyDay, ZoneId.of("Europe/Kyiv")))
+        ScheduleLifecycle(rig.uow, clock).create(
+          CreateSchedule(account, s"Med $user", everyDay, ZoneId.of("Europe/Kyiv"))
+        )
         rig.line("/export")
         rig.tap("Export all your records", "Export my data")
         account
@@ -137,7 +139,11 @@ class CrossTenantSuite extends PgSuite:
           val visible = count(conn, s"SELECT count(*) FROM $table")
           assertEquals(visible, ownerCount(table, column, a), s"$table shows A exactly A's rows")
           assertEquals(count(conn, s"SELECT count(*) FROM $table WHERE $column = '$b'"), 0L, table)
-          assertEquals(attempt(conn, s"UPDATE $table SET $column = $column WHERE $column = '$b'").getOrElse(0), 0, table)
+          assertEquals(
+            attempt(conn, s"UPDATE $table SET $column = $column WHERE $column = '$b'").getOrElse(0),
+            0,
+            table
+          )
           assertEquals(attempt(conn, s"DELETE FROM $table WHERE $column = '$b'").getOrElse(0), 0, table)
           if visible > 0 && table != "users" then
             val moved = attempt(conn, s"UPDATE $table SET $column = '$b' WHERE $column = '$a'")
@@ -226,7 +232,10 @@ class CrossTenantSuite extends PgSuite:
     withConnection: conn =>
       given Connection = conn
       assertEquals(sql"SELECT timezone FROM users WHERE id = $b".queryOne[String](), Some("Europe/Kyiv"))
-      assertEquals(sql"SELECT count(*) FROM hydration_entries WHERE account_id = $b AND voided_at IS NULL".queryOne[Long](), Some(1L))
+      assertEquals(
+        sql"SELECT count(*) FROM hydration_entries WHERE account_id = $b AND voided_at IS NULL".queryOne[Long](),
+        Some(1L)
+      )
 
   test("a transaction bound to one account refuses to act for another"):
     val World(a, b) = world

@@ -273,3 +273,36 @@ describe('Medication editor leaving', () => {
     expect(harness.tg.mainButton.state.visible).toBe(false);
   });
 });
+
+// ROADMAP G9.12: pause with a date and "course ends on" in the app, the same state changes the chat makes.
+describe('Pause and course end', () => {
+  it('pauses until a later date, shows the date and resumes on request', async () => {
+    const harness = createHarness();
+    const { user } = await open(harness, 'med-a');
+    const pauseButton = (await screen.findByRole('button', { name: 'Pause' })) as HTMLButtonElement;
+    expect(pauseButton.disabled).toBe(true);
+
+    // 2026-11-12 is the harness's today: the same day is no later day, the next one is.
+    await user.type(screen.getByLabelText(/^Pause reminders until/), '2026-11-12');
+    expect(pauseButton.disabled).toBe(true);
+    await user.clear(screen.getByLabelText(/^Pause reminders until/));
+    await user.type(screen.getByLabelText(/^Pause reminders until/), '2026-11-20');
+    await user.click(pauseButton);
+
+    expect(await screen.findByText('Paused until 2026-11-20. Reminders come back that day.', { selector: 'p' })).toBeTruthy();
+    expect(await harness.api.schedule('sch-a')).toMatchObject({ status: 'paused', resumeOn: '2026-11-20' });
+    await user.click(screen.getByRole('button', { name: 'Resume now' }));
+    await waitFor(async () => expect((await harness.api.schedule('sch-a')).status).toBe('active'));
+    expect(harness.api.calls.filter((call) => call === 'medications/{id}/state-changes')).toHaveLength(2);
+  });
+
+  it('saves the last day of the course on the revision it read', async () => {
+    const harness = createHarness();
+    const { user } = await open(harness, 'med-a');
+    await user.type(await screen.findByLabelText(/^Course ends on/), '2026-11-30');
+    await user.click(screen.getByRole('button', { name: 'Save end date' }));
+
+    await waitFor(async () => expect((await harness.api.schedule('sch-a')).endDate).toBe('2026-11-30'));
+    expect(harness.toasts.current?.message).toBe('The course ends on 2026-11-30');
+  });
+});

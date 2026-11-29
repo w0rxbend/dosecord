@@ -15,7 +15,11 @@ class TelegramAdapterSuite extends munit.FunSuite:
 
   private def buttons(tokens: String*): RenderedControls =
     RenderedControls.Buttons(
-      List(tokens.toList.zipWithIndex.map((token, i) => RenderedChoice(i + 1, s"Choice ${i + 1}", ChoiceAction.Callback(token))))
+      List(
+        tokens.toList.zipWithIndex.map((token, i) =>
+          RenderedChoice(i + 1, s"Choice ${i + 1}", ChoiceAction.Callback(token))
+        )
+      )
     )
 
   private val photo = AttachmentRef(MediaKind.Photo, "asset-week", "image/png", "Seven days, five recorded.")
@@ -31,7 +35,11 @@ class TelegramAdapterSuite extends munit.FunSuite:
 
   test("a chat action the API refuses is logged by its kind and never fails the drawing"):
     val rig = TelegramRig().started()
-    rig.wire.replyNext("sendChatAction", 400, ujson.Obj("ok" -> false, "error_code" -> 400, "description" -> "Bad Request: chat not found"))
+    rig.wire.replyNext(
+      "sendChatAction",
+      400,
+      ujson.Obj("ok" -> false, "error_code" -> 400, "description" -> "Bad Request: chat not found")
+    )
     rig.adapter.showUploadingPhoto(chat)
     assert(rig.logs.exists(_.startsWith("telegram sendChatAction failed: ")), rig.logs)
     assert(!rig.logs.exists(_.contains("chat not found")), "the description is not logged")
@@ -134,7 +142,10 @@ class TelegramAdapterSuite extends munit.FunSuite:
     val rig = TelegramRig(TelegramRig.webhook.copy(access = AccessPolicy.Allowlist(Set(1L)))).started()
     assert(rig.ingest("message-text"))
     assertEquals(rig.events, Nil)
-    assertEquals(rig.messageCalls.map(call => (call.method, call.text("text"))), List(("sendMessage", Some(AdapterCopy.notAvailable))))
+    assertEquals(
+      rig.messageCalls.map(call => (call.method, call.text("text"))),
+      List(("sendMessage", Some(AdapterCopy.notAvailable)))
+    )
 
   test("a tap from a sender outside the allowlist is answered with the fixed reply and goes nowhere"):
     val rig = TelegramRig(TelegramRig.webhook.copy(access = AccessPolicy.Allowlist(Set(1L)))).started()
@@ -231,7 +242,8 @@ class TelegramAdapterSuite extends munit.FunSuite:
 
   test("a text message with buttons is one sendMessage with an inline keyboard; the handle is its message id"):
     val rig = TelegramRig().started()
-    val handle = rig.adapter.send(chat, text("Time for <b>Sample</b>.").copy(controls = List(buttons("dc:a", "dc:b"))), "k1")
+    val handle =
+      rig.adapter.send(chat, text("Time for <b>Sample</b>.").copy(controls = List(buttons("dc:a", "dc:b"))), "k1")
     assertEquals(handle, MessageHandle("telegram", "7001", "1"))
     val call = rig.messageCalls.last
     assertEquals(call.method, "sendMessage")
@@ -246,7 +258,11 @@ class TelegramAdapterSuite extends munit.FunSuite:
   test("several chunks are several messages; only the last carries the keyboard and names the handle"):
     val rig = TelegramRig().started()
     val handle =
-      rig.adapter.send(chat, RenderedMessage(chunks = List("one", "two", "three"), controls = List(buttons("dc:a"))), "k1")
+      rig.adapter.send(
+        chat,
+        RenderedMessage(chunks = List("one", "two", "three"), controls = List(buttons("dc:a"))),
+        "k1"
+      )
     assertEquals(rig.messageCalls.map(_.text("text")), List(Some("one"), Some("two"), Some("three")))
     assertEquals(rig.messageCalls.map(_.request.params.obj.contains("reply_markup")), List(false, false, true))
     assertEquals(handle.messageId, "3")
@@ -267,13 +283,17 @@ class TelegramAdapterSuite extends munit.FunSuite:
   test("a photo is uploaded once with its caption; the handle marks a media message and the file id is kept"):
     val rig = TelegramRig().started()
     rig.storeAsset("asset-week", Array[Byte](1, 2, 3))
-    val message = RenderedMessage(chunks = List("Your week"), controls = List(buttons("dc:a")), attachment = Some(photo))
+    val message =
+      RenderedMessage(chunks = List("Your week"), controls = List(buttons("dc:a")), attachment = Some(photo))
     val first = rig.adapter.send(chat, message, "k1")
     assertEquals(first.messageId, "m1")
     val upload = rig.messageCalls.last
     assertEquals(upload.method, "sendPhoto")
     assertEquals(upload.text("caption"), Some("Your week"))
-    assertEquals(upload.request.file.map(f => (f.fileName, f.mimeType, f.bytes.toList)), Some(("image.png", "image/png", List[Byte](1, 2, 3))))
+    assertEquals(
+      upload.request.file.map(f => (f.fileName, f.mimeType, f.bytes.toList)),
+      Some(("image.png", "image/png", List[Byte](1, 2, 3)))
+    )
     assert(upload.request.params.obj.contains("reply_markup"))
     assertEquals(rig.fileIds.get("asset-week", MediaKind.Photo), Some("fake-photo-1"))
 
@@ -310,7 +330,8 @@ class TelegramAdapterSuite extends munit.FunSuite:
   test("without the asset's bytes the text equivalent is sent in place of the image"):
     val rig = TelegramRig().started()
     val attachment = photo.copy(altText = "Doses <5 of 7> recorded & counted.")
-    val handle = rig.adapter.send(chat, RenderedMessage(chunks = List("Your week"), attachment = Some(attachment)), "k1")
+    val handle =
+      rig.adapter.send(chat, RenderedMessage(chunks = List("Your week"), attachment = Some(attachment)), "k1")
     val call = rig.messageCalls.last
     assertEquals(call.method, "sendMessage")
     assertEquals(call.text("text"), Some("[image: Doses &lt;5 of 7&gt; recorded &amp; counted.]\n\nYour week"))
@@ -382,7 +403,8 @@ class TelegramAdapterSuite extends munit.FunSuite:
   test("a document goes out with sendDocument under its file name"):
     val rig = TelegramRig().started()
     rig.storeAsset("asset-export", Array[Byte](7))
-    val document = AttachmentRef(MediaKind.Document, "asset-export", "text/csv", "Your records as a file.", Some("export.csv"))
+    val document =
+      AttachmentRef(MediaKind.Document, "asset-export", "text/csv", "Your records as a file.", Some("export.csv"))
     rig.adapter.send(chat, RenderedMessage(chunks = Nil, attachment = Some(document)), "k1")
     assertEquals(rig.messageCalls.last.method, "sendDocument")
     assertEquals(rig.messageCalls.last.request.file.map(_.fileName), Some("export.csv"))
@@ -397,18 +419,23 @@ class TelegramAdapterSuite extends munit.FunSuite:
 
   test("callback data over 64 bytes is refused before anything goes on the wire"):
     val rig = TelegramRig().started()
-    intercept[ChatError.Permanent](rig.adapter.send(chat, text("x").copy(controls = List(buttons("dc:" + "y" * 62))), "k1"))
+    intercept[ChatError.Permanent](
+      rig.adapter.send(chat, text("x").copy(controls = List(buttons("dc:" + "y" * 62))), "k1")
+    )
     assertEquals(rig.messageCalls, Nil)
 
   test("an app choice is a web_app button that opens the Mini App at its route"):
     val rig = TelegramRig().started()
-    val app = RenderedControls.Buttons(List(List(RenderedChoice(0, "Open app", ChoiceAction.OpenApp(AppRoute("today"))))))
+    val app =
+      RenderedControls.Buttons(List(List(RenderedChoice(0, "Open app", ChoiceAction.OpenApp(AppRoute("today"))))))
     rig.adapter.send(chat, text("Open the app.").copy(controls = List(app)), "k1")
     assertEquals(
       rig.messageCalls.last.request.params("reply_markup"),
       ujson.Obj(
         "inline_keyboard" -> ujson.Arr(
-          ujson.Arr(ujson.Obj("text" -> "Open app", "web_app" -> ujson.Obj("url" -> "https://app.example/?route=today")))
+          ujson.Arr(
+            ujson.Obj("text" -> "Open app", "web_app" -> ujson.Obj("url" -> "https://app.example/?route=today"))
+          )
         )
       )
     )
@@ -460,7 +487,10 @@ class TelegramAdapterSuite extends munit.FunSuite:
   test("an edit never carries an attachment"):
     val rig = TelegramRig().started()
     val error = intercept[ChatError.Unsupported]:
-      rig.adapter.edit(MessageHandle("telegram", "7001", "9"), RenderedMessage(chunks = List("x"), attachment = Some(photo)))
+      rig.adapter.edit(
+        MessageHandle("telegram", "7001", "9"),
+        RenderedMessage(chunks = List("x"), attachment = Some(photo))
+      )
     assertEquals(error.op, "editMedia")
     assertEquals(rig.messageCalls, Nil)
 
@@ -486,7 +516,10 @@ class TelegramAdapterSuite extends munit.FunSuite:
     val rig = TelegramRig().started()
     val flood = BotApiFixtures.error("flood-429")
     rig.wire.replyNext("sendMessage", flood.status, flood.body)
-    assertEquals(intercept[ChatError.RateLimited](rig.adapter.send(chat, text("one"), "k1")).retryAfter, Duration.ofSeconds(30))
+    assertEquals(
+      intercept[ChatError.RateLimited](rig.adapter.send(chat, text("one"), "k1")).retryAfter,
+      Duration.ofSeconds(30)
+    )
     assertEquals(rig.messageCalls.size, 1)
 
     rig.timer.advance(Duration.ofSeconds(10))
@@ -541,12 +574,19 @@ class TelegramAdapterSuite extends munit.FunSuite:
 
   test("registerCommands sets the command list of every private chat"):
     val rig = TelegramRig().started()
-    rig.adapter.registerCommands(List(CommandSpec("today", "Show today's doses."), CommandSpec("help", "Show this help.")))
-    assertEquals(rig.api.getMyCommands(), Right(List(BotCommand("today", "Show today's doses."), BotCommand("help", "Show this help."))))
+    rig.adapter.registerCommands(
+      List(CommandSpec("today", "Show today's doses."), CommandSpec("help", "Show this help."))
+    )
+    assertEquals(
+      rig.api.getMyCommands(),
+      Right(List(BotCommand("today", "Show today's doses."), BotCommand("help", "Show this help.")))
+    )
 
   test("registerCommands also registers the Ukrainian descriptions under language_code uk (BUX-LANG-04)"):
     val rig = TelegramRig().started()
-    rig.adapter.registerCommands(List(CommandSpec("today", "Show today's doses."), CommandSpec("help", "Show this help.")))
+    rig.adapter.registerCommands(
+      List(CommandSpec("today", "Show today's doses."), CommandSpec("help", "Show this help."))
+    )
     assertEquals(
       rig.api.getMyCommands(languageCode = Some("uk")),
       Right(
@@ -556,7 +596,10 @@ class TelegramAdapterSuite extends munit.FunSuite:
         )
       )
     )
-    assertEquals(rig.api.getMyCommands().map(_.map(_.description)), Right(List("Show today's doses.", "Show this help.")))
+    assertEquals(
+      rig.api.getMyCommands().map(_.map(_.description)),
+      Right(List("Show today's doses.", "Show this help."))
+    )
 
   test("renderText lowers rich text to Telegram HTML inside the text limit"):
     val rig = TelegramRig()

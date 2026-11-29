@@ -188,12 +188,15 @@ class InteractionRecoveryPgSuite extends PgSuite:
       ChatMediator(pgUow, Map("fake" -> adapter), codec, handler, later).push(inbound("uncertain-missing-event"))
       await(adapter.ops.count(_.isInstanceOf[VendorOp.Edit]) > replayCount)
     assertEquals(
-      OutboxDispatcher(pgUow, Map("fake" -> adapter), CatalogueOutboxRenderer(pgUow, codec, later), later).dispatchOnce(),
+      OutboxDispatcher(pgUow, Map("fake" -> adapter), CatalogueOutboxRenderer(pgUow, codec, later), later)
+        .dispatchOnce(),
       0,
       "successful replay bookkeeping retires the original safety row"
     )
     assertEquals(adapter.ops.collect { case VendorOp.Send(_, _, "uncertain-missing:replacement", _) => 1 }.sum, 1)
-    assert(adapter.ops.collect { case VendorOp.Edit(handle, _) => handle.messageId }.forall(_ == replacement.get.messageId))
+    assert(
+      adapter.ops.collect { case VendorOp.Edit(handle, _) => handle.messageId }.forall(_ == replacement.get.messageId)
+    )
     assertEquals(handled.get(), 1)
     assertEquals(count("inbound_events"), 1L)
     assertEquals(count("outbox_messages"), 1L)
@@ -226,7 +229,8 @@ class InteractionRecoveryPgSuite extends PgSuite:
         adapter.failNext(ChatError.Permanent("fatal missing source", true, ChatError.PermanentReason.MissingTarget))
         val later: Clock = () => now.plusSeconds(31)
         assertEquals(
-          OutboxDispatcher(pgUow, Map("fake" -> adapter), CatalogueOutboxRenderer(pgUow, codec, later), later).dispatchOnce(),
+          OutboxDispatcher(pgUow, Map("fake" -> adapter), CatalogueOutboxRenderer(pgUow, codec, later), later)
+            .dispatchOnce(),
           1
         )
         withConnection: conn =>

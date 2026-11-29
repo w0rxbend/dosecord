@@ -59,6 +59,12 @@ final class PgConsentLedger(conn: Connection, ids: IdSource, audit: AuditLog, re
       audited(AuditEventType.ConsentGranted, accountId, purpose, "grant", notice.policyVersion)
     changed
 
+  override def attest(accountId: UUID, policyVersion: Int, at: Instant): Unit =
+    sql"""INSERT INTO consent_events (id, account_id, purpose, action, policy_version, channel, occurred_at, region)
+          VALUES (${ids.next(at)}, $accountId, 'attestation', 'attested', $policyVersion, 'bot', $at,
+                  (SELECT region FROM users WHERE id = $accountId))""".execute()
+    ()
+
   override def withdraw(accountId: UUID, purpose: ConsentPurpose, at: Instant): Boolean =
     reads.forgetConsents(accountId)
     val version =
@@ -86,12 +92,13 @@ final class PgConsentLedger(conn: Connection, ids: IdSource, audit: AuditLog, re
   )
 
   private def append(event: ConsentEvent, at: Instant): Unit =
+    // The region is the account's at the time of the event (PRODUCT_SPEC R-IDC-8); NULL before it was asked.
     sql"""INSERT INTO consent_events (id, account_id, purpose, action, policy_version, notice_hash, locale, agreed_at,
-                                      channel, occurred_at)
+                                      channel, occurred_at, region)
           VALUES (${ids.next(at)}, ${event.accountId}, ${event.purpose.id}, ${event.action}, ${event.policyVersion},
                   ${event.shown.map(_.hash)}, ${event.shown.map(_.locale)}, ${event.shown.map(
         _.agreedAt
-      )}, 'bot', $at)"""
+      )}, 'bot', $at, (SELECT region FROM users WHERE id = ${event.accountId}))"""
       .execute()
     ()
 

@@ -34,8 +34,8 @@ class AuditPgSuite extends PgSuite:
   private val drivenByKeys: Set[AuditEventType] =
     Set(AuditEventType.DekRotated, AuditEventType.KekRotated, AuditEventType.BackfillCompleted)
 
-  /** The written events of an import, which the Mini App drives and no chat action does: `ImportPgSuite` asserts them on
-    * the product's import service.
+  /** The written events of an import, which the Mini App drives and no chat action does: `ImportPgSuite` asserts them
+    * on the product's import service.
     */
   private val drivenByImports: Set[AuditEventType] = Set(AuditEventType.ImportCommitted, AuditEventType.ImportUndone)
 
@@ -85,7 +85,8 @@ class AuditPgSuite extends PgSuite:
       intercept[SQLException]:
         sql"""INSERT INTO audit_log (id, occurred_at, event_type, actor_type, actor_ref, object_type, action, outcome,
                                      channel, reason_code)
-              VALUES (${UUID.randomUUID()}, ${ProductChatRig.Start}, 'consent.granted', 'system', 'test', 'consent', 'grant', 'success',
+              VALUES (${UUID
+            .randomUUID()}, ${ProductChatRig.Start}, 'consent.granted', 'system', 'test', 'consent', 'grant', 'success',
                       'bot', 'took Ibuprofen 400 mg')""".execute()
 
   test("every written event of the catalogue is written by its use case, and no row holds health content"):
@@ -130,9 +131,12 @@ class AuditPgSuite extends PgSuite:
       rig.tap("Delete your water records?", "Delete this data")
       rig.tap("Last step", "Delete my account")
       rig.line("/start")
+      rig.tap("Are you 18 or older?", "I am 18 or older")
+      rig.tap("Where do you live?", "Ukraine")
       rig.tap("Welcome to Dosegram", "Water")
       rig.tap("I agree that", "I agree")
       rig.tap("Please confirm", "Confirm")
+      rig.tap("Should reminders show medication names?", "Show names")
       rig.tap("Pick your timezone", "Europe/Kyiv")
       rig.tap("Correct?", "Yes")
       rig.line("/menu")

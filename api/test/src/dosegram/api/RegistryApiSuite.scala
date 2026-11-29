@@ -29,7 +29,9 @@ final class RegistryApiSuite extends ApiSuite:
     reply
 
   private def pendingRows(scheduleId: String) =
-    uow.transaction(_.occurrences.listBySchedule(UUID.fromString(scheduleId))).filter(_.status == OccurrenceStatus.Pending)
+    uow
+      .transaction(_.occurrences.listBySchedule(UUID.fromString(scheduleId)))
+      .filter(_.status == OccurrenceStatus.Pending)
 
   // ---------- medications ----------
 
@@ -54,7 +56,12 @@ final class RegistryApiSuite extends ApiSuite:
     // The list is in creation order.
     clock.advance(Duration.ofSeconds(1))
     val gone = createMedication(token, "Gone")
-    val archived = post(s"/api/v1/medications/${gone.json("id").str}/state-changes", ujson.Obj("change" -> "archive"), token, ifMatch(gone))
+    val archived = post(
+      s"/api/v1/medications/${gone.json("id").str}/state-changes",
+      ujson.Obj("change" -> "archive"),
+      token,
+      ifMatch(gone)
+    )
     assertEquals(archived.status, 200, archived.body)
     val all = get("/api/v1/medications", token).json("items").arr.toList
     assertEquals(all.map(_("name").str), List("Kept", "Gone"))
@@ -158,7 +165,8 @@ final class RegistryApiSuite extends ApiSuite:
     val token = login(telegramAccount())
     val created = createMedication(token, "Before")
     val path = s"/api/v1/medications/${created.json("id").str}"
-    val updated = patch(path, ujson.Obj("name" -> "After", "doseAmount" -> "2.5", "doseUnit" -> "ml"), token, ifMatch(created))
+    val updated =
+      patch(path, ujson.Obj("name" -> "After", "doseAmount" -> "2.5", "doseUnit" -> "ml"), token, ifMatch(created))
     assertEquals(updated.status, 200, updated.body)
     assertEquals(updated.json("name").str, "After")
     assertEquals(updated.json("doseAmount").str, "2.5")
@@ -186,7 +194,12 @@ final class RegistryApiSuite extends ApiSuite:
     val id = created.json("id").str
     val schedule = createSchedule(token, id)
     val current = get(s"/api/v1/medications/$id", token)
-    val updated = patch(s"/api/v1/medications/$id", ujson.Obj("name" -> "New name", "doseAmount" -> "5", "doseUnit" -> "mg"), token, ifMatch(current))
+    val updated = patch(
+      s"/api/v1/medications/$id",
+      ujson.Obj("name" -> "New name", "doseAmount" -> "5", "doseUnit" -> "mg"),
+      token,
+      ifMatch(current)
+    )
     assertEquals(updated.status, 200, updated.body)
     assertEquals(updated.json("schedules")(0)("revision").num.toInt, 2)
     val pending = pendingRows(schedule.json("id").str)
@@ -211,13 +224,19 @@ final class RegistryApiSuite extends ApiSuite:
     val id = created.json("id").str
     val schedule = createSchedule(token, id)
     assert(pendingRows(schedule.json("id").str).nonEmpty)
-    val archived = post(s"/api/v1/medications/$id/state-changes", ujson.Obj("change" -> "archive"), token, ifMatch(get(s"/api/v1/medications/$id", token)))
+    val archived = post(
+      s"/api/v1/medications/$id/state-changes",
+      ujson.Obj("change" -> "archive"),
+      token,
+      ifMatch(get(s"/api/v1/medications/$id", token))
+    )
     assertEquals(archived.status, 200, archived.body)
     assertEquals(archived.json("status").str, "archived")
     assertEquals(archived.json("schedules")(0)("status").str, "ended")
     assertEquals(pendingRows(schedule.json("id").str), Nil)
     assertEquals(get("/api/v1/today", token).json("occurrences").arr.toList, Nil)
-    val resume = post(s"/api/v1/medications/$id/state-changes", ujson.Obj("change" -> "resume"), token, ifMatch(archived))
+    val resume =
+      post(s"/api/v1/medications/$id/state-changes", ujson.Obj("change" -> "resume"), token, ifMatch(archived))
     assertEquals(resume.fieldErrors, List("change" -> "not_allowed"))
 
   test("pause and resume move the medication and its schedule together"):
@@ -277,7 +296,8 @@ final class RegistryApiSuite extends ApiSuite:
   test("POST /schedule-previews lists the next seven days from the engine's evaluator and writes nothing"):
     clock.at = Instant.parse("2027-01-11T08:00:00Z")
     val account = telegramAccount("UTC")
-    val draft = ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("21:30", "09:00"), "weekdays" -> ujson.Arr(1, 3, 5))
+    val draft =
+      ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("21:30", "09:00"), "weekdays" -> ujson.Arr(1, 3, 5))
     val reply = post("/api/v1/schedule-previews", ujson.Obj("draft" -> draft), login(account))
     assertEquals(reply.status, 200, reply.body)
     assertEquals(reply.json("summary").str, "on Mon, Wed, Fri 09:00, 21:30")
@@ -308,7 +328,11 @@ final class RegistryApiSuite extends ApiSuite:
     assert(!ordinary.obj.contains("note"))
 
   test("a preview of an as-needed schedule has a summary and no occurrences"):
-    val reply = post("/api/v1/schedule-previews", ujson.Obj("draft" -> ujson.Obj("pattern" -> "as_needed")), login(telegramAccount()))
+    val reply = post(
+      "/api/v1/schedule-previews",
+      ujson.Obj("draft" -> ujson.Obj("pattern" -> "as_needed")),
+      login(telegramAccount())
+    )
     assertEquals(reply.json("summary").str, "as needed")
     assertEquals(reply.json("days").arr.toList, Nil)
 
@@ -316,12 +340,38 @@ final class RegistryApiSuite extends ApiSuite:
     val token = login(telegramAccount())
     def errors(draft: ujson.Obj) = post("/api/v1/schedule-previews", ujson.Obj("draft" -> draft), token).fieldErrors
     assertEquals(errors(ujson.Obj("pattern" -> "fixed_times")), List("times" -> "required"))
-    assertEquals(errors(ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("9:00"))), List("times" -> "invalid"))
-    assertEquals(errors(ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("09:00", "09:00"))), List("times" -> "duplicate"))
-    assertEquals(errors(ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("09:00"), "weekdays" -> ujson.Arr(0, 8))), List("weekdays" -> "invalid"))
-    assertEquals(errors(ujson.Obj("pattern" -> "as_needed", "times" -> ujson.Arr("09:00"), "maxPerDay" -> 0)), List("times" -> "not_allowed", "maxPerDay" -> "out_of_range"))
-    assertEquals(errors(ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("09:00"), "startDate" -> "2027-02-02", "endDate" -> "2027-02-01")), List("endDate" -> "before_start"))
-    assertProblem(post("/api/v1/schedule-previews", ujson.Obj("draft" -> ujson.Obj("pattern" -> "hourly")), token), 400, "validation_failed")
+    assertEquals(
+      errors(ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("9:00"))),
+      List("times" -> "invalid")
+    )
+    assertEquals(
+      errors(ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("09:00", "09:00"))),
+      List("times" -> "duplicate")
+    )
+    assertEquals(
+      errors(ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("09:00"), "weekdays" -> ujson.Arr(0, 8))),
+      List("weekdays" -> "invalid")
+    )
+    assertEquals(
+      errors(ujson.Obj("pattern" -> "as_needed", "times" -> ujson.Arr("09:00"), "maxPerDay" -> 0)),
+      List("times" -> "not_allowed", "maxPerDay" -> "out_of_range")
+    )
+    assertEquals(
+      errors(
+        ujson.Obj(
+          "pattern" -> "fixed_times",
+          "times" -> ujson.Arr("09:00"),
+          "startDate" -> "2027-02-02",
+          "endDate" -> "2027-02-01"
+        )
+      ),
+      List("endDate" -> "before_start")
+    )
+    assertProblem(
+      post("/api/v1/schedule-previews", ujson.Obj("draft" -> ujson.Obj("pattern" -> "hourly")), token),
+      400,
+      "validation_failed"
+    )
 
   test("G9.8: every other day previews from its anchor, and the engine materialises what the preview listed"):
     clock.at = Instant.parse("2027-02-01T08:00:00Z")
@@ -330,7 +380,10 @@ final class RegistryApiSuite extends ApiSuite:
     val preview = post("/api/v1/schedule-previews", ujson.Obj("draft" -> draft), token)
     assertEquals(preview.status, 200, preview.body)
     assertEquals(preview.json("summary").str, "every other day from Mon 1 Feb 09:00")
-    assertEquals(preview.json("days").arr.map(_("date").str).toList, List("2027-02-01", "2027-02-03", "2027-02-05", "2027-02-07"))
+    assertEquals(
+      preview.json("days").arr.map(_("date").str).toList,
+      List("2027-02-01", "2027-02-03", "2027-02-05", "2027-02-07")
+    )
     val id = createMedication(token, "Alternate").json("id").str
     val created = createSchedule(token, id, draft)
     assertEquals(created.json("pattern").str, "every_n_days")
@@ -357,9 +410,15 @@ final class RegistryApiSuite extends ApiSuite:
   test("G9.8: an invalid periodic draft answers 422 per member"):
     val token = login(telegramAccount())
     def errors(draft: ujson.Obj) = post("/api/v1/schedule-previews", ujson.Obj("draft" -> draft), token).fieldErrors
-    assertEquals(errors(ujson.Obj("pattern" -> "every_n_days", "times" -> ujson.Arr("09:00"))), List("everyDays" -> "required"))
     assertEquals(
-      errors(ujson.Obj("pattern" -> "every_n_days", "times" -> ujson.Arr("09:00"), "everyDays" -> 0, "weekdays" -> ujson.Arr(1))),
+      errors(ujson.Obj("pattern" -> "every_n_days", "times" -> ujson.Arr("09:00"))),
+      List("everyDays" -> "required")
+    )
+    assertEquals(
+      errors(
+        ujson
+          .Obj("pattern" -> "every_n_days", "times" -> ujson.Arr("09:00"), "everyDays" -> 0, "weekdays" -> ujson.Arr(1))
+      ),
       List("weekdays" -> "not_allowed", "everyDays" -> "out_of_range")
     )
     assertEquals(
@@ -374,7 +433,12 @@ final class RegistryApiSuite extends ApiSuite:
   test("G9.8: every 2 weeks previews its next three reminders past the week and is stored as it was drafted"):
     clock.at = Instant.parse("2027-02-02T12:00:00Z") // a Tuesday; the 48-hour horizon reaches Wednesday 10:00
     val token = login(telegramAccount("UTC"))
-    val draft = ujson.Obj("pattern" -> "every_n_weeks", "times" -> ujson.Arr("10:00"), "weekdays" -> ujson.Arr(3), "everyWeeks" -> 2)
+    val draft = ujson.Obj(
+      "pattern" -> "every_n_weeks",
+      "times" -> ujson.Arr("10:00"),
+      "weekdays" -> ujson.Arr(3),
+      "everyWeeks" -> 2
+    )
     val preview = post("/api/v1/schedule-previews", ujson.Obj("draft" -> draft), token)
     assertEquals(preview.status, 200, preview.body)
     assertEquals(preview.json("summary").str, "every 2 weeks on Wed from Tue 2 Feb 10:00")
@@ -390,7 +454,8 @@ final class RegistryApiSuite extends ApiSuite:
   test("G9.8: every 6 hours from 06:00 previews each day's doses and the engine materialises the same instants"):
     clock.at = Instant.parse("2027-02-01T05:00:00Z")
     val token = login(telegramAccount("UTC"))
-    val draft = ujson.Obj("pattern" -> "interval_fixed_start", "startTime" -> "06:00", "intervalMinutes" -> 360, "maxPerDay" -> 4)
+    val draft =
+      ujson.Obj("pattern" -> "interval_fixed_start", "startTime" -> "06:00", "intervalMinutes" -> 360, "maxPerDay" -> 4)
     val preview = post("/api/v1/schedule-previews", ujson.Obj("draft" -> draft), token)
     assertEquals(preview.status, 200, preview.body)
     assertEquals(preview.json("summary").str, "every 6 h from 06:00, at most 4 a day")
@@ -422,14 +487,23 @@ final class RegistryApiSuite extends ApiSuite:
     assertEquals(preview.status, 200, preview.body)
     assertEquals(preview.json("summary").str, "on weekdays 08:00; on Sat, Sun 10:00")
     val days = preview.json("days").arr.toList
-    assertEquals(days.take(3).map(d => d("date").str -> d("occurrences")(0)("time").str), List(
-      "2027-02-05" -> "08:00", "2027-02-06" -> "10:00", "2027-02-07" -> "10:00"
-    ))
+    assertEquals(
+      days.take(3).map(d => d("date").str -> d("occurrences")(0)("time").str),
+      List(
+        "2027-02-05" -> "08:00",
+        "2027-02-06" -> "10:00",
+        "2027-02-07" -> "10:00"
+      )
+    )
     val id = createMedication(token, "Grouped").json("id").str
     val created = createSchedule(token, id, draft)
     assertEquals(created.json("times").arr.toList, Nil)
     assertEquals(
-      created.json("slotGroups").arr.map(g => (g("weekdays").arr.map(_.num.toInt).toList, g("times").arr.map(_.str).toList)).toList,
+      created
+        .json("slotGroups")
+        .arr
+        .map(g => (g("weekdays").arr.map(_.num.toInt).toList, g("times").arr.map(_.str).toList))
+        .toList,
       List(List(1, 2, 3, 4, 5) -> List("08:00"), List(6, 7) -> List("10:00"))
     )
     assertEquals(created.json("summary").str, "on weekdays 08:00; on Sat, Sun 10:00")
@@ -443,7 +517,12 @@ final class RegistryApiSuite extends ApiSuite:
     )
     assertEquals(
       errors(ujson.Obj("pattern" -> "interval_fixed_start", "times" -> ujson.Arr("09:00"), "intervalMinutes" -> 10)),
-      List("times" -> "not_allowed", "startTime" -> "required", "intervalMinutes" -> "out_of_range", "maxPerDay" -> "required")
+      List(
+        "times" -> "not_allowed",
+        "startTime" -> "required",
+        "intervalMinutes" -> "out_of_range",
+        "maxPerDay" -> "required"
+      )
     )
     assertEquals(
       errors(
@@ -498,7 +577,12 @@ final class RegistryApiSuite extends ApiSuite:
     clock.at = Instant.parse("2027-04-05T08:00:00Z")
     val token = login(telegramAccount("UTC"))
     val id = createMedication(token, "Course").json("id").str
-    val draft = ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("09:00"), "startDate" -> "2027-04-06", "endDate" -> "2027-04-06")
+    val draft = ujson.Obj(
+      "pattern" -> "fixed_times",
+      "times" -> ujson.Arr("09:00"),
+      "startDate" -> "2027-04-06",
+      "endDate" -> "2027-04-06"
+    )
     val created = createSchedule(token, id, draft)
     assertEquals(created.json("endDate").str, "2027-04-06")
     assertEquals(pendingRows(created.json("id").str).map(_.scheduledFor.toString), List("2027-04-06T09:00:00Z"))
@@ -541,7 +625,10 @@ final class RegistryApiSuite extends ApiSuite:
     val id = createMedication(token, "States").json("id").str
     val created = createSchedule(token, id)
     val path = s"/api/v1/schedules/${created.json("id").str}/state-changes"
-    assertEquals(post(path, ujson.Obj("change" -> "resume"), token, ifMatch(created)).fieldErrors, List("change" -> "not_allowed"))
+    assertEquals(
+      post(path, ujson.Obj("change" -> "resume"), token, ifMatch(created)).fieldErrors,
+      List("change" -> "not_allowed")
+    )
     val paused = post(path, ujson.Obj("change" -> "pause"), token, ifMatch(created))
     assertEquals(paused.json("status").str, "paused")
     assertEquals(get(s"/api/v1/medications/$id", token).json("status").str, "paused")

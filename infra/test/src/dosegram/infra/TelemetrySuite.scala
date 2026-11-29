@@ -14,8 +14,8 @@ import scribe.writer.Writer
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 
-/** ROADMAP M0.11 acceptance: masking shows `[redacted]` for a body at INFO, every line carries `correlation_id`
-  * when bound through the `ForkLocal` context, and `LOG_LEVEL` is honoured.
+/** ROADMAP M0.11 acceptance: masking shows `[redacted]` for a body at INFO, every line carries `correlation_id` when
+  * bound through the `ForkLocal` context, and `LOG_LEVEL` is honoured.
   */
 final class TelemetrySuite extends FunSuite:
 
@@ -98,7 +98,7 @@ final class TelemetrySuite extends FunSuite:
         logger.info("parsed", Telemetry.data.note("slept well"))
       }
     }
-    val line   = writer.captured.head
+    val line = writer.captured.head
     val parsed = ujson.read(line)
     assertEquals(parsed("level").str, "INFO")
     assertEquals(parsed("message").str, "parsed")

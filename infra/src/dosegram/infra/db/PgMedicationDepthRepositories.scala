@@ -7,6 +7,7 @@ import dosegram.core.ports.InventoryRepository
 import dosegram.core.ports.InventorySettings
 import dosegram.core.ports.MedicationDepthRepositories
 import dosegram.core.ports.PausedSchedule
+import dosegram.core.ports.FinishedCourse
 import dosegram.core.ports.SchedulePauseRepository
 
 import java.sql.Connection
@@ -201,6 +202,28 @@ final class PgSchedulePauseRepository(conn: Connection) extends SchedulePauseRep
           ORDER BY resume_on, id LIMIT $limit FOR UPDATE SKIP LOCKED""".query[PausedSchedule]()
 
   override def setEndDate(scheduleId: UUID, endDate: Option[LocalDate], now: Instant): Unit =
-    sql"UPDATE medication_schedules SET end_date = $endDate, updated_at = $now WHERE id = $scheduleId".execute()
+    sql"""UPDATE medication_schedules SET end_date = $endDate, finished_notice_at = NULL, updated_at = $now
+          WHERE id = $scheduleId""".execute()
+    ()
+
+  override def finishedCourses(now: Instant, limit: Int): List[FinishedCourse] =
+    given RowMapper[FinishedCourse] = rs =>
+      FinishedCourse(
+        rs.uuid("id"),
+        rs.uuid("user_id"),
+        rs.uuid("medication_id"),
+        rs.getObject("end_date", classOf[LocalDate])
+      )
+    sql"""SELECT s.id, s.user_id, s.medication_id, s.end_date FROM medication_schedules s
+          JOIN consent_state c ON c.account_id = s.user_id AND c.purpose = 'medication' AND c.granted
+          WHERE s.status = 'active' AND s.end_date IS NOT NULL AND s.finished_notice_at IS NULL
+            AND s.end_date <= ($now AT TIME ZONE s.tz)::date
+            AND NOT EXISTS (SELECT 1 FROM dose_occurrences o
+                            WHERE o.schedule_id = s.id AND o.status IN ('pending','due','snoozed')
+                              AND o.local_date <= s.end_date)
+          ORDER BY s.end_date, s.id LIMIT $limit FOR UPDATE OF s SKIP LOCKED""".query[FinishedCourse]()
+
+  override def markFinishedNotice(scheduleId: UUID, at: Instant): Unit =
+    sql"UPDATE medication_schedules SET finished_notice_at = $at, updated_at = $at WHERE id = $scheduleId".execute()
     ()
 end PgSchedulePauseRepository

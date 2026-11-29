@@ -65,8 +65,10 @@ abstract class ReminderTickRig extends PgSuite:
       // The first batch with its statements counted and timed by the server; the log costs time, so it is not sampled.
       var firstBatch = 0
       val counted = StatementLog.during(pg, dataSource) { firstBatch = loop.tickOnce(clock.now()) }
-      println(f"statements of one busy tickOnce ($firstBatch doses): ${counted.total}, " +
-        f"${counted.serverMillis}%.1f ms in the server\n${counted.top(14)}")
+      println(
+        f"statements of one busy tickOnce ($firstBatch doses): ${counted.total}, " +
+          f"${counted.serverMillis}%.1f ms in the server\n${counted.top(14)}"
+      )
       val busy = Vector.newBuilder[Double]
       var claimed = 0
       var last = -1
@@ -79,8 +81,10 @@ abstract class ReminderTickRig extends PgSuite:
       println(Timings.Header)
       println(idle.row)
       println(batches.row)
-      println(f"after the counted batch, $claimed due doses in ${batches.millis.sum / 1000}%.2f s, " +
-        f"${batches.millis.sum / claimed.max(1)}%.2f ms per dose")
+      println(
+        f"after the counted batch, $claimed due doses in ${batches.millis.sum / 1000}%.2f s, " +
+          f"${batches.millis.sum / claimed.max(1)}%.2f ms per dose"
+      )
     finally afterAll()
 
 @main def reminderTickProbe(accounts: Int): Unit = (new ReminderTickRig {}).run(accounts)

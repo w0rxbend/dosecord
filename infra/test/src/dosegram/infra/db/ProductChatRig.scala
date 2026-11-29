@@ -104,9 +104,12 @@ final class ProductChatRig(dataSource: DataSource, val clock: MutableClock, purg
   /** Onboarding as BOT_UX section 21.1 runs it, with water as the first domain and Kyiv as the zone. */
   def onboard(): UUID =
     line("/start")
+    tap("Are you 18 or older?", "I am 18 or older")
+    tap("Where do you live?", "Ukraine")
     tap("Welcome to Dosegram", "Water")
     tap("I agree that", "I agree")
     tap("Please confirm", "Confirm")
+    tap("Should reminders show medication names?", "Show names")
     tap("Pick your timezone", "Europe/Kyiv")
     tap("Correct?", "Yes")
     accountId.getOrElse(throw IllegalStateException("onboarding created no account"))

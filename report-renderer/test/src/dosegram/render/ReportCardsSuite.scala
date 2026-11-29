@@ -32,26 +32,42 @@ class ReportCardsSuite extends munit.FunSuite:
       val insight = card(name, privacy)
       // Drawn whole, on one line or two, never cut by an ellipsis.
       val drawn = texts(insight).map(_.content).mkString(" ")
-      assert(drawn.contains(EnglishImageCopy.insightNotCause) || drawn.contains("This compares your own days. It does not show a cause."), s"$name at $privacy: $drawn")
+      assert(
+        drawn.contains(EnglishImageCopy.insightNotCause) || drawn.contains(
+          "This compares your own days. It does not show a cause."
+        ),
+        s"$name at $privacy: $drawn"
+      )
       assert(!drawn.contains("…"), drawn)
       assert(insight.text.full.endsWith(EnglishImageCopy.insightNotCause), insight.text.full)
       assertEquals(insight.scene.size, CardFrame.Square)
 
   test("the two groups sit on one shared scale: the higher value is drawn further along, with its group size"):
-    val data = InsightData(InsightRule.WaterGoalMood, LocalDate.of(2026, 10, 13), LocalDate.of(2026, 11, 9), InsightGroup(18, 3.7), InsightGroup(9, 3.2))
+    val data = InsightData(
+      InsightRule.WaterGoalMood,
+      LocalDate.of(2026, 10, 13),
+      LocalDate.of(2026, 11, 9),
+      InsightGroup(18, 3.7),
+      InsightGroup(9, 3.2)
+    )
     val insight = InsightCard.render(data, context)
     def dotX(index: Int): Double =
       Node.flatten(marks(insight, s"insight.group.$index")).collect { case circle: Node.Circle => circle.center.x }.head
     assert(dotX(1) > dotX(2), s"${dotX(1)} against ${dotX(2)}")
     val drawn = texts(insight).map(_.content)
     Vector("3.7", "3.2", "18 days", "9 days").foreach(figure => assert(drawn.contains(figure), s"$figure is missing"))
-    assert(insight.text.full.contains("On the 18 days you reached your water goal, your average mood was 3.7."), insight.text.full)
+    assert(
+      insight.text.full.contains("On the 18 days you reached your water goal, your average mood was 3.7."),
+      insight.text.full
+    )
 
   test("the insight wording uses no causal, evaluative or advising word (VISUALS section 8.6)"):
     val forbidden = Vector("cause ", "because", "improve", "better", "worse", "should", "try ", "significant", "effect")
     for name <- Vector("insight/water-goal-mood", "insight/sleep-goal-mood") do
       val words = (texts(card(name)).map(_.content) :+ card(name).text.full).mkString(" ").toLowerCase
-      forbidden.foreach(word => assert(!words.replace("does not show a cause", "").contains(word), s"$name says '$word'"))
+      forbidden.foreach(word =>
+        assert(!words.replace("does not show a cause", "").contains(word), s"$name says '$word'")
+      )
 
   test("the month hero is the adherence percentage with its counts when medication is tracked"):
     val month = card("month/typical")

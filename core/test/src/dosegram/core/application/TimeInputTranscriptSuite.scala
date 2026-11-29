@@ -11,10 +11,10 @@ import java.nio.file.Path
 import scala.io.Source
 import scala.util.Using
 
-/** The owner's report on the live bot (2026-11-13): "9:00" at the times question failed without saying why. Before
-  * the fix the form took "9:00", asked the fourth question, and only then answered "Times must be HH:MM,
-  * comma-separated" and restarted the whole form at the name, because `HhMm` wanted two hour digits and the form
-  * checked its answers only at the end. These transcripts pin the times step that replaced it (BOT_UX section 15.6).
+/** The owner's report on the live bot (2026-11-13): "9:00" at the times question failed without saying why. Before the
+  * fix the form took "9:00", asked the fourth question, and only then answered "Times must be HH:MM, comma-separated"
+  * and restarted the whole form at the name, because `HhMm` wanted two hour digits and the form checked its answers
+  * only at the end. These transcripts pin the times step that replaced it (BOT_UX section 15.6).
   */
 class TimeInputTranscriptSuite extends munit.FunSuite:
   import TimeInputTranscriptSuite.*

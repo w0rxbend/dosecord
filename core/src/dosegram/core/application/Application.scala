@@ -22,6 +22,7 @@ import dosegram.core.chat.CallbackCodec
 import dosegram.core.chat.ChatHandler
 import dosegram.core.chat.Flow
 import dosegram.core.chat.WizardEngine
+import dosegram.core.domain.Region
 import dosegram.core.ports.Clock
 import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.IdSource
@@ -42,9 +43,10 @@ import java.util.UUID
   */
 object Application:
 
-  def flows(clock: Clock, lifecycle: ScheduleLifecycle): Map[String, Flow] =
+  /** `regions` are the regions onboarding serves (setting `ONBOARDING_REGIONS`). */
+  def flows(clock: Clock, lifecycle: ScheduleLifecycle, regions: Set[Region] = Region.all): Map[String, Flow] =
     Map(
-      AccountCreateFlow.Id -> AccountCreateFlow.flow(clock),
+      AccountCreateFlow.Id -> AccountCreateFlow.flow(clock, regions),
       AddMedicationFlow.Id -> AddMedicationFlow.flow(clock, lifecycle),
       AccountTimezoneFlow.Id -> AccountTimezoneFlow.flow(clock, lifecycle)
     )
@@ -74,7 +76,7 @@ object Application:
     // the user's own limit, ahead of the dose handler that records the log.
     val depth = MedicationDepthChat(codec, clock, lifecycle, capture, inner = dose)
     val engine = WizardEngine(
-      flows = flows(clock, lifecycle),
+      flows = flows(clock, lifecycle, capture.onboardingRegions),
       flowCommands = Map.empty,
       codec = codec,
       clock = clock,

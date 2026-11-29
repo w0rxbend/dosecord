@@ -35,7 +35,8 @@ class TelegramMediatorSuite extends munit.FunSuite:
       val rig = TelegramRig()
       val uow = InMemoryUnitOfWork()
       val handler = Scripted(logic)
-      val mediator = ChatMediator(uow, Map(TelegramAdapter.Vendor -> rig.adapter), TelegramRig.codec, handler, rig.timer)
+      val mediator =
+        ChatMediator(uow, Map(TelegramAdapter.Vendor -> rig.adapter), TelegramRig.codec, handler, rig.timer)
       rig.adapter.start(mediator, None)
       test(Wired(rig, uow, handler))
 

@@ -128,6 +128,35 @@ object MedicationDepthCopy:
     s"Нагадування для $name знову ввімкнені з сьогодні, як ви задали під час паузи."
   )
 
+  // ---------- course finished (R-SCH-4) ----------
+
+  /** `course.finished`: one silent message after the last occurrence of a schedule with an end date. No advice. */
+  def courseFinished(name: String, endDate: LocalDate): String = tr(
+    s"The course of $name you set ended on ${date(endDate)}. Its reminders have stopped.",
+    s"Курс $name, який ви задали, завершився ${date(endDate)}. Нагадування для нього зупинено."
+  )
+
+  def courseFinishedDiscreet(endDate: LocalDate): String = tr(
+    s"A course you set ended on ${date(endDate)}. Its reminders have stopped.",
+    s"Курс, який ви задали, завершився ${date(endDate)}. Нагадування для нього зупинено."
+  )
+
+  def courseArchive: String = tr("Archive", "В архів")
+  def courseExtend: String = tr("Extend", "Продовжити")
+  def courseExtendPrompt(name: String): String =
+    tr(s"Until when should reminders for $name run?", s"До коли надсилати нагадування для $name?")
+  val courseExtendDays: List[Int] = List(7, 14, 30)
+  def courseExtendLabel(days: Int): String = tr(s"+$days days", s"+${UkNouns.Days.count(days.toLong)}")
+  def courseOpenEnded: String = tr("No end date", "Без дати завершення")
+  def courseExtended(name: String, endDate: LocalDate): String = tr(
+    s"$name now ends on ${date(endDate)}. Reminders go on until then.",
+    s"$name тепер завершується ${date(endDate)}. Нагадування триватимуть до того дня."
+  )
+  def courseOpenEndedDone(name: String): String =
+    tr(s"$name now has no end date. Reminders go on.", s"$name тепер без дати завершення. Нагадування триватимуть.")
+  def courseArchived(name: String): String =
+    tr(s"$name is archived. Its history stays.", s"$name перенесено в архів. Історія зберігається.")
+
   // ---------- inventory and the refill notice (R-REG-14 to R-REG-16, BOT_UX 10.5, IMG-15) ----------
 
   private def coversUntil(until: Option[LocalDate]): String =
@@ -211,6 +240,16 @@ object MedicationDepthCopy:
     CopyEntry("med.pause_for.days", pauseDaysLabel(7)),
     CopyEntry("med.paused_until", pausedUntil("Vitamin D", sample)),
     CopyEntry("med.resumed_on", resumedOn("Vitamin D")),
+    CopyEntry("course.finished", courseFinished("Amoxicillin", sample)),
+    CopyEntry("course.finished.discreet", courseFinishedDiscreet(sample)),
+    CopyEntry("course.archive", courseArchive),
+    CopyEntry("course.extend", courseExtend),
+    CopyEntry("course.extend.prompt", courseExtendPrompt("Amoxicillin")),
+    CopyEntry("course.extend.days", courseExtendLabel(7)),
+    CopyEntry("course.open_ended", courseOpenEnded),
+    CopyEntry("course.extended", courseExtended("Amoxicillin", sample)),
+    CopyEntry("course.open_ended.done", courseOpenEndedDone("Amoxicillin")),
+    CopyEntry("course.archived", courseArchived("Amoxicillin")),
     CopyEntry("refill.low", refillLow("Metformin 500 mg", 6, tablets, Some(sample))),
     CopyEntry("refill.low.discreet", refillLowDiscreet),
     CopyEntry("refill.count_off", countOff),

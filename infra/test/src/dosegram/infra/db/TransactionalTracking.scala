@@ -112,8 +112,13 @@ object TransactionalTracking:
         override def auditLog: AuditLog = tx.auditLog
         override val consents: ConsentLedger = new ConsentLedger:
           override def isGranted(accountId: UUID, purpose: ConsentPurpose): Boolean = true
-          override def grant(accountId: UUID, purpose: ConsentPurpose, notice: ConsentNotice, taps: ConsentTaps): Boolean =
+          override def grant(
+              accountId: UUID,
+              purpose: ConsentPurpose,
+              notice: ConsentNotice,
+              taps: ConsentTaps
+          ): Boolean =
             false
+          override def attest(accountId: UUID, policyVersion: Int, at: Instant): Unit = ()
           override def withdraw(accountId: UUID, purpose: ConsentPurpose, at: Instant): Boolean = false
-          override def granted(accountId: UUID): List[GrantedConsent] = Nil
-      )
+          override def granted(accountId: UUID): List[GrantedConsent] = Nil)

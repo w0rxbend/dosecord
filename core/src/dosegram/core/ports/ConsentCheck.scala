@@ -62,6 +62,11 @@ trait ConsentLedger extends ConsentCheck:
     */
   def grant(accountId: UUID, purpose: ConsentPurpose, notice: ConsentNotice, taps: ConsentTaps): Boolean
 
+  /** Records the adult attestation and the acceptance of the terms at onboarding (PRODUCT_SPEC R-IDC-6): an
+    * `attestation` event of the ledger, not a purpose, and never withdrawn on its own.
+    */
+  def attest(accountId: UUID, policyVersion: Int, at: Instant): Unit
+
   /** Records a withdrawal. `false` when the purpose was not granted: nothing is written. */
   def withdraw(accountId: UUID, purpose: ConsentPurpose, at: Instant): Boolean
 

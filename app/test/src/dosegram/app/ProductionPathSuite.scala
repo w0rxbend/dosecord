@@ -1,5 +1,7 @@
 package dosegram.app
 
+import dosegram.core.domain.copy.OnboardingCopy
+import dosegram.core.domain.Region
 import dosegram.adapter.telegram.FakeTelegramTransport
 import dosegram.contracts.CapabilityProfile
 import dosegram.contracts.DigestItem
@@ -48,8 +50,8 @@ import java.util.UUID
 import scala.concurrent.duration.DurationInt
 
 /** The production path end to end (the live defect of 2026-11-14: fake-wire tests seeded `platform_identities` by hand
-  * while production never wrote `dm_channel_id`, so no scheduled message reached the user). Nothing here is seeded:
-  * the account, its identity and its delivery channel come from `/start` on the fake wire, the schedule from the
+  * while production never wrote `dm_channel_id`, so no scheduled message reached the user). Nothing here is seeded: the
+  * account, its identity and its delivery channel come from `/start` on the fake wire, the schedule from the
   * add-medication form, the water plan from the offer after the water consent. Then the clock moves and the test reads
   * what reached the user's chat.
   */
@@ -110,7 +112,9 @@ class ProductionPathSuite extends PgSuite:
       telegram = Some(telegram),
       publicBaseUrl = None,
       healthPort = freePort(),
-      environment = Environment.Development
+      environment = Environment.Development,
+      // The owner's deployment serves the owner's region (ROADMAP G2.8; empty by default).
+      onboardingRegions = Set(Region.Ukraine)
     )
 
   private val updateIds = java.util.concurrent.atomic.AtomicLong(500)
@@ -206,7 +210,9 @@ class ProductionPathSuite extends PgSuite:
       updateSeq += 1
       val before = messages.size
       send()
-      eventually(s"a message showing '$expected'; got ${messages.drop(before).map(call => (body(call), buttons(call).map(_._1)))}"):
+      eventually(
+        s"a message showing '$expected'; got ${messages.drop(before).map(call => (body(call), buttons(call).map(_._1)))}"
+      ):
         messages.drop(before).exists(call => body(call).contains(expected) || buttons(call).exists(_._1 == expected))
 
   private def eventually(clue: => String)(condition: => Boolean): Unit =
@@ -219,7 +225,10 @@ class ProductionPathSuite extends PgSuite:
     supervised:
       val config = settings
       val adapter =
-        TelegramAssembly.adapter(config, telegram, wire, clock)(StatusImages.textOnly, Some(PgInboundInbox(dataSource, DataKeys.development)))
+        TelegramAssembly.adapter(config, telegram, wire, clock)(
+          StatusImages.textOnly,
+          Some(PgInboundInbox(dataSource, DataKeys.development))
+        )
       Launch.start(config, dataSource, Launch.Parts(clock, Map("telegram" -> adapter), fast), log = _ => ())
       test(Chat(clock, wire, config.healthPort))
 
@@ -236,10 +245,13 @@ class ProductionPathSuite extends PgSuite:
   /** `/start`, the medication consent in two stages, and the timezone: the account exists only after this. */
   protected def onboard(chat: Chat): Unit =
     val medication = ConsentPurpose.Medication
-    chat.say("/start", ConsentCopy.notice.head)
+    chat.say("/start", OnboardingCopy.age.head)
+    chat.tapLabel(OnboardingCopy.adult, OnboardingCopy.region)
+    chat.tapLabel(OnboardingCopy.regionLabel(Region.Ukraine), ConsentCopy.notice.head)
     chat.tapLabel(ConsentCopy.onboardingLabel(medication), ConsentCopy.statement(medication))
     chat.tapLabel(ConsentCopy.Agree, ConsentCopy.confirmation(medication))
-    chat.tapLabel(ConsentCopy.Confirm, IdentityCopy.timezonePrompt)
+    chat.tapLabel(ConsentCopy.Confirm, OnboardingCopy.discreet)
+    chat.tapLabel(OnboardingCopy.showNames, IdentityCopy.timezonePrompt)
     chat.tap(_.endsWith("— UTC"), "UTC")
     chat.tapLabel(Labels.Yes, ConsentCopy.receipt(medication, "21 Sep 2026"))
     eventually("the account exists")(strings("SELECT 1 FROM users").size == 1)
@@ -288,7 +300,9 @@ class ProductionPathSuite extends PgSuite:
 
       val before = chat.messages.size
       // Time passes as in production: quickly up to 09:01, then slowly, so the per-chat send budget refills.
-      eventually(s"the reminder and a water prompt are sent: ${strings("SELECT kind || ':' || status FROM outbox_messages")}"):
+      eventually(
+        s"the reminder and a water prompt are sent: ${strings("SELECT kind || ':' || status FROM outbox_messages")}"
+      ):
         val step = if clock.now().isBefore(Instant.parse("2026-09-21T09:01:00Z")) then 30L else 1L
         clock.advance(Duration.ofSeconds(step))
         val kinds = strings("SELECT kind FROM outbox_messages WHERE status = 'sent'")
@@ -329,7 +343,12 @@ class ProductionPathSuite extends PgSuite:
     )
     val ownerHandle = s"$owner:1"
     val payloads: List[(String, OutboxOp, String, Option[String])] = List(
-      ("reminder", OutboxOp.Send, LoopDispatch.toJson(LoopDispatch.Reminder(occurrence, None, "initial", 0, false)), None),
+      (
+        "reminder",
+        OutboxOp.Send,
+        LoopDispatch.toJson(LoopDispatch.Reminder(occurrence, None, "initial", 0, false)),
+        None
+      ),
       ("missed_notice", OutboxOp.Send, LoopDispatch.toJson(LoopDispatch.MissedNotice(occurrence, None, false)), None),
       (
         "digest",
@@ -368,17 +387,34 @@ class ProductionPathSuite extends PgSuite:
           )
         )
       // The export producer enqueues through its own production call.
-      ExportRequests.enqueue(tx, IdSource.uuidV7(java.security.SecureRandom()), accountId, message, "production-path:export", clock.now())
+      ExportRequests.enqueue(
+        tx,
+        IdSource.uuidV7(java.security.SecureRandom()),
+        accountId,
+        message,
+        "production-path:export",
+        clock.now()
+      )
     val capabilities: CapabilityProfile = CapabilityProfiles.Telegram
     val rows = uow.transaction(_.outbox.claim(clock.now(), Seq("telegram"), 50, Duration.ofSeconds(60)))
     assertEquals(
       rows.map(_.kind).toSet,
-      Set("reminder", "missed_notice", "digest", "reminder_finalize", "interaction_reply", "prompt", ExportRequests.OutboxKind)
+      Set(
+        "reminder",
+        "missed_notice",
+        "digest",
+        "reminder_finalize",
+        "interaction_reply",
+        "prompt",
+        ExportRequests.OutboxKind
+      )
     )
     rows.foreach: row =>
       val (target, rendered) =
         try renderer.render(row, capabilities)
-        catch case error: Exception => fail(s"${row.kind} does not render: ${error.getClass.getSimpleName} ${error.getMessage}")
+        catch
+          case error: Exception =>
+            fail(s"${row.kind} does not render: ${error.getClass.getSimpleName} ${error.getMessage}")
       assertEquals(target.chatId, owner.toString, s"${row.kind} goes to the owner's chat")
       assert(rendered.chunks.exists(_.nonEmpty), s"${row.kind} renders text")
 
@@ -534,7 +570,8 @@ class ProductionPathSuite extends PgSuite:
   // ---------- Operations on the launched process ----------
 
   private def get(port: Int, path: String): (Int, String) =
-    val conn = java.net.URI(s"http://127.0.0.1:$port$path").toURL.openConnection().asInstanceOf[java.net.HttpURLConnection]
+    val conn =
+      java.net.URI(s"http://127.0.0.1:$port$path").toURL.openConnection().asInstanceOf[java.net.HttpURLConnection]
     try
       val status = conn.getResponseCode
       val stream = if status < 400 then conn.getInputStream else conn.getErrorStream

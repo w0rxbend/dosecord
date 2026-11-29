@@ -21,7 +21,14 @@ import java.time.Duration
 final class InsightsApiSuite extends ApiSuite:
 
   private def grant(account: TelegramAccount, purposes: ConsentPurpose*): Unit =
-    purposes.foreach(tracking.consents.grant(account.accountId, _, ConsentNotice(1, "seeded for the test", "en"), ConsentTaps(clock.now(), clock.now())))
+    purposes.foreach(
+      tracking.consents.grant(
+        account.accountId,
+        _,
+        ConsentNotice(1, "seeded for the test", "en"),
+        ConsentTaps(clock.now(), clock.now())
+      )
+    )
 
   private def drink(account: TelegramAccount, millilitres: Int): Unit =
     val amount = WaterAmount.ofMillilitres(millilitres).toOption.get
@@ -44,10 +51,11 @@ final class InsightsApiSuite extends ApiSuite:
 
   /** Every string a person reads in a block: not the ids, tones, shapes, anchors or dates of the wire. */
   private def wordsOf(value: ujson.Value): List[String] = value match
-    case ujson.Str(text) => List(text)
-    case ujson.Arr(items) => items.toList.flatMap(wordsOf)
+    case ujson.Str(text)   => List(text)
+    case ujson.Arr(items)  => items.toList.flatMap(wordsOf)
     case ujson.Obj(fields) =>
-      fields.toList.collect { case (key, field) if !Set("id", "tone", "shape", "anchor", "markDates")(key) => field }
+      fields.toList
+        .collect { case (key, field) if !Set("id", "tone", "shape", "anchor", "markDates")(key) => field }
         .flatMap(wordsOf)
     case _ => Nil
 
@@ -57,7 +65,11 @@ final class InsightsApiSuite extends ApiSuite:
     assertEquals(blocks(overview), Nil)
     assertEquals(overview.json("notice").str, "Statistics appear here for the records you turned on in the chat.")
     assertEquals(overview.json("rangeDays").num.toInt, 7)
-    assertEquals(overview.json("ranges").arr.toList.map(_.num.toInt), List(7, 30, 90), "the periods the client may offer")
+    assertEquals(
+      overview.json("ranges").arr.toList.map(_.num.toInt),
+      List(7, 30, 90),
+      "the periods the client may offer"
+    )
     assertEquals(overview.json("rangeLabel").str, "7 Nov to 13 Nov")
     assertEquals(overview.header("Cache-Control"), None, "the edge, not the module, sets the cache header")
 
@@ -216,7 +228,14 @@ final class InsightsApiSuite extends ApiSuite:
 
   test("every block names the previous period of the same length in words, with no arrow and no change in percent"):
     val account = accountWithoutConsent()
-    grant(account, ConsentPurpose.Medication, ConsentPurpose.Hydration, ConsentPurpose.Mood, ConsentPurpose.Sleep, ConsentPurpose.Nutrition)
+    grant(
+      account,
+      ConsentPurpose.Medication,
+      ConsentPurpose.Hydration,
+      ConsentPurpose.Mood,
+      ConsentPurpose.Sleep,
+      ConsentPurpose.Nutrition
+    )
     val overview = get("/api/v1/insights/overview?range=30", login(account))
     assertEquals(overview.status, 200, overview.body)
     assertEquals(blocks(overview).map(_("id").str), List("medication", "hydration", "mood", "sleep", "nutrition"))
@@ -249,8 +268,26 @@ final class InsightsApiSuite extends ApiSuite:
     val chosen = patch("/api/v1/settings", body, token, ifMatch(read))
     assertEquals(chosen.status, 200, chosen.body)
     val English = List(
-      "Previous", "per week", "per day", "by week", "average", "no entry", "logged", "check-in", "Week", "Value",
-      "Meals", "Mood", "Water", "Food", "Breakfast", "Pleasant", "pleasant", "Neutral", "of the week", "taken"
+      "Previous",
+      "per week",
+      "per day",
+      "by week",
+      "average",
+      "no entry",
+      "logged",
+      "check-in",
+      "Week",
+      "Value",
+      "Meals",
+      "Mood",
+      "Water",
+      "Food",
+      "Breakfast",
+      "Pleasant",
+      "pleasant",
+      "Neutral",
+      "of the week",
+      "taken"
     )
     List(7, 30, 90).foreach: range =>
       val overview = get(s"/api/v1/insights/overview?range=$range", token)
@@ -264,20 +301,49 @@ final class InsightsApiSuite extends ApiSuite:
     val account = telegramAccount("Europe/Kyiv")
     grant(account, ConsentPurpose.Sleep)
     val token = login(account)
-    val medication = post("/api/v1/medications", ujson.Obj("name" -> "Iron", "doseAmount" -> "1", "doseUnit" -> "tablet"), token, newKey())
+    val medication = post(
+      "/api/v1/medications",
+      ujson.Obj("name" -> "Iron", "doseAmount" -> "1", "doseUnit" -> "tablet"),
+      token,
+      newKey()
+    )
     val schedule = ujson.Obj("pattern" -> "fixed_times", "times" -> ujson.Arr("09:00"))
-    assertEquals(post(s"/api/v1/medications/${medication.json("id").str}/schedules", schedule, token, newKey()).status, 201)
+    assertEquals(
+      post(s"/api/v1/medications/${medication.json("id").str}/schedules", schedule, token, newKey()).status,
+      201
+    )
     val onset = clock.now().minus(java.time.Duration.ofHours(9))
-    val night = ujson.Obj("kind" -> "night", "onsetAt" -> onset.toString, "wakeAt" -> clock.now().minusSeconds(3600).toString)
+    val night =
+      ujson.Obj("kind" -> "night", "onsetAt" -> onset.toString, "wakeAt" -> clock.now().minusSeconds(3600).toString)
     assertEquals(post("/api/v1/sleep/episodes", night, token, newKey()).status, 201)
     val sleepSettings = get("/api/v1/sleep/settings", token)
-    assertEquals(patch("/api/v1/sleep/settings", ujson.Obj("goalMinutes" -> 450), token, ifMatch(sleepSettings)).status, 200)
+    assertEquals(
+      patch("/api/v1/sleep/settings", ujson.Obj("goalMinutes" -> 450), token, ifMatch(sleepSettings)).status,
+      200
+    )
     val read = get("/api/v1/settings", token)
     val body = ujson.Obj("language" -> "uk", "timeZone" -> "Europe/Kyiv", "imageTheme" -> "auto")
     assertEquals(patch("/api/v1/settings", body, token, ifMatch(read)).status, 200)
     val English = List(
-      "Your goal", "Previous", "night", "Night", "dose", "Dose", "scheduled", "from your", "Sleep", "Medication",
-      "per week", "per day", "average", "logged", "taken", "No data", "record", " of ", "days"
+      "Your goal",
+      "Previous",
+      "night",
+      "Night",
+      "dose",
+      "Dose",
+      "scheduled",
+      "from your",
+      "Sleep",
+      "Medication",
+      "per week",
+      "per day",
+      "average",
+      "logged",
+      "taken",
+      "No data",
+      "record",
+      " of ",
+      "days"
     )
     List(7, 30, 90).foreach: range =>
       val overview = get(s"/api/v1/insights/overview?range=$range", token)

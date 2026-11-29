@@ -14,8 +14,8 @@ import java.nio.file.Path
   Files.writeString(target, Settings.envExample)
   println(s"wrote generated .env.example to $path")
 
-/** Diff-check: exits 1 when the committed `.env.example` differs from the generated one (ROADMAP M0.5 acceptance;
-  * wired into CI).
+/** Diff-check: exits 1 when the committed `.env.example` differs from the generated one (ROADMAP M0.5 acceptance; wired
+  * into CI).
   */
 @main def envExampleCheck(path: String): Unit =
   val committed = Files.readString(Path.of(path))

@@ -1,6 +1,7 @@
 // In-memory backend for browser development and tests. It must not ship (MA-TEST-2).
 import { ApiError, type ApiClient, type FieldError } from '../api/client';
 import type {
+  LocalDate,
   DeletionRequest,
   ExportItem,
   InventoryView,
@@ -388,6 +389,37 @@ export class MockBackend implements ApiClient {
       this.storedSchedules = this.storedSchedules.map((s) => (s.id === id ? revised : s));
       return revised;
     });
+
+  pauseMedication: ApiClient['pauseMedication'] = (id, resumeOn, version) =>
+    this.respond('medications/{id}/state-changes', () => this.changeState(id, version, 'paused', resumeOn));
+
+  resumeMedication: ApiClient['resumeMedication'] = (id, version) =>
+    this.respond('medications/{id}/state-changes', () => this.changeState(id, version, 'active', undefined));
+
+  setCourseEnd: ApiClient['setCourseEnd'] = (id, endDate, revision) =>
+    this.respond('schedules/{id}/state-changes', () => {
+      const current = this.findSchedule(id);
+      if (current.revision !== revision) throw new ApiError('version_conflict', 'MOCK-0412');
+      if (endDate < this.localToday()) throw new ApiError('validation', 'MOCK-0422', [{ field: 'endDate', code: 'out_of_range' }]);
+      const changed: Schedule = { ...current, endDate, revision: revision + 1 };
+      this.storedSchedules = this.storedSchedules.map((s) => (s.id === id ? changed : s));
+      return changed;
+    });
+
+  /** The medication and its live schedule move together, as the server's state change does. */
+  private changeState(id: string, version: number, status: 'active' | 'paused', resumeOn: LocalDate | undefined) {
+    const record = this.find(id);
+    if (record.medication.version !== version) throw new ApiError('version_conflict', 'MOCK-0412');
+    if (resumeOn !== undefined && resumeOn <= this.localToday())
+      throw new ApiError('validation', 'MOCK-0422', [{ field: 'resumeOn', code: 'out_of_range' }]);
+    record.medication = { ...record.medication, status, version: version + 1 };
+    this.storedSchedules = this.storedSchedules.map((s) =>
+      s.medicationId === id && s.status !== 'ended'
+        ? { ...s, status, resumeOn: status === 'paused' ? resumeOn : undefined, revision: s.revision + 1 }
+        : s,
+    );
+    return record.medication;
+  }
 
   private findSchedule(id: string): Schedule {
     const found = this.storedSchedules.find((s) => s.id === id);

@@ -1,5 +1,7 @@
 package dosegram.core.application
 
+import dosegram.core.domain.copy.OnboardingCopy
+import dosegram.core.domain.Region
 import dosegram.contracts.*
 import dosegram.core.application.MedicationWizardRig.Profile
 import dosegram.core.chat.ActionRegistry
@@ -21,8 +23,8 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 
-/** PRODUCT_SPEC R-IDC-3, R-IDC-8, R-IDC-9 and R-IDC-10 and BOT_UX BUX-CONS-03 for the medication domain in chat, on
-  * the product composition over the in-memory ports: consent is captured at onboarding before the account exists, a
+/** PRODUCT_SPEC R-IDC-3, R-IDC-8, R-IDC-9 and R-IDC-10 and BOT_UX BUX-CONS-03 for the medication domain in chat, on the
+  * product composition over the in-memory ports: consent is captured at onboarding before the account exists, a
   * medication command or button without the consent answers with the consent prompt and records nothing, and a
   * withdrawal stops the reminders at once.
   */
@@ -40,16 +42,22 @@ class MedicationConsentSuite extends munit.FunSuite:
 
   private def onboard(rig: MedicationWizardRig, domain: String): Unit =
     rig.command("start")
-    rig.tapLabel("Welcome to Dosegram", domain)
-    rig.tapLabel("I agree that", ConsentCopy.Agree)
-    rig.tapLabel("Please confirm", ConsentCopy.Confirm)
+    rig.onboardTelegram(domain)
     rig.tapLabel("Pick your timezone", "UTC+03:00 — Europe/Kyiv")
 
   // ---------- Onboarding ----------
 
   test("onboarding stores nothing about the person until the flow completes, then the account with its consent"):
     withRig: rig =>
-      val notice = rig.command("start")
+      val age = rig.command("start")
+      assert(age.exists(_.contains("Are you 18 or older?")), s"the attestation comes first: $age")
+      assertEquals(
+        rig.lastChoiceMap("Are you 18 or older?").map(_.label).take(2),
+        List(OnboardingCopy.adult, OnboardingCopy.underAge)
+      )
+      rig.tapLabel("Are you 18 or older?", OnboardingCopy.adult)
+      assertEquals(rig.lastChoiceMap(OnboardingCopy.region).map(_.label).take(3), List("EU or EEA", "Ukraine", "Other"))
+      val notice = rig.tapLabel(OnboardingCopy.region, "Ukraine")
       assert(notice.exists(_.contains("This is health data")), s"the notice card: $notice")
       assertEquals(rig.lastChoiceMap("Welcome to Dosegram").map(_.label).take(3), List("Medication", "Water", "Mood"))
       assertEquals(rig.tapLabel("Welcome to Dosegram", "Medication").take(1), List(statement))
@@ -58,6 +66,11 @@ class MedicationConsentSuite extends munit.FunSuite:
       assertEquals(stageTwo.take(1), List(ConsentCopy.confirmation(ConsentPurpose.Medication)))
       rig.clock.at = rig.clock.at.plusSeconds(5)
       rig.tapLabel("Please confirm", ConsentCopy.Confirm)
+      assertEquals(
+        rig.lastChoiceMap(OnboardingCopy.discreet).map(_.label).take(2),
+        List(OnboardingCopy.showNames, OnboardingCopy.hideNames)
+      )
+      rig.tapLabel(OnboardingCopy.discreet, OnboardingCopy.hideNames)
       rig.tapLabel("Pick your timezone", "UTC+03:00 — Europe/Kyiv")
       assertEquals(rig.uow.accounts.all, Nil, "no account before the last step")
       assertEquals(rig.uow.consents.events.toList, Nil, "no ledger row before the account")
@@ -65,27 +78,44 @@ class MedicationConsentSuite extends munit.FunSuite:
       val done = rig.tapLabel("It is", "Yes")
       assert(done.exists(_.startsWith("Consent recorded on 21 Sep 2026: medication records.")), s"the receipt: $done")
       assertEquals(rig.uow.accounts.all.size, 1)
+      // ROADMAP G2.8: the region, the attestation and the discreet choice come with the account.
+      val account = rig.uow.accounts.all.head.accountId
+      assertEquals(rig.uow.accounts.regionOf(account), Some(Region.Ukraine))
+      assertEquals(rig.uow.consents.attestations.toList.map(_._1), List(account))
+      assertEquals(rig.uow.accounts.settingsOf(account).map(_.isDiscreet), Some(true))
+      assertEquals(rig.uow.consents.events.toList, List("attestation:attested", "medication:granted"))
       val (purpose, recorded, taps) = rig.uow.consents.grants.toList.head
       assertEquals(purpose, ConsentPurpose.Medication)
-      assertEquals((recorded.locale, recorded.policyVersion, recorded.statement), ("en", ConsentCopy.NoticeVersion, statement))
+      assertEquals(
+        (recorded.locale, recorded.policyVersion, recorded.statement),
+        ("en", ConsentCopy.NoticeVersion, statement)
+      )
       assertEquals(Duration.between(taps.agreedAt, taps.confirmedAt), Duration.ofSeconds(5), "both tap times are kept")
 
   test("onboarding asks consent for the chosen domain only; medication then opens with its own consent"):
     withRig: rig =>
       onboard(rig, "Water")
       rig.tapLabel("It is", "Yes")
-      assertEquals(rig.uow.consents.events.toList, List("hydration:granted"))
+      assertEquals(rig.uow.consents.events.toList, List("attestation:attested", "hydration:granted"))
 
       assertEquals(rig.command("meds"), List(statement), "the command answers with the consent prompt")
       rig.tapLabel("I agree that", ConsentCopy.Agree)
       val opened = rig.tapLabel("Please confirm", ConsentCopy.Confirm)
       assert(opened.exists(_.startsWith("Consent recorded on")), s"the receipt: $opened")
-      assert(rig.lastChoiceMap("Medications").exists(_.label == "Add medication"), "the screen that was asked for opens")
-      assertEquals(rig.uow.consents.events.toList, List("hydration:granted", "medication:granted"))
+      assert(
+        rig.lastChoiceMap("Medications").exists(_.label == "Add medication"),
+        "the screen that was asked for opens"
+      )
+      assertEquals(
+        rig.uow.consents.events.toList,
+        List("attestation:attested", "hydration:granted", "medication:granted")
+      )
 
   test("an abandoned onboarding leaves no account and no consent"):
     withRig: rig =>
       rig.command("start")
+      rig.tapLabel("Are you 18 or older?", OnboardingCopy.adult)
+      rig.tapLabel(OnboardingCopy.region, "Ukraine")
       rig.tapLabel("Welcome to Dosegram", "Medication")
       rig.tapLabel("I agree that", ConsentCopy.Agree)
       rig.line("/cancel")

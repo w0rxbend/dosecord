@@ -70,7 +70,10 @@ class MoodServiceSuite extends munit.FunSuite:
       val recorded = rig.checkIn(valence, "k1", Some(energy))
       assertEquals(recorded.checkin.valence.step, valence)
       assertEquals(recorded.checkin.energy.map(_.step), Some(energy))
-      assertEquals((recorded.replayed, recorded.day.recorded.map(_.n), recorded.day.latest), (false, Some(1), Some(recorded.checkin)))
+      assertEquals(
+        (recorded.replayed, recorded.day.recorded.map(_.n), recorded.day.latest),
+        (false, Some(1), Some(recorded.checkin))
+      )
 
   test("several check-ins a day are allowed; the day value is their mean and the latest is kept apart"):
     val rig = Rig()
@@ -84,7 +87,8 @@ class MoodServiceSuite extends munit.FunSuite:
     val rig = Rig()
     val original = rig.checkIn(4, "k1").checkin
     rig.clock.advance(Duration.ofMinutes(1))
-    val amended = rig.service.setEnergy(rig.tx, SetEnergy(account, original.id, Energy.of(2).get, "k1-energy")).toOption.get
+    val amended =
+      rig.service.setEnergy(rig.tx, SetEnergy(account, original.id, Energy.of(2).get, "k1-energy")).toOption.get
     assertEquals(amended.checkin.energy.map(_.step), Some(2))
     assertEquals(amended.checkin.supersedesId, Some(original.id))
     assertEquals((amended.checkin.occurredAt, amended.checkin.localDate), (original.occurredAt, original.localDate))
@@ -97,7 +101,10 @@ class MoodServiceSuite extends munit.FunSuite:
     val amended = rig.service.setEnergy(rig.tx, SetEnergy(account, original.id, Energy.of(2).get, "e1")).toOption.get
     val retried = rig.service.setEnergy(rig.tx, SetEnergy(account, original.id, Energy.of(2).get, "e1")).toOption.get
     assertEquals((retried.checkin.id, retried.replayed), (amended.checkin.id, true))
-    assertEquals(rig.service.setEnergy(rig.tx, SetEnergy(account, original.id, Energy.of(5).get, "e2")), Left(MoodRefusal.UnknownCheckin))
+    assertEquals(
+      rig.service.setEnergy(rig.tx, SetEnergy(account, original.id, Energy.of(5).get, "e2")),
+      Left(MoodRefusal.UnknownCheckin)
+    )
     assertEquals(rig.tables.checkins.values.count(_.isLive), 1)
 
   test("Undo voids the check-in within 15 minutes; a second Undo changes nothing; later it is refused (R-MOO-10)"):
@@ -133,7 +140,10 @@ class MoodServiceSuite extends munit.FunSuite:
   test("at most five distinct tags are stored with a check-in"):
     val rig = Rig()
     val tags = List.tabulate(6)(index => UUID(7L, index.toLong))
-    assertEquals(rig.service.checkIn(rig.tx, rig.command(3, "k1").copy(tagIds = tags)), Left(MoodRefusal.TooManyTags(5)))
+    assertEquals(
+      rig.service.checkIn(rig.tx, rig.command(3, "k1").copy(tagIds = tags)),
+      Left(MoodRefusal.TooManyTags(5))
+    )
     val five = tags.take(5)
     val recorded = rig.service.checkIn(rig.tx, rig.command(3, "k2").copy(tagIds = five ++ five)).toOption.get
     assertEquals(recorded.checkin.tagIds, five)

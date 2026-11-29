@@ -128,7 +128,8 @@ object E2eSeed:
         ()
     // A second medication with one dose due a few minutes ago, so Today offers its answers (ROADMAP G3.7).
     val dueAt = now.minus(java.time.Duration.ofMinutes(3)).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
-    val dueTime = HhMm.unsafe(f"${dueAt.atZone(ZoneOffset.UTC).getHour}%02d:${dueAt.atZone(ZoneOffset.UTC).getMinute}%02d")
+    val dueTime =
+      HhMm.unsafe(f"${dueAt.atZone(ZoneOffset.UTC).getHour}%02d:${dueAt.atZone(ZoneOffset.UTC).getMinute}%02d")
     val due = fixtures.schedule(
       Clock.system,
       accountId,

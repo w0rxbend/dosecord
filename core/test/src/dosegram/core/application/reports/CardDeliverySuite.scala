@@ -31,7 +31,13 @@ class CardDeliverySuite extends munit.FunSuite:
     (1 to CardDelivery.QueueCapacity).foreach: n =>
       world.uow.transaction(tx => delivery(world).answer(tx, world.otherAccount(), world.chat, List(page(n))))
     val now = world.uow.transaction(tx => delivery(world).answer(tx, world.account, world.chat, List(page(1), page(2))))
-    assertEquals(now.map(lines), List(List(ImageCopy.inPlace("Water today: 1 of 2.0 l"), "caption 1"), List(ImageCopy.inPlace("Water today: 2 of 2.0 l"), "caption 2")))
+    assertEquals(
+      now.map(lines),
+      List(
+        List(ImageCopy.inPlace("Water today: 1 of 2.0 l"), "caption 1"),
+        List(ImageCopy.inPlace("Water today: 2 of 2.0 l"), "caption 2")
+      )
+    )
     assert(now.forall(_.attachment.isEmpty), "no image is promised")
     assertEquals(now.map(_.dedupeKey), List("image:1", "image:2"), "each text keeps the key of its image")
     assertEquals(world.uow.reports.all.size, CardDelivery.QueueCapacity)
@@ -48,7 +54,9 @@ class CardDeliverySuite extends munit.FunSuite:
     (1 to CardDelivery.DailyLimit).foreach: n =>
       world.clock.at = world.t0.plusSeconds(60L * n)
       world.uow.transaction(tx => delivery(world).answer(tx, world.account, world.chat, List(page(n))))
-      world.uow.reports.all.foreach(row => world.uow.reports.finish(row.request.id, ReportStatus.Sent, None, None, world.clock.at))
+      world.uow.reports.all.foreach(row =>
+        world.uow.reports.finish(row.request.id, ReportStatus.Sent, None, None, world.clock.at)
+      )
     world.clock.at = world.t0.plus(Duration.ofHours(3))
     val now = world.uow.transaction(tx => delivery(world).answer(tx, world.account, world.chat, List(page(21))))
     // The first of the 20 was made at 10:01 UTC, 12:01 in Kyiv; it leaves the 24 hours at 12:01 the next day.

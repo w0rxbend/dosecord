@@ -50,7 +50,8 @@ class CardLayoutSuite extends munit.FunSuite:
     val progress = WaterProgress(4800, 2000)
     assertEquals(progress.percent, 240)
     assertEquals(progress.share, 1.0)
-    val card = WaterCard.render(WaterData(LocalDate.of(2026, 11, 12), progress, 14, None, usesDrinkFactors = false), context)
+    val card =
+      WaterCard.render(WaterData(LocalDate.of(2026, 11, 12), progress, 14, None, usesDrinkFactors = false), context)
     assert(texts(card).exists(_.content == "240%"), "the image draws the true percentage")
     assert(card.text.full.contains("4.8 of 2.0 l (240%)"), card.text.full)
     assertEquals(card.text.caption, card.text.full)
@@ -115,11 +116,18 @@ class CardLayoutSuite extends munit.FunSuite:
     val boxes = Node.flatten(cells).collect { case rect: Node.Rect => rect.box }
     assert(boxes.nonEmpty)
     val panel = panels.head
-    assert(boxes.forall(box => box.x >= panel.x && box.right <= panel.right && box.y >= panel.y && box.bottom <= panel.bottom))
+    assert(
+      boxes.forall(box =>
+        box.x >= panel.x && box.right <= panel.right && box.y >= panel.y && box.bottom <= panel.bottom
+      )
+    )
 
   test("a week names the dose glyphs it shows when it shows more than one status (VA-ID-07)"):
     def week(statuses: Vector[DoseStatus]): CardOutput =
-      WeekCard.render(WeekData(LocalDate.of(2026, 11, 2), Some(Vector.fill(7)(statuses)), None, None, None, None), context)
+      WeekCard.render(
+        WeekData(LocalDate.of(2026, 11, 2), Some(Vector.fill(7)(statuses)), None, None, None, None),
+        context
+      )
     val mixed = texts(week(Vector(DoseStatus.TakenOnTime, DoseStatus.Skipped))).map(_.content)
     assert(mixed.contains(EnglishImageCopy.statusName(DoseStatus.TakenOnTime)), mixed)
     assert(mixed.contains(EnglishImageCopy.statusName(DoseStatus.Skipped)), mixed)
@@ -128,14 +136,25 @@ class CardLayoutSuite extends munit.FunSuite:
 
   test("a week names the marks of its other rows: the goal line, the empty slot, the estimate hatch and the snack dot"):
     val typical = texts(Samples.weeks.head.render(context).head).map(_.content)
-    Vector(EnglishImageCopy.yourGoal, EnglishImageCopy.noRecordMark, EnglishImageCopy.estimateMark, EnglishImageCopy.snackMark)
+    Vector(
+      EnglishImageCopy.yourGoal,
+      EnglishImageCopy.noRecordMark,
+      EnglishImageCopy.estimateMark,
+      EnglishImageCopy.snackMark
+    )
       .foreach(name => assert(typical.contains(name), s"'$name' is missing from $typical"))
     val medicationOnly = texts(Samples.weeks.last.render(context).head).map(_.content)
-    Vector(EnglishImageCopy.yourGoal, EnglishImageCopy.noRecordMark, EnglishImageCopy.estimateMark, EnglishImageCopy.snackMark)
+    Vector(
+      EnglishImageCopy.yourGoal,
+      EnglishImageCopy.noRecordMark,
+      EnglishImageCopy.estimateMark,
+      EnglishImageCopy.snackMark
+    )
       .foreach(name => assert(!medicationOnly.contains(name), s"'$name' is named without its mark"))
 
   test("a week or a one-page strip whose body fits the square canvas collapses to it; a fuller one stays portrait"):
-    def sizes(fixture: dosegram.render.Fixture): Vector[dosegram.render.scene.Size] = fixture.render(context).map(_.scene.size)
+    def sizes(fixture: dosegram.render.Fixture): Vector[dosegram.render.scene.Size] =
+      fixture.render(context).map(_.scene.size)
     def named(name: String): dosegram.render.Fixture = Samples.all.find(_.name == name).get
     assertEquals(sizes(named("week/medication-only")), Vector(CardFrame.Square))
     assertEquals(sizes(named("week/typical")), Vector(CardFrame.Portrait))
@@ -152,7 +171,10 @@ class CardLayoutSuite extends munit.FunSuite:
     val names = texts(typical).map(_.content)
     Vector(EnglishImageCopy.sleepEntriesMark, EnglishImageCopy.sleepNapMark, EnglishImageCopy.sleepTypicalMark)
       .foreach(name => assert(names.contains(name), s"'$name' is missing"))
-    assert(Set("legend.sleep.night", "legend.sleep.nap", "legend.sleep.typical").subsetOf(roles(typical)), roles(typical))
+    assert(
+      Set("legend.sleep.night", "legend.sleep.nap", "legend.sleep.typical").subsetOf(roles(typical)),
+      roles(typical)
+    )
     // Two nights and a nap, but too few for typical times.
     val few = texts(named("sleep/few")).map(_.content)
     assert(!few.contains(EnglishImageCopy.sleepTypicalMark), few)
@@ -190,11 +212,13 @@ class CardLayoutSuite extends munit.FunSuite:
     val square = CardFrame(context, CardFrame.Square, context.tokens.surface)
     val body = texts(card).filterNot(_.content == EnglishImageCopy.footer)
     assert(body.forall(_.anchor.y <= square.bodyBottom), body.map(_.anchor.y).max)
-    val glyphs = Node.flatten(card.scene.nodes).collect { case mark: Node.Mark if mark.meta.role.startsWith("dose.") => mark }
+    val glyphs =
+      Node.flatten(card.scene.nodes).collect { case mark: Node.Mark if mark.meta.role.startsWith("dose.") => mark }
     assertEquals(glyphs.size, 6)
 
   test("a day with only a mood entry has no halo and its picture stands in the middle of the card (VA-BL-05)"):
-    val card = DayCard.render(DayData(LocalDate.of(2026, 11, 12), Samples.partialDay.mood, None, None, None, None), context)
+    val card =
+      DayCard.render(DayData(LocalDate.of(2026, 11, 12), Samples.partialDay.mood, None, None, None, None), context)
     val marks = card.scene.nodes.collect { case mark: Node.Mark => mark.meta.role }
     assert(!marks.exists(_.startsWith("halo.")), marks)
     val label = texts(card).find(_.content == EnglishImageCopy.moodLabel(Samples.partialDay.mood.get)).get

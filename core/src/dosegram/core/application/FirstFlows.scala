@@ -1,5 +1,6 @@
 package dosegram.core.application
 
+import dosegram.core.domain.Region
 import dosegram.contracts.*
 import dosegram.core.application.identity.AccountCreateFlow
 import dosegram.core.chat.CallbackCodec
@@ -21,12 +22,18 @@ import dosegram.core.ports.UnitOfWork
   */
 object FirstFlows:
 
-  def flows(clock: Clock): Map[String, dosegram.core.chat.Flow] =
-    Map(AccountCreateFlow.Id -> AccountCreateFlow.flow(clock))
+  def flows(clock: Clock, regions: Set[Region] = Region.all): Map[String, dosegram.core.chat.Flow] =
+    Map(AccountCreateFlow.Id -> AccountCreateFlow.flow(clock, regions))
 
-  def handler(uow: UnitOfWork, adapters: Map[String, ChatAdapter], codec: CallbackCodec, clock: Clock): ChatHandler =
+  def handler(
+      uow: UnitOfWork,
+      adapters: Map[String, ChatAdapter],
+      codec: CallbackCodec,
+      clock: Clock,
+      regions: Set[Region] = Region.all
+  ): ChatHandler =
     val engine = WizardEngine(
-      flows = flows(clock),
+      flows = flows(clock, regions),
       flowCommands = Map.empty,
       codec = codec,
       clock = clock,

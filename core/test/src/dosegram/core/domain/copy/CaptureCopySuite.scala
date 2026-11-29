@@ -32,6 +32,8 @@ class CaptureCopySuite extends munit.FunSuite:
 
   test("routine copy stays inside 160 characters and an outcome inside 80 (BUX-MSG-03)"):
     val outcomes = List("water.added", "water.added.goal_reached", "water.undone", "checkin.undone")
-    WaterCopy.entries.concat(CheckInCopy.entries).foreach: entry =>
-      val limit = if outcomes.contains(entry.id) then 80 else 160
-      assert(entry.text.length <= limit, s"${entry.id} has ${entry.text.length} characters")
+    WaterCopy.entries
+      .concat(CheckInCopy.entries)
+      .foreach: entry =>
+        val limit = if outcomes.contains(entry.id) then 80 else 160
+        assert(entry.text.length <= limit, s"${entry.id} has ${entry.text.length} characters")

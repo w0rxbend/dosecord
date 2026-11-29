@@ -39,7 +39,11 @@ final class SettingsApiSuite extends ApiSuite:
     val refused = patch("/api/v1/settings", settingsBody("Mars/Olympus", language = "xx"), token, ifMatch(saved))
     assertProblem(refused, 422, "validation_failed")
     assertEquals(refused.fieldErrors.toSet, Set("language" -> "unsupported", "timeZone" -> "unknown"))
-    assertProblem(patch("/api/v1/settings", settingsBody("Europe/Kyiv", "sepia"), token, ifMatch(saved)), 400, "validation_failed")
+    assertProblem(
+      patch("/api/v1/settings", settingsBody("Europe/Kyiv", "sepia"), token, ifMatch(saved)),
+      400,
+      "validation_failed"
+    )
 
   test("Ukrainian is offered in its own name; once chosen, the bootstrap and the server's sentences follow (G2.22)"):
     val account = telegramAccount("Europe/Kyiv")
@@ -80,7 +84,11 @@ final class SettingsApiSuite extends ApiSuite:
       List("1 schedule follows your time zone and keeps its clock times.")
     )
     assertEquals(get("/api/v1/settings", token).json("timeZone").str, "Europe/Kyiv", "a preview writes nothing")
-    assertProblem(post("/api/v1/time-zone-previews", ujson.Obj("timeZone" -> "Nowhere"), token), 422, "validation_failed")
+    assertProblem(
+      post("/api/v1/time-zone-previews", ujson.Obj("timeZone" -> "Nowhere"), token),
+      422,
+      "validation_failed"
+    )
 
     val read = get("/api/v1/settings", token)
     val moved = patch("/api/v1/settings", settingsBody("Europe/Lisbon"), token, ifMatch(read))
@@ -146,7 +154,10 @@ final class SettingsApiSuite extends ApiSuite:
     fixtures.grant(account.accountId, ConsentPurpose.Hydration)
     val token = login(account)
     val read = get("/api/v1/settings", token)
-    assertEquals(patch("/api/v1/settings", settingsBody("Europe/Kyiv", language = "uk"), token, ifMatch(read)).status, 200)
+    assertEquals(
+      patch("/api/v1/settings", settingsBody("Europe/Kyiv", language = "uk"), token, ifMatch(read)).status,
+      200
+    )
     val items = get("/api/v1/consents", token).json("items").arr.toList
     val byPurpose = items.map(item => item("purpose").str -> item).toMap
     assertEquals(

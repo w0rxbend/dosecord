@@ -59,7 +59,10 @@ final class TrackingApiSuite extends ApiSuite:
     assertEquals(removed.status, 200, removed.body)
     assertEquals(removed.json("totalMl").num.toInt, 300)
     assertEquals(delete(s"/api/v1/hydration/entries/$entry", token).json("totalMl").num.toInt, 300)
-    assertEquals(get("/api/v1/hydration/entries", token).json("items").arr.map(_("amountMl").num.toInt).toList, List(300))
+    assertEquals(
+      get("/api/v1/hydration/entries", token).json("items").arr.map(_("amountMl").num.toInt).toList,
+      List(300)
+    )
     assertProblem(delete(s"/api/v1/hydration/entries/${java.util.UUID.randomUUID()}", token), 404, "not_found")
 
   test("the goal and the quick-add amounts are edited on the version the client read"):
@@ -269,7 +272,10 @@ final class TrackingApiSuite extends ApiSuite:
     assertEquals(charts, List("hydration" -> List("water-by-day"), "mood" -> List("mood-by-day")))
     val mood = blocks(1)("charts")(0)
     assertEquals(mood("marks").arr.size, 7)
-    assertEquals(mood("summary").str, "Daily mood, 7 Nov to 13 Nov. Check-ins on 1 of 7 days. A day without a check-in is a gap.")
+    assertEquals(
+      mood("summary").str,
+      "Daily mood, 7 Nov to 13 Nov. Check-ins on 1 of 7 days. A day without a check-in is a gap."
+    )
     assertEquals(mood("table")("columns").arr.map(_.str).toList, List("Day", "Daily mood", "Check-ins"))
 
   test("a block without a record has no chart"):

@@ -5,6 +5,7 @@
   import AsyncView from '../../ui/AsyncView.svelte';
   import Screen from '../../ui/Screen.svelte';
   import InventoryPanel from './InventoryPanel.svelte';
+  import PausePanel from './PausePanel.svelte';
   import MedEditor from './MedEditor.svelte';
 
   /** Absent for a new medication. */
@@ -12,15 +13,16 @@
 
   const { api, router } = useApp();
   const loaded = new Resource(async () => {
-    const [options, medication, schedules, inventory] = await Promise.all([
+    const [options, medication, schedules, inventory, scheduleOptions] = await Promise.all([
       api.medicationOptions(),
       id ? api.medication(id) : null,
       id ? api.schedules(id) : [],
       id ? api.inventory(id) : null,
+      id ? api.scheduleOptions() : null,
     ]);
     // The times live on the schedule that has not ended (ADR-020 decision 9: at most one).
     const schedule = schedules.find((item) => item.status !== 'ended') ?? null;
-    return { options, medication, schedule, inventory };
+    return { options, medication, schedule, inventory, today: scheduleOptions?.today ?? null };
   });
 
   function open(event: MouseEvent, path: string): void {
@@ -31,7 +33,7 @@
 
 <Screen title={id ? en.editor.titleEdit : en.editor.titleNew}>
   <AsyncView resource={loaded} loadingLabel={en.editor.loading} skeletonRows={5}>
-    {#snippet children({ options, medication, schedule, inventory })}
+    {#snippet children({ options, medication, schedule, inventory, today })}
       <MedEditor {options} {medication}>
         {#snippet after()}
           {#if medication}
@@ -45,6 +47,7 @@
                 </a>
               </div>
             </section>
+            {#if schedule && today && schedule.pattern !== 'as_needed'}<PausePanel {medication} {schedule} {today} />{/if}
             <InventoryPanel medicationId={medication.id} current={inventory} />
           {/if}
         {/snippet}

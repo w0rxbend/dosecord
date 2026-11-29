@@ -114,10 +114,12 @@ class KeyServicePgSuite extends PgSuite, ScalaCheckSuite:
     val clock = MutableClock(t0)
     val keys = DataKeys(ring("rot", 5), clock)
     val account = fixtures.account()
-    val (before, hashBefore) = inTx(keys)((_, s) => (s.seal(field(account), Array[Byte](7)), s.lookupHash(account, "p", "x")))
+    val (before, hashBefore) =
+      inTx(keys)((_, s) => (s.seal(field(account), Array[Byte](7)), s.lookupHash(account, "p", "x")))
     clock.advance(Duration.ofSeconds(1))
     assertEquals(inTx(keys)((conn, _) => keys.rotate(conn, KeyOwner.Account(account))), 2)
-    val (after, hashAfter) = inTx(keys)((_, s) => (s.seal(field(account), Array[Byte](8)), s.lookupHash(account, "p", "x")))
+    val (after, hashAfter) =
+      inTx(keys)((_, s) => (s.seal(field(account), Array[Byte](8)), s.lookupHash(account, "p", "x")))
     assertEquals(after.slice(1, 5).toList, List[Byte](0, 0, 0, 2), "the header carries the key version")
     assertEquals(before.slice(1, 5).toList, List[Byte](0, 0, 0, 1))
     inTx(keys): (_, s) =>
@@ -180,7 +182,11 @@ class KeyServicePgSuite extends PgSuite, ScalaCheckSuite:
       given Connection = conn
       sql"SELECT count(*)::int FROM account_keys WHERE account_id = $account".queryOne[Int]()
     assertEquals(stored, Some(1))
-    assertEquals(keyEvents(account), List("key.dek.created system:keys data_key create"), "the rolled-back key left no row")
+    assertEquals(
+      keyEvents(account),
+      List("key.dek.created system:keys data_key create"),
+      "the rolled-back key left no row"
+    )
 
   test("a forgotten owner's keys leave memory at once: once its key rows are gone, nothing opens"):
     val keys = DataKeys(ring("fg", 12), MutableClock(t0))

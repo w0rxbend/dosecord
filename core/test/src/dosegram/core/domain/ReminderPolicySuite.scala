@@ -1,7 +1,7 @@
 package dosegram.core.domain
 
-/** ROADMAP M1.1: `ReminderPolicy` carries the ADR-012 / DESIGN.md section 7.1 defaults; snooze options are positive
-  * and bounded.
+/** ROADMAP M1.1: `ReminderPolicy` carries the ADR-012 / DESIGN.md section 7.1 defaults; snooze options are positive and
+  * bounded.
   */
 class ReminderPolicySuite extends munit.FunSuite:
 

@@ -1,5 +1,6 @@
 package dosegram.infra
 
+import dosegram.core.domain.Region
 import dosegram.core.chat.CallbackKey
 import dosegram.core.chat.CallbackKeys
 import dosegram.infra.crypto.KekRing
@@ -143,7 +144,10 @@ final case class Settings(
     purgeListPath: String = Settings.DefaultPurgeListPath,
     // The key-encryption keys of ARCHITECTURE SEC-02. Production refuses to start without its own; development and
     // tests use the development key.
-    kek: KekRing = KekRing.development
+    kek: KekRing = KekRing.development,
+    // The regions onboarding serves (PRODUCT_SPEC R-IDC-4, ROADMAP G2.8): empty by default, so a new user is told the
+    // service is not available in the region and nothing is stored. Existing accounts are not affected.
+    onboardingRegions: Set[Region] = Set.empty
 ):
   /** Where the owner alerts go (supervisor decision, 2026-11-14, ARCHITECTURE section 18.4): `OWNER_ALERT_CHAT`, else
     * the private chat of the only allowlisted Telegram user (a private chat's id is the user's id). With several
@@ -371,6 +375,14 @@ object Settings:
       "123456789"
     ),
     EnvSpec(
+      "ONBOARDING_REGIONS",
+      required = false,
+      secret = false,
+      "Regions where new accounts can be created: eu_eea, ua, comma-separated. Empty by default: onboarding then " +
+        "ends at the region step and stores nothing. List a region only once its legal position is recorded (OA-11).",
+      "ua"
+    ),
+    EnvSpec(
       "PURGE_LIST_PATH",
       required = false,
       secret = false,
@@ -485,6 +497,12 @@ object Settings:
       case _ => { errors = errors :+ "RESVG_PATH and RENDER_FONTS_DIR must be set together"; None }
 
     val databaseUrl = required("DATABASE_URL")
+    val onboardingRegions =
+      parsed("ONBOARDING_REGIONS", "a comma-separated list of eu_eea and ua", Set.empty[Region])(raw =>
+        val codes = raw.split(",").map(_.trim).filter(_.nonEmpty).toList
+        val regions = codes.flatMap(Region.ofCode)
+        Option.when(regions.size == codes.size)(regions.toSet)
+      ).getOrElse(Set.empty)
     val ownerAlertChat = parsed("OWNER_ALERT_CHAT", "a Telegram chat id (an integer)", "")(chat =>
       Option.when(chat.matches("-?[0-9]{1,20}"))(chat)
     )
@@ -563,6 +581,7 @@ object Settings:
           healthAddress = healthAddress,
           httpAddress = httpAddress,
           ownerAlertChat = ownerAlertChat,
+          onboardingRegions = onboardingRegions,
           purgeListPath = lookup("PURGE_LIST_PATH").getOrElse(DefaultPurgeListPath),
           kek = kek.get
         )

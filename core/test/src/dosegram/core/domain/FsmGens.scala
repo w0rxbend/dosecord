@@ -77,7 +77,7 @@ object FsmGens:
             nextActionAt = Some(until)
           )
         }
-      case OccurrenceStatus.Taken     =>
+      case OccurrenceStatus.Taken =>
         Gen.const(
           base.copy(
             status = OccurrenceStatus.Taken,
@@ -86,11 +86,11 @@ object FsmGens:
             nextActionAt = None
           )
         )
-      case OccurrenceStatus.Skipped   =>
+      case OccurrenceStatus.Skipped =>
         Gen.const(base.copy(status = OccurrenceStatus.Skipped, skippedAt = Some(scheduledFor), nextActionAt = None))
-      case OccurrenceStatus.Missed    =>
+      case OccurrenceStatus.Missed =>
         Gen.const(base.copy(status = OccurrenceStatus.Missed, missedAt = Some(base.missDeadline), nextActionAt = None))
-      case OccurrenceStatus.Unknown   =>
+      case OccurrenceStatus.Unknown =>
         Gen.oneOf(UnknownReason.values.toList).map { reason =>
           base.copy(status = OccurrenceStatus.Unknown, unknownReason = Some(reason), nextActionAt = None)
         }

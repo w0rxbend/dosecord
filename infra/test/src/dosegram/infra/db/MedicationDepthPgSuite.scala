@@ -19,13 +19,14 @@ import dosegram.core.scheduling.ScheduleLifecycle
 import java.security.SecureRandom
 import java.sql.Connection
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import scala.collection.mutable.ListBuffer
 import scala.language.implicitConversions
 
-/** The refill notice, its buttons, "Pause for..." and the resume at its date against Postgres 18 (PRODUCT_SPEC
-  * R-REG-5, R-REG-14, R-REG-15, AC-REG-5, AC-REG-9; BOT_UX section 10.5; ROADMAP G9.10, G9.12).
+/** The refill notice, its buttons, "Pause for..." and the resume at its date against Postgres 18 (PRODUCT_SPEC R-REG-5,
+  * R-REG-14, R-REG-15, AC-REG-5, AC-REG-9; BOT_UX section 10.5; ROADMAP G9.10, G9.12).
   */
 class MedicationDepthPgSuite extends PgSuite:
 
@@ -61,7 +62,11 @@ class MedicationDepthPgSuite extends PgSuite:
     val medication: UUID = fixtures.uow.transaction(_.schedules.get(schedule).get.medicationId)
     fixtures.uow.transaction(
       _.medicationDepth.inventory
-        .save(InventorySettings(medication, account, onHand, 1, Some(RefillThreshold.Days(7)), s"count-$account"), None, clock.now())
+        .save(
+          InventorySettings(medication, account, onHand, 1, Some(RefillThreshold.Days(7)), s"count-$account"),
+          None,
+          clock.now()
+        )
     )
     val lifecycle = ScheduleLifecycle(fixtures.uow, clock)
     val loop = MedicationDepthLoop(fixtures.uow, clock, ids, codec, lifecycle, (_, e) => errors += e)
@@ -136,7 +141,8 @@ class MedicationDepthPgSuite extends PgSuite:
       given Connection = conn
       sql"UPDATE medication_inventory SET on_hand = 3 WHERE medication_id = $last".execute()
     low.clock.at = local(21, "07:30")
-    val loop = MedicationDepthLoop(fixtures.uow, low.clock, ids, codec, low.lifecycle, (_, e) => low.errors += e, batch = 1)
+    val loop =
+      MedicationDepthLoop(fixtures.uow, low.clock, ids, codec, low.lifecycle, (_, e) => low.errors += e, batch = 1)
     loop.tick()
     assertEquals(low.notices.size, 1)
     assertEquals(List(first, second).filterNot(_ eq low).flatMap(_.notices), Nil)
@@ -168,7 +174,9 @@ class MedicationDepthPgSuite extends PgSuite:
 
   test("Stop for this pack ends the notices; a refill with the offered quantity starts them again later"):
     val rig = Rig(onHand = 3)
-    fixtures.uow.transaction(_.medicationDepth.inventory.refill(rig.account, rig.medication, 1, "first", rig.clock.now()))
+    fixtures.uow.transaction(
+      _.medicationDepth.inventory.refill(rig.account, rig.medication, 1, "first", rig.clock.now())
+    )
     rig.clock.at = local(21, "07:30")
     assert(rig.text(rig.tap("refill.stop", 0)).contains("No more refill notices for this pack"))
     rig.loop.tick()
@@ -218,4 +226,62 @@ class MedicationDepthPgSuite extends PgSuite:
     assertEquals(fixtures.uow.transaction(_.schedules.get(rig.schedule).get.status), ScheduleStatus.Active)
     assertEquals(fixtures.uow.transaction(_.medications.get(rig.medication).get.status), MedicationStatus.Active)
     assertEquals(rig.errors.toList, Nil)
+  // ---------- course finished (PRODUCT_SPEC R-SCH-4) ----------
+
+  private def resolveOpenDoses(schedule: UUID): Unit =
+    withConnection: conn =>
+      given Connection = conn
+      sql"""UPDATE dose_occurrences SET status = 'missed', missed_at = scheduled_for, next_action_at = NULL
+            WHERE schedule_id = $schedule AND status IN ('pending', 'due', 'snoozed')""".execute()
+      ()
+
+  private def endOn(rig: Rig, date: LocalDate): Unit =
+    fixtures.uow.transaction(tx => rig.lifecycle.setEndDateInTx(tx, rig.schedule, Some(date), rig.clock.now()))
+
+  test("R-SCH-4: one silent course-finished notice after the end date's last dose resolves, and Extend moves the date"):
+    val rig = Rig(onHand = 50)
+    endOn(rig, LocalDate.of(2026, 9, 22))
+    rig.clock.at = local(22, "10:00")
+    rig.loop.tick()
+    assertEquals(rig.notices.filter(_.contains("ended on")), Nil, "the end date's 09:00 dose is still open")
+    resolveOpenDoses(rig.schedule)
+    rig.loop.tick()
+    rig.loop.tick()
+    val finished = rig.notices.filter(_.contains("ended on"))
+    assertEquals(finished.size, 1, "sent once")
+    assert(
+      finished.head.contains("The course of Iron you set ended on Tue 22 Sep. Its reminders have stopped."),
+      finished.head
+    )
+    assert(ujson.read(finished.head)("silent").bool, finished.head)
+    assert(finished.head.contains("Archive") && finished.head.contains("Extend"), finished.head)
+
+    val choices = rig.text(rig.tap("course.extend", 0))
+    assert(choices.contains("Until when should reminders for Iron run?"), choices)
+    val extended = rig.text(rig.tap("course.extend", 7))
+    assert(extended.contains("Iron now ends on Tue 29 Sep."), extended)
+    assertEquals(fixtures.uow.transaction(_.schedules.get(rig.schedule).get.endDate), Some(LocalDate.of(2026, 9, 29)))
+    val next = fixtures.uow.transaction(_.occurrences.nextScheduledAfter(rig.schedule, rig.clock.now()))
+    assertEquals(next, Some(local(23, "09:00")), "the reminders go on")
+    assertEquals(rig.errors.toList, Nil)
+
+  test("R-SCH-4: Archive ends the course; in discreet mode the notice names nothing"):
+    val rig = Rig(onHand = 50)
+    fixtures.uow.transaction(tx =>
+      tx.accounts
+        .saveSettings(rig.account, tx.accounts.settingsOf(rig.account).get.copy(isDiscreet = true), rig.clock.now())
+    )
+    endOn(rig, LocalDate.of(2026, 9, 21))
+    rig.clock.at = local(22, "00:30")
+    resolveOpenDoses(rig.schedule)
+    rig.loop.tick()
+    val finished = rig.notices.filter(_.contains("ended on"))
+    assertEquals(finished.size, 1)
+    assert(finished.head.contains("A course you set ended on Mon 21 Sep."), finished.head)
+    assert(!finished.head.contains("Iron"), "discreet: no name")
+    val archived = rig.text(rig.tap("course.archive", 0))
+    assert(archived.contains("Iron is archived."), archived)
+    assertEquals(fixtures.uow.transaction(_.schedules.get(rig.schedule).get.status), ScheduleStatus.Archived)
+    rig.loop.tick()
+    assertEquals(rig.notices.count(_.contains("ended on")), 1, "an archived course is not announced again")
 end MedicationDepthPgSuite

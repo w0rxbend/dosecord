@@ -55,13 +55,18 @@ class CardSuite extends munit.FunSuite:
     }
 
   test("every emitted document stays inside SVG profile 1"):
-    everyVariant.foreach((name, card, _) => assertEquals(SvgProfile.violations(SvgEmitter.emit(card.scene)), Vector.empty, name))
+    everyVariant.foreach((name, card, _) =>
+      assertEquals(SvgProfile.violations(SvgEmitter.emit(card.scene)), Vector.empty, name)
+    )
 
   test("every number drawn as a value also appears in the text equivalent (VA-PR-01)"):
     everyVariant.foreach { (name, card, _) =>
       val spoken = Numbers.findAllIn(card.text.full).toSet
-      val drawn = Node.flatten(card.scene.nodes).collect { case text: Node.Text if text.kind == TextKind.Value => text.content }
-      drawn.flatMap(Numbers.findAllIn).foreach(number => assert(spoken(number), s"$name draws $number, which '${card.text.full}' lacks"))
+      val drawn =
+        Node.flatten(card.scene.nodes).collect { case text: Node.Text if text.kind == TextKind.Value => text.content }
+      drawn
+        .flatMap(Numbers.findAllIn)
+        .foreach(number => assert(spoken(number), s"$name draws $number, which '${card.text.full}' lacks"))
     }
 
   test("every personal card carries the non-advice footer (VA-LA-02)"):
@@ -85,13 +90,18 @@ class CardSuite extends munit.FunSuite:
 
   test("discreet cards have a generic caption and personal ones a spoiler (VA-PV-03)"):
     cards(Theme.Dark, Privacy.Discreet).foreach { (name, card) =>
-      assert(Numbers.findFirstIn(card.text.caption).isEmpty || card.scene.templateId == MilestoneCard.TemplateId, s"$name: ${card.text.caption}")
+      assert(
+        Numbers.findFirstIn(card.text.caption).isEmpty || card.scene.templateId == MilestoneCard.TemplateId,
+        s"$name: ${card.text.caption}"
+      )
       val isGlobal = Set(MoodCard.TemplateId, MilestoneCard.TemplateId)(card.scene.templateId)
       assertEquals(card.hasSpoiler, !isGlobal, name)
     }
 
   test("file names are neutral constants (VA-PV-05)"):
-    everyVariant.foreach((name, card, _) => assert(card.fileName.matches("dosegram-[a-z-]+\\.png"), s"$name: ${card.fileName}"))
+    everyVariant.foreach((name, card, _) =>
+      assert(card.fileName.matches("dosegram-[a-z-]+\\.png"), s"$name: ${card.fileName}")
+    )
 
   test("a caption never exceeds the photo caption limit, and a long text is announced (VA-TX-01)"):
     everyVariant.foreach((name, card, _) => assert(card.text.caption.length <= TextEquivalent.CaptionLimit, name))
@@ -119,7 +129,9 @@ class CardSuite extends munit.FunSuite:
 
   test("missed doses change the halo and the medication row, never the blob (VA-BL-01)"):
     val context = Samples.context(Theme.Light, Privacy.Named)
-    def blobOf(card: CardOutput): Vector[Node] = card.scene.nodes.collect { case mark: Node.Mark if mark.meta == BlobFigure.Mark => mark }
+    def blobOf(card: CardOutput): Vector[Node] = card.scene.nodes.collect {
+      case mark: Node.Mark if mark.meta == BlobFigure.Mark => mark
+    }
     val recorded = DayCard.render(Samples.partialDay, context)
     val missed = DayCard.render(Samples.partialDay.copy(medication = Some(Vector.fill(4)(DoseStatus.Missed))), context)
     assertEquals(blobOf(missed), blobOf(recorded))

@@ -393,7 +393,13 @@ class DecideSuite extends munit.FunSuite:
 
   test("(snoozed, tick) past miss deadline without delivery: unknown"):
     val result =
-      Decide.decide(snoozedOcc(t("09:30")), policy, noQuiet, t("11:00"), tick(delivered = false, lastHealthyTick = t("10:00")))
+      Decide.decide(
+        snoozedOcc(t("09:30")),
+        policy,
+        noQuiet,
+        t("11:00"),
+        tick(delivered = false, lastHealthyTick = t("10:00"))
+      )
     assertEquals(result.row.status, OccurrenceStatus.Unknown)
 
   // --------------------------------------------------------------------------
@@ -798,12 +804,14 @@ class DecideSuite extends munit.FunSuite:
     val quiet0 = noQuiet
     // 09:00 due (seq 1, miss at 09:20); snooze 10m at 09:05 -> until 09:15; wake at 09:15 -> due again.
     val snoozed = Decide.decide(
-      Occurrence.scheduled(t("09:00"), tight).copy(
-        status = OccurrenceStatus.Due,
-        reminderSeq = 1,
-        lastRemindedAt = Some(t("09:00")),
-        nextActionAt = Some(t("09:10"))
-      ),
+      Occurrence
+        .scheduled(t("09:00"), tight)
+        .copy(
+          status = OccurrenceStatus.Due,
+          reminderSeq = 1,
+          lastRemindedAt = Some(t("09:00")),
+          nextActionAt = Some(t("09:10"))
+        ),
       tight,
       quiet0,
       t("09:05"),
@@ -903,15 +911,33 @@ class DecideSuite extends munit.FunSuite:
       OccurrenceEvent.NoteAdded("n")
     )
     val fixtures: List[Occurrence] =
-      List(pendingOcc, dueOcc(), snoozedOcc(t("09:30")), takenOcc(t("09:03")), skippedOcc(t("09:03")),
-        missedOcc(t("11:00")), unknownOcc, cancelledOcc)
+      List(
+        pendingOcc,
+        dueOcc(),
+        snoozedOcc(t("09:30")),
+        takenOcc(t("09:03")),
+        skippedOcc(t("09:03")),
+        missedOcc(t("11:00")),
+        unknownOcc,
+        cancelledOcc
+      )
     assertEquals(fixtures.map(_.status).distinct.size, OccurrenceStatus.values.size)
     assertEquals(events.size, 7)
     val cells =
       for
         occ <- fixtures
         event <- events
-      yield (occ.status, event, Decide.decide(occ, policy, noQuiet, t("09:20"), DecideContext(event, delivered = true, lastHealthyTick = t("08:00"))))
+      yield (
+        occ.status,
+        event,
+        Decide.decide(
+          occ,
+          policy,
+          noQuiet,
+          t("09:20"),
+          DecideContext(event, delivered = true, lastHealthyTick = t("08:00"))
+        )
+      )
     assertEquals(cells.size, 56)
     cells.foreach { case (status, event, result) =>
       assert(
@@ -919,7 +945,6 @@ class DecideSuite extends munit.FunSuite:
         s"invariants broken by ($status, $event): ${result.row}"
       )
     }
-
 
   // --------------------------------------------------------------------------
   // QuietHoursContext

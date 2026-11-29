@@ -33,11 +33,23 @@ class WeekCardsSuite extends munit.FunSuite:
 
   private val week = WeekData(
     Monday,
-    Some(Vector(Vector(TakenOnTime, Skipped), Vector.empty, Vector(Open), Vector(TakenOnTime), Vector.empty, Vector.empty, Vector.empty)),
+    Some(
+      Vector(
+        Vector(TakenOnTime, Skipped),
+        Vector.empty,
+        Vector(Open),
+        Vector(TakenOnTime),
+        Vector.empty,
+        Vector.empty,
+        Vector.empty
+      )
+    ),
     Some(Vector(Some(WaterProgress(1000, 2000)), None, None, None, None, None, None)),
     None,
     Some(Vector(Some(MoodState(6, 4)), None, None, None, None, None, None)),
-    Some(Vector(SleepEvidence.QuietWindowOnly, SleepEvidence.Recorded(420, 480)) ++ Vector.fill(5)(SleepEvidence.NoRecord))
+    Some(
+      Vector(SleepEvidence.QuietWindowOnly, SleepEvidence.Recorded(420, 480)) ++ Vector.fill(5)(SleepEvidence.NoRecord)
+    )
   )
 
   test("the glance draws one row per tracked domain, no number, and a dotted cell for a day without a record"):
@@ -56,12 +68,16 @@ class WeekCardsSuite extends munit.FunSuite:
   test("a glance of two rows starts under its title like one of four, and leaves the rest of the card below"):
     val two = WeekGlanceCard.render(week.copy(medication = None, sleep = None), context)
     val four = WeekGlanceCard.render(week, context)
-    val weekdayRow = (card: CardOutput) => Node.flatten(card.scene.nodes).collect { case t: Node.Text if t.kind == TextKind.Axis => t.anchor.y }.distinct
+    val weekdayRow = (card: CardOutput) =>
+      Node.flatten(card.scene.nodes).collect { case t: Node.Text if t.kind == TextKind.Axis => t.anchor.y }.distinct
     assertEquals(weekdayRow(two), weekdayRow(four))
 
   test("a medication day with nothing scheduled has no cell, and the legend says what the empty place means"):
     val withBlankDays = WeekGlanceCard.render(week, context)
-    assert(texts(withBlankDays, TextKind.Label).contains(context.copy.glanceBlankNote), texts(withBlankDays, TextKind.Label))
+    assert(
+      texts(withBlankDays, TextKind.Label).contains(context.copy.glanceBlankNote),
+      texts(withBlankDays, TextKind.Label)
+    )
     val everyDayScheduled = week.copy(medication = Some(Vector.fill(7)(Vector(TakenOnTime))))
     val full = WeekGlanceCard.render(everyDayScheduled, context)
     assert(!texts(full, TextKind.Label).contains(context.copy.glanceBlankNote), "no empty place, no note")
@@ -69,7 +85,11 @@ class WeekCardsSuite extends munit.FunSuite:
     assert(texts(WeekGlanceCard.render(week, uk), TextKind.Label).contains(UkrainianImageCopy.glanceBlankNote))
 
   // The cycle 10 verification: at a mean of 1.0 the blob touched the count of days beside it.
-  for (copyName, copyContext) <- Vector("English" -> context, "Ukrainian" -> Samples.context(Theme.Light, Privacy.Aggregate, UkrainianImageCopy)) do
+  for (copyName, copyContext) <- Vector(
+      "English" -> context,
+      "Ukrainian" -> Samples.context(Theme.Light, Privacy.Aggregate, UkrainianImageCopy)
+    )
+  do
     test(s"mood by weekday keeps every blob clear of the words of its row, at both ends of the scale ($copyName)"):
       val rows = DayOfWeek.values.toVector.zip(Vector(1.0, 1.0, 5.0, 5.0, 3.0, 1.0, 5.0)).zipWithIndex.map {
         case ((day, mean), index) => MoodWeekdayRow(day, Some(mean), 12 + index % 2)
@@ -81,10 +101,14 @@ class WeekCardsSuite extends munit.FunSuite:
       val extent = (line: Node.Text) => SceneGeometry.text(line, copyContext.fitter)
       rows.zip(blobs).foreach { (row, blob) =>
         val name = lines.find(_.content == copyContext.copy.weekdayName(row.day)).get
-        val onRow = (content: String) => lines.find(line => line.content == content && StrictMath.abs(line.anchor.y - name.anchor.y) < 1).get
+        val onRow = (content: String) =>
+          lines.find(line => line.content == content && StrictMath.abs(line.anchor.y - name.anchor.y) < 1).get
         val count = extent(onRow(copyContext.copy.moodWeekdayDays(row.checkInDays)))
         val value = extent(onRow(copyContext.copy.insightValue(row.mean.get)))
-        assert(count.left - extent(name).right >= 16, s"${row.day}: ${count.left - extent(name).right} px from the name")
+        assert(
+          count.left - extent(name).right >= 16,
+          s"${row.day}: ${count.left - extent(name).right} px from the name"
+        )
         assert(blob.left - count.right >= 24, s"${row.day}: ${blob.left - count.right} px from the count of days")
         assert(value.left - blob.right >= 24, s"${row.day}: ${value.left - blob.right} px from the value")
       }
@@ -118,15 +142,24 @@ class WeekCardsSuite extends munit.FunSuite:
     )
     val card = MoodWeekdayCard.render(MoodWeekdayData(Monday, Monday.plusDays(55), rows), context)
     assertEquals(blobs(card), 5)
-    val names = Node.flatten(card.scene.nodes).collect { case text: Node.Text if text.content.length == 3 => text.content }
-    assertEquals(names.filter(Set("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")), Vector("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"))
+    val names =
+      Node.flatten(card.scene.nodes).collect { case text: Node.Text if text.content.length == 3 => text.content }
+    assertEquals(
+      names.filter(Set("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")),
+      Vector("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    )
     assertEquals(figures(card).filter(_.contains('.')), Vector("4.5", "1.5", "3.0", "2.0", "5.0"))
     for word <- Vector("best", "worst", "highest", "lowest", "better", "worse") do
       assert(!card.text.full.toLowerCase.contains(word), s"'$word' in ${card.text.full}")
 
   test("the Ukrainian week cards keep their figures and their plural forms"):
     val uk = Samples.context(Theme.Dark, Privacy.Aggregate, UkrainianImageCopy)
-    val water = WaterWeekCard.render(Monday, Vector.fill(3)(Some(WaterProgress(1900, 2000))) ++ Vector.fill(4)(None), uk)
+    val water =
+      WaterWeekCard.render(Monday, Vector.fill(3)(Some(WaterProgress(1900, 2000))) ++ Vector.fill(4)(None), uk)
     assertEquals(figures(water).head, "1,9 л")
-    val sleep = SleepWeekCard.render(Monday, Vector.fill(2)(SleepEvidence.Recorded(400, 480)) ++ Vector.fill(5)(SleepEvidence.NoRecord), uk)
+    val sleep = SleepWeekCard.render(
+      Monday,
+      Vector.fill(2)(SleepEvidence.Recorded(400, 480)) ++ Vector.fill(5)(SleepEvidence.NoRecord),
+      uk
+    )
     assert(sleep.text.full.contains("2 ночі з ваших позначок"), sleep.text.full)

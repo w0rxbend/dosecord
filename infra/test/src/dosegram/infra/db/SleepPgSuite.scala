@@ -87,7 +87,10 @@ class SleepPgSuite extends PgSuite:
       .fold(r => fail(s"refused: $r"), _.episode)
     val adjust = AdjustEpisode(rig.input("adjust"), rated.id, Duration.ofMinutes(-30), Duration.ZERO)
     val adjusted = rig.uow.transaction(rig.service.adjust(_, adjust)).fold(r => fail(s"refused: $r"), _.episode)
-    assertEquals(rig.stored.map(e => (e.id, e.quality.map(_.step), e.duration)), List((adjusted.id, Some(5), Duration.ofMinutes(480))))
+    assertEquals(
+      rig.stored.map(e => (e.id, e.quality.map(_.step), e.duration)),
+      List((adjusted.id, Some(5), Duration.ofMinutes(480)))
+    )
     withConnection { conn =>
       given Connection = conn
       val voided = sql"""SELECT count(*) FROM sleep_episodes
@@ -120,7 +123,9 @@ class SleepPgSuite extends PgSuite:
     withConnection { conn =>
       given Connection = conn
       episodeRow(account, bedtime, morning)
-      rejected("uq_sleep_episodes_main_per_day")(episodeRow(account, morning.plusSeconds(60), morning.plusSeconds(7200)))
+      rejected("uq_sleep_episodes_main_per_day")(
+        episodeRow(account, morning.plusSeconds(60), morning.plusSeconds(7200))
+      )
     }
 
   test("the schema refuses a tier 1 episode, a wake before the onset and a length over 18 hours"):
@@ -166,7 +171,8 @@ class SleepPgSuite extends PgSuite:
       assertEquals(sleep.episodeByClientKey(rig.account, "morning"), Some(night))
       assertEquals(sleep.latestLiveEpisode(rig.account), Some(night))
       assertEquals(sleep.overlapping(rig.account, night.interval), List(night))
-      val tap = sleep.checkinByClientKey(rig.account, "night").flatMap(found => sleep.checkin(rig.account, found.id)).get
+      val tap =
+        sleep.checkinByClientKey(rig.account, "night").flatMap(found => sleep.checkin(rig.account, found.id)).get
       assert(sleep.insertCheckin(tap.copy(id = UUID.randomUUID(), clientKey = Some("as-app"))))
       assert(sleep.voidCheckin(rig.account, tap.id, VoidReason.Undone, morning))
       assert(sleep.voidEpisode(rig.account, night.id, VoidReason.Superseded, morning))

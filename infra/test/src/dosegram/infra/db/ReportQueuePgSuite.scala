@@ -33,7 +33,11 @@ class ReportQueuePgSuite extends PgSuite:
   private def page(n: Int, shared: Option[String] = None): ReportPage =
     ReportPage(
       CardPage("water", s"<svg id='$n'>&amp;</svg>", s"Water today: $n", "water.png", hasSpoiler = n % 2 == 0, shared),
-      OutboundMessage(body = List(Node.Paragraph(List(Inline.Text(s"caption $n")))), dedupeKey = s"image:$n", correlationId = "c")
+      OutboundMessage(
+        body = List(Node.Paragraph(List(Inline.Text(s"caption $n")))),
+        dedupeKey = s"image:$n",
+        correlationId = "c"
+      )
     )
 
   private def request(account: UUID, at: Instant, pages: ReportPage*): NewReportRequest =
@@ -69,7 +73,8 @@ class ReportQueuePgSuite extends PgSuite:
     uow.transaction(_.reports.finish(again.id, ReportStatus.TextFallback, Some("Late"), None, t0.plus(lease)))
     assertEquals(uow.transaction(_.reports.claim(t0.plus(Duration.ofMinutes(5)), lease)), None)
     withConnection: conn =>
-      val rs = conn.createStatement().executeQuery("SELECT status, error_class, finished_at IS NOT NULL FROM report_requests")
+      val rs =
+        conn.createStatement().executeQuery("SELECT status, error_class, finished_at IS NOT NULL FROM report_requests")
       rs.next()
       assertEquals((rs.getString(1), rs.getString(2), rs.getBoolean(3)), ("text_fallback", "Late", true))
 
@@ -81,7 +86,8 @@ class ReportQueuePgSuite extends PgSuite:
     uow.transaction(_.reports.enqueue(older))
     val pair = uow.transaction: tx =>
       val one = tx.reports.claim(t0.plusSeconds(2), lease)
-      val two = PgUnitOfWork(dataSource, () => t0, DataKeys.development).transaction(_.reports.claim(t0.plusSeconds(2), lease))
+      val two =
+        PgUnitOfWork(dataSource, () => t0, DataKeys.development).transaction(_.reports.claim(t0.plusSeconds(2), lease))
       (one.map(_.id), two.map(_.id))
     assertEquals(pair, (Some(older.id), Some(newer.id)))
 

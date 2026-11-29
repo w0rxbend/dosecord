@@ -161,7 +161,10 @@ class TelegramLaunchSuite extends PgSuite:
     prepare(wire)
     supervised:
       val config = settings
-      val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(StatusImages.textOnly, Some(PgInboundInbox(dataSource, DataKeys.development)))
+      val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(
+        StatusImages.textOnly,
+        Some(PgInboundInbox(dataSource, DataKeys.development))
+      )
       Launch.start(config, dataSource, Launch.Parts(clock, Map("telegram" -> adapter), fast), log = _ => ())
       test(Bot(clock, wire))
 
@@ -287,7 +290,8 @@ class TelegramLaunchSuite extends PgSuite:
       assertEquals(bot.sends.last.text("text"), Some("Time for Vitamin D."))
 
   test("a user who blocked the bot is marked unreachable: the row is dead, the channel is dead, nothing is retried"):
-    val blocked = ujson.Obj("ok" -> false, "error_code" -> 403, "description" -> "Forbidden: bot was blocked by the user")
+    val blocked =
+      ujson.Obj("ok" -> false, "error_code" -> 403, "description" -> "Forbidden: bot was blocked by the user")
     val clock = SteppedClock(monday)
     val channelId = seedOwner(clock)
     clock.advance(dueAfter)
@@ -331,8 +335,18 @@ class TelegramLaunchSuite extends PgSuite:
       bot.text(stranger, "/start")
       eventually("the fixed reply is sent")(bot.sends.nonEmpty)
       settle()
-      assertEquals(bot.sends.map(call => (call.number("chat_id"), call.text("text"))), List((Some(stranger), Some(AdapterCopy.notAvailable))))
-      List("inbound_inbox", "inbound_events", "platform_identities", "users", "conversation_sessions", "outbox_messages")
+      assertEquals(
+        bot.sends.map(call => (call.number("chat_id"), call.text("text"))),
+        List((Some(stranger), Some(AdapterCopy.notAvailable)))
+      )
+      List(
+        "inbound_inbox",
+        "inbound_events",
+        "platform_identities",
+        "users",
+        "conversation_sessions",
+        "outbox_messages"
+      )
         .foreach: table =>
           assertEquals(strings(s"SELECT 1 FROM $table").size, 0, s"$table must stay empty")
 
@@ -358,7 +372,9 @@ class TelegramLaunchSuite extends PgSuite:
         app.request.params("reply_markup"),
         ujson.Obj(
           "inline_keyboard" -> ujson.Arr(
-            ujson.Arr(ujson.Obj("text" -> "Open app", "web_app" -> ujson.Obj("url" -> "https://app.example/?route=today")))
+            ujson.Arr(
+              ujson.Obj("text" -> "Open app", "web_app" -> ujson.Obj("url" -> "https://app.example/?route=today"))
+            )
           )
         )
       )

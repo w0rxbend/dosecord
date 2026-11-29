@@ -61,7 +61,9 @@ class WorkerLoopSuite extends munit.FunSuite:
 
   test("an interrupt ends the loop: the scope is being cancelled"):
     val rig = Rig()
-    assert(thrownBy(rig.loop.repeat("rollup worker")(scripted(InterruptedException()))).isInstanceOf[InterruptedException])
+    assert(
+      thrownBy(rig.loop.repeat("rollup worker")(scripted(InterruptedException()))).isInstanceOf[InterruptedException]
+    )
     val wrapped = SQLException("interrupted", "08006", InterruptedException())
     val thrown = intercept[SQLException](rig.loop.repeat("rollup worker")(scripted(wrapped)))
     assertEquals(thrown, wrapped, "an interrupt inside a database error is still an interrupt")

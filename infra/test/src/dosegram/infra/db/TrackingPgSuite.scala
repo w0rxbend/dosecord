@@ -109,8 +109,14 @@ class TrackingPgSuite extends PgSuite, munit.ScalaCheckSuite:
     val rig = Rig()
     rig.drink(300, "k1")
     val second = rig.drink(500, "k2")
-    assertEquals(rig.water.undo(rig.account, second).map(r => (r.changed, r.day.recorded.map(_.totalMl))), Right((true, Some(300))))
-    assertEquals(rig.water.undo(rig.account, second).map(r => (r.changed, r.day.recorded.map(_.totalMl))), Right((false, Some(300))))
+    assertEquals(
+      rig.water.undo(rig.account, second).map(r => (r.changed, r.day.recorded.map(_.totalMl))),
+      Right((true, Some(300)))
+    )
+    assertEquals(
+      rig.water.undo(rig.account, second).map(r => (r.changed, r.day.recorded.map(_.totalMl))),
+      Right((false, Some(300)))
+    )
     rig.clock.advance(Duration.ofMinutes(16))
     val first = rig.uow.transaction(_.tracking.hydration.findByClientKey(rig.account, "k1")).get.id
     assertEquals(rig.water.undo(rig.account, first), Left(HydrationRefusal.UndoWindowPassed))
@@ -130,7 +136,10 @@ class TrackingPgSuite extends PgSuite, munit.ScalaCheckSuite:
     rig.drink(900, "y1", EntryDay.Yesterday)
     assertEquals(rig.dirty(RollupDomain.Hydration), Set(today, today.minusDays(1)))
     val view = rig.stats.hydration(rig.account, StatsPeriod.Last7Days).toOption.get
-    assertEquals(view.days, Map(today -> HydrationDay(1200, 1, Some(2000)), today.minusDays(1) -> HydrationDay(900, 1, Some(2000))))
+    assertEquals(
+      view.days,
+      Map(today -> HydrationDay(1200, 1, Some(2000)), today.minusDays(1) -> HydrationDay(900, 1, Some(2000)))
+    )
     assertEquals(rig.dirty(RollupDomain.Hydration), Set.empty[LocalDate])
     assertEquals(rig.stored(RollupDomain.Hydration).keySet, Set(today, today.minusDays(1)))
 
@@ -150,7 +159,10 @@ class TrackingPgSuite extends PgSuite, munit.ScalaCheckSuite:
     rig.drink(400, "k1")
     intercept[IllegalStateException]:
       rig.uow.transaction: tx =>
-        assertEquals(tx.tracking.rollups.claimDirtyIn(rig.account, RollupDomain.Hydration, DateRange.single(today)), List(today))
+        assertEquals(
+          tx.tracking.rollups.claimDirtyIn(rig.account, RollupDomain.Hydration, DateRange.single(today)),
+          List(today)
+        )
         throw IllegalStateException("crash between claim and recompute")
     assertEquals(rig.dirty(RollupDomain.Hydration), Set(today))
     assertEquals(rig.stored(RollupDomain.Hydration), Map.empty)
@@ -164,8 +176,17 @@ class TrackingPgSuite extends PgSuite, munit.ScalaCheckSuite:
         rig.uow.transaction: tx =>
           val amount = WaterAmount.ofMillilitres(700).toOption.get
           val entry = dosegram.core.domain.hydration.HydrationEntry(
-            rig.ids.next(now), rig.account, now, today, java.time.ZoneId.of("Europe/Kyiv"), amount, EntrySource.Bot,
-            Some("in-flight"), now, None)
+            rig.ids.next(now),
+            rig.account,
+            now,
+            today,
+            java.time.ZoneId.of("Europe/Kyiv"),
+            amount,
+            EntrySource.Bot,
+            Some("in-flight"),
+            now,
+            None
+          )
           assert(tx.tracking.hydration.insert(entry))
           written.countDown()
           release.await()
@@ -175,7 +196,10 @@ class TrackingPgSuite extends PgSuite, munit.ScalaCheckSuite:
       assertEquals(claimedEarly, Nil)
       release.countDown()
       writer.join()
-    assertEquals(rig.stats.hydration(rig.account, StatsPeriod.Today).map(_.days.get(today).map(_.totalMl)), Right(Some(700)))
+    assertEquals(
+      rig.stats.hydration(rig.account, StatsPeriod.Today).map(_.days.get(today).map(_.totalMl)),
+      Right(Some(700))
+    )
 
   test("the worker step drains the queue and leaves the rollups a rebuild would leave"):
     val rig = Rig()
@@ -278,9 +302,9 @@ class TrackingPgSuite extends PgSuite, munit.ScalaCheckSuite:
       val range = DateRange.endingOn(today, 30)
       steps.zipWithIndex.foreach { (step, index) =>
         step match
-          case Step.Drink(daysAgo, millilitres) => rig.on(daysAgo)(rig.drink(millilitres, s"w$index"))
+          case Step.Drink(daysAgo, millilitres)    => rig.on(daysAgo)(rig.drink(millilitres, s"w$index"))
           case Step.Feel(daysAgo, valence, energy) => rig.on(daysAgo)(rig.feel(valence, s"m$index", energy))
-          case Step.Remove(pick) =>
+          case Step.Remove(pick)                   =>
             val entries = rig.uow.transaction(_.tracking.hydration.listLive(rig.account, range))
             if entries.nonEmpty then rig.water.delete(rig.account, entries(pick % entries.size).id)
           case Step.Goal(daysAgo, target) => rig.on(daysAgo)(rig.water.setGoal(rig.account, target))
@@ -290,7 +314,11 @@ class TrackingPgSuite extends PgSuite, munit.ScalaCheckSuite:
       val water = rig.stats.hydration(rig.account, StatsPeriod.Last30Days).toOption.get
       val mood = rig.stats.mood(rig.account, StatsPeriod.Last30Days).toOption.get
       val (entries, goals, checkins) = rig.uow.transaction: tx =>
-        (tx.tracking.hydration.listLive(rig.account, range), tx.tracking.hydration.goals(rig.account, today), tx.tracking.mood.listLive(rig.account, range))
+        (
+          tx.tracking.hydration.listLive(rig.account, range),
+          tx.tracking.hydration.goals(rig.account, today),
+          tx.tracking.mood.listLive(rig.account, range)
+        )
       assertEquals(water.days, HydrationStats.byDay(entries, goals))
       assertEquals(water.period, HydrationStats.period(HydrationStats.byDay(entries, goals), range))
       assertEquals(mood.days, MoodStats.byDay(checkins))

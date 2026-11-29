@@ -4,8 +4,8 @@ import dosegram.contracts.HhMm
 import org.scalacheck.Gen
 import org.scalacheck.Prop.forAll
 
-/** The shared time-of-day grammar (BOT_UX section 15.6): every input the owner's report names, the deliberate
-  * readings of the ambiguous ones, and the two properties (every HH:mm round-trips, nothing throws).
+/** The shared time-of-day grammar (BOT_UX section 15.6): every input the owner's report names, the deliberate readings
+  * of the ambiguous ones, and the two properties (every HH:mm round-trips, nothing throws).
   */
 class TimeOfDaySuite extends munit.ScalaCheckSuite:
 
@@ -69,11 +69,11 @@ class TimeOfDaySuite extends munit.ScalaCheckSuite:
     assertEquals(times("at 8 and at 20."), List("08:00", "20:00"))
 
   test("Unicode digits and separators"):
-    assertEquals(one("９：００"), "09:00")       // full-width
-    assertEquals(one("٩:٠٠"), "09:00")          // Arabic-Indic
-    assertEquals(one("९:३०"), "09:30")          // Devanagari
-    assertEquals(one("9 am"), "09:00")     // no-break space
-    assertEquals(one("9​:00"), "09:00")    // zero-width space
+    assertEquals(one("９：００"), "09:00") // full-width
+    assertEquals(one("٩:٠٠"), "09:00") // Arabic-Indic
+    assertEquals(one("९:३०"), "09:30") // Devanagari
+    assertEquals(one("9 am"), "09:00") // no-break space
+    assertEquals(one("9​:00"), "09:00") // zero-width space
 
   test("a number without am or pm is read on the 24-hour clock"):
     assertEquals(one("1"), "01:00")

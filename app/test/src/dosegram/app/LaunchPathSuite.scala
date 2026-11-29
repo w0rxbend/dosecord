@@ -1,5 +1,6 @@
 package dosegram.app
 
+import dosegram.core.application.identity.AccountCreateFlow
 import dosegram.contracts.ChatAdapter
 import dosegram.contracts.HhMm
 import dosegram.contracts.Weekday
@@ -245,7 +246,8 @@ class LaunchPathSuite extends PgSuite:
       // The mediator marks the prompt's outbox safety row sent only after the console has printed it. A clock stepped
       // past that row's delay before then lets the dispatcher send the prompt a second time.
       eventually("the prompt's safety row is marked sent")(outbox() == List("interaction_reply" -> "sent"))
-      clock.advance(WizardEngine.IdleAfter.plusSeconds(1))
+      // The set-up session of onboarding lives 24 hours in all (ROADMAP G2.8): idle after 23.5, then the grace.
+      clock.advance(AccountCreateFlow.SetupIdle.plusSeconds(1))
       eventually("the grace prompt is printed")(rig.messages.size == 2)
       assert(rig.messages(1).contains(WizardCopy.stillThere), rig.messages(1))
       assertEquals(count("conversation_sessions"), 1, "the session survives the grace prompt")
@@ -274,10 +276,13 @@ class LaunchPathSuite extends PgSuite:
     )
     assertEquals(child.exitCode(within = 60.seconds), Some(0), s"output:\n${child.output}")
     assert(child.output.contains("purge: replayed 1 deletion(s) of the purge list"), child.output)
-    assertEquals(withConnection { conn =>
-      given java.sql.Connection = conn
-      sql"SELECT count(*) FROM users WHERE id = $account".queryOne[Int]()
-    }, Some(0))
+    assertEquals(
+      withConnection { conn =>
+        given java.sql.Connection = conn
+        sql"SELECT count(*) FROM users WHERE id = $account".queryOne[Int]()
+      },
+      Some(0)
+    )
 
   // The console's per-chat token bucket holds 5 sends and refills 1 per second (TokenBuckets.Default), so one batch
   // of 14 due reminders stays in flight for about 9 s after the fifth is printed. SIGTERM lands in the middle of it,

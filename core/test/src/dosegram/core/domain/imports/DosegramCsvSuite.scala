@@ -13,8 +13,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** ROADMAP G10.5, PRODUCT_SPEC R-IMX-12 and R-IMX-13: the templates are the export's columns, an exported row reads back
-  * as the same record, a time without an offset is read in the account's zone and flagged, a refused row names its
+/** ROADMAP G10.5, PRODUCT_SPEC R-IMX-12 and R-IMX-13: the templates are the export's columns, an exported row reads
+  * back as the same record, a time without an offset is read in the account's zone and flagged, a refused row names its
   * line, column and a code and never its value, and the CSV reader follows RFC 4180.
   */
 class DosegramCsvSuite extends munit.FunSuite:
@@ -92,7 +92,14 @@ class DosegramCsvSuite extends munit.FunSuite:
     val meals = records("occurred_at,meal_type,description\n2026-11-10T10:00:00Z,Lunch,\"soup, bread\"\n")
     assertEquals(
       meals,
-      List(ImportRecord.Meal(Instant.parse("2026-11-10T10:00:00Z"), kyiv, MealType.Lunch, MealText.of("soup, bread").toOption.flatten))
+      List(
+        ImportRecord.Meal(
+          Instant.parse("2026-11-10T10:00:00Z"),
+          kyiv,
+          MealType.Lunch,
+          MealText.of("soup, bread").toOption.flatten
+        )
+      )
     )
     assertEquals(meals.map(_.domain), List(DataDomain.Nutrition))
 
@@ -110,8 +117,10 @@ class DosegramCsvSuite extends munit.FunSuite:
         RowOutcome.Refused(106, "amount_ml", ImportProblem.InvalidNumber)
       )
     )
-    val sleep = parsed("onset_at,wake_at,kind\n2026-11-10T05:00:00Z,2026-11-10T04:00:00Z,main\n" +
-      "2026-11-10T01:00:00Z,2026-11-10T05:00:00Z,siesta\n").outcomes
+    val sleep = parsed(
+      "onset_at,wake_at,kind\n2026-11-10T05:00:00Z,2026-11-10T04:00:00Z,main\n" +
+        "2026-11-10T01:00:00Z,2026-11-10T05:00:00Z,siesta\n"
+    ).outcomes
     assertEquals(
       sleep,
       List(
@@ -123,7 +132,10 @@ class DosegramCsvSuite extends munit.FunSuite:
   test("a file whose header matches no template, or with an open quote, is refused as a whole"):
     assertEquals(DosegramCsv.read("name,dose\nx,1\n", kyiv, now), Left(CsvRefusal.UnknownColumns))
     assertEquals(DosegramCsv.read("", kyiv, now), Left(CsvRefusal.UnknownColumns))
-    assertEquals(DosegramCsv.read("occurred_at,meal_type,description\nx,lunch,\"open", kyiv, now), Left(CsvRefusal.Unreadable))
+    assertEquals(
+      DosegramCsv.read("occurred_at,meal_type,description\nx,lunch,\"open", kyiv, now),
+      Left(CsvRefusal.Unreadable)
+    )
     val tooMany = "occurred_at,amount_ml\n" + ("2026-11-10T08:00:00Z,250\n" * (ImportBounds.MaxBatchRecords + 1))
     assertEquals(DosegramCsv.read(tooMany, kyiv, now), Left(CsvRefusal.TooManyRows))
 

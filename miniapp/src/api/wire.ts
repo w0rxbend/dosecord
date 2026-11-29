@@ -314,6 +314,7 @@ export function toSchedule(wire: Wire['Schedule']): Schedule {
       rows: (group.times ?? []).map((time) => ({ time, dose: '' })),
     })),
     // The chat wizard's defaults (10 a day, no gap) are not limits the user set.
+    resumeOn: wire.resumeOn,
     maxPerDay:
       pattern === 'as_needed' && wire.maxPerDay === 10 && !wire.minGapMinutes ? undefined : wire.maxPerDay,
     minGapMinutes: wire.minGapMinutes || undefined,

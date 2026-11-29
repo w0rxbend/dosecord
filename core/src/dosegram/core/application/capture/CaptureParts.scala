@@ -1,5 +1,6 @@
 package dosegram.core.application.capture
 
+import dosegram.core.domain.Region
 import dosegram.core.application.hydration.HydrationService
 import dosegram.core.application.insights.RollupService
 import dosegram.core.application.insights.StatsQueryService
@@ -30,7 +31,10 @@ final case class CaptureParts(
     withdrawal: MedicationWithdrawal,
     nutrition: NutritionService,
     delivery: CardDelivery,
-    purgeList: PurgeList = CaptureParts.NoPurgeList
+    purgeList: PurgeList = CaptureParts.NoPurgeList,
+    // The regions onboarding serves (ROADMAP G2.8): the deployment's `ONBOARDING_REGIONS`; every region in a
+    // composition built without settings.
+    onboardingRegions: Set[Region] = Region.all
 )
 
 object CaptureParts:

@@ -29,7 +29,7 @@ class OutboxDispatcherSuite extends munit.FunSuite:
     (1 to 20).foreach: attempts =>
       val base = OutboxDispatcher.backoff(attempts)
       val low = if base.dividedBy(2).compareTo(Duration.ofSeconds(5)) > 0 then base.dividedBy(2)
-        else Duration.ofSeconds(5)
+      else Duration.ofSeconds(5)
       val high = if base.compareTo(Duration.ofMinutes(30)) > 0 then Duration.ofMinutes(30) else base
       rolls.foreach: roll =>
         val delay = OutboxDispatcher.jitteredBackoff(attempts, roll)

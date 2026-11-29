@@ -262,15 +262,9 @@ final class Registry(uow: UnitOfWork, clock: Clock):
           ApiFailure.invalid("endDate", "out_of_range")
         )
 
-  /** The last date moves; an active schedule takes a revision of its own rule, which cancels the pending doses after
-    * the date and re-creates those before it (ADR-004).
-    */
+  /** The last date moves through the lifecycle's own end-date change (R-SCH-4). */
   private def endOn(tx: Tx, current: StoredSchedule, date: LocalDate, now: Instant): Unit =
-    tx.medicationDepth.pauses.setEndDate(current.id, Some(date), now)
-    if current.status == ScheduleStatus.Active then
-      tx.revisions
-        .latest(current.id)
-        .foreach(latest => lifecycle.editInTx(tx, current.id, latest.rule, None, None, now))
+    lifecycle.setEndDateInTx(tx, current.id, Some(date), now)
 
   // ---------- shared steps ----------
 

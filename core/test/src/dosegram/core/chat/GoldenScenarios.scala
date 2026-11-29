@@ -185,14 +185,10 @@ object GoldenScenarios:
       "menu" -> ((p: CapabilityProfile) => Renderer.render(menuMessage, chat(profileName), p, "menu:1")),
       "days-multi-select" -> ((p: CapabilityProfile) => Renderer.render(daysMessage, chat(profileName), p, "days:1")),
       "post-taken" -> ((p: CapabilityProfile) => postTakenOps(profileName, p)),
-      "form" -> ((p: CapabilityProfile) =>
-        Renderer.render(formMessage, chat(profileName), p, "form:1")
-      ),
+      "form" -> ((p: CapabilityProfile) => Renderer.render(formMessage, chat(profileName), p, "form:1")),
       "long-body" -> ((p: CapabilityProfile) => Renderer.render(longBodyMessage, chat(profileName), p, "long:1")),
       "digest" -> ((p: CapabilityProfile) => Renderer.render(digestMessage, chat(profileName), p, "digest:1")),
-      "photo-card" -> ((p: CapabilityProfile) =>
-        Renderer.render(photoCardMessage, chat(profileName), p, "photo:1")
-      ),
+      "photo-card" -> ((p: CapabilityProfile) => Renderer.render(photoCardMessage, chat(profileName), p, "photo:1")),
       "discreet-reminder" -> ((p: CapabilityProfile) =>
         Renderer.render(discreetMessage, chat(profileName), p, "discreet:1")
       )

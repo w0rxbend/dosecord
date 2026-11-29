@@ -36,8 +36,11 @@ class TokenBucketsSuite extends munit.FunSuite:
     h.buckets.acquire("fake", "chat-3", 1)
     assertEquals(h.sleeps.toList, List(Duration.ofSeconds(1)), "the third event waits one refill second")
     h.buckets.acquire("fake", "chat-4", 1)
-    assertEquals(h.sleeps.toList, List(Duration.ofSeconds(1), Duration.ofSeconds(1)),
-      "the fourth event waits for the next refill")
+    assertEquals(
+      h.sleeps.toList,
+      List(Duration.ofSeconds(1), Duration.ofSeconds(1)),
+      "the fourth event waits for the next refill"
+    )
 
   test("a drained chat bucket does not block other chats"):
     val h = Harness(TokenBuckets.Bucket(100, 100), TokenBuckets.Bucket(1, 1.0))
@@ -55,4 +58,7 @@ class TokenBucketsSuite extends munit.FunSuite:
 
   test("the documented vendor defaults are configured for telegram"):
     assertEquals(TokenBuckets.defaults.keySet, Set("telegram"))
-    assertEquals(TokenBuckets.defaults("telegram"), TokenBuckets.Limits(TokenBuckets.Bucket(30, 30), TokenBuckets.Bucket(1, 1)))
+    assertEquals(
+      TokenBuckets.defaults("telegram"),
+      TokenBuckets.Limits(TokenBuckets.Bucket(30, 30), TokenBuckets.Bucket(1, 1))
+    )

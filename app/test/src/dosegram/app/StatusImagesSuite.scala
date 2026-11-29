@@ -46,8 +46,8 @@ import java.time.LocalTime
 import scala.collection.mutable
 
 /** The status cards of the chat flows on the report renderer (ADR-022): a core view is laid out and then drawn, its
-  * bytes are kept where the adapter loads them, and the reference carries the card's own text equivalent. The last test runs the real
-  * resvg binary when the machine has one; the others use a rasteriser that counts its calls.
+  * bytes are kept where the adapter loads them, and the reference carries the card's own text equivalent. The last test
+  * runs the real resvg binary when the machine has one; the others use a rasteriser that counts its calls.
   */
 class StatusImagesSuite extends munit.FunSuite:
 
@@ -68,8 +68,10 @@ class StatusImagesSuite extends munit.FunSuite:
   private final class DrawnCards(images: StatusImages):
     private def drawn(page: Option[CardPage], chat: Option[ChatRef]): Option[AttachmentRef] =
       page.flatMap(images.drawing.draw(_, chat).toOption)
-    def mood(view: MoodCardView, look: CardLook, chat: Option[ChatRef] = None) = drawn(images.cards.mood(view, look), chat)
-    def water(view: WaterCardView, look: CardLook, chat: Option[ChatRef] = None) = drawn(images.cards.water(view, look), chat)
+    def mood(view: MoodCardView, look: CardLook, chat: Option[ChatRef] = None) =
+      drawn(images.cards.mood(view, look), chat)
+    def water(view: WaterCardView, look: CardLook, chat: Option[ChatRef] = None) =
+      drawn(images.cards.water(view, look), chat)
     def day(view: DayCardView, look: CardLook, chat: Option[ChatRef] = None) = drawn(images.cards.day(view, look), chat)
     def sleep(view: SleepRegularityFigures, look: CardLook) = drawn(images.cards.sleep(view, look), None)
     def food(view: FoodCardView, look: CardLook) = drawn(images.cards.food(view, look), None)
@@ -137,7 +139,9 @@ class StatusImagesSuite extends munit.FunSuite:
     val slow = StatusImages.over(SlowRasteriser(1400), StatusImages.Stores.inMemory, _ => ())
     slow.notices.attach("telegram", chat => { shown.add(chat); () })
     assert(slow.drawn.water(water, light, None).isDefined)
-    assert(slow.drawn.water(water.copy(totalMl = 700), light, Some(dosegram.contracts.ChatRef("console", "owner"))).isDefined)
+    assert(
+      slow.drawn.water(water.copy(totalMl = 700), light, Some(dosegram.contracts.ChatRef("console", "owner"))).isDefined
+    )
     assertEquals(shown.toArray.toList, Nil)
 
   /** The fake wire, with every `sendChatAction` held at the wire until `release` opens: a Bot API that hangs. */
@@ -165,7 +169,10 @@ class StatusImagesSuite extends munit.FunSuite:
     val wire = HeldStatusWire(release)
     val api = BotApi(wire)
     val images = StatusImages.over(SlowRasteriser(1400), StatusImages.Stores.inMemory, _ => ())
-    images.notices.attach("telegram", target => api.sendChatAction(target.chatId.toLong, ChatAction.UploadPhoto).discard)
+    images.notices.attach(
+      "telegram",
+      target => api.sendChatAction(target.chatId.toLong, ChatAction.UploadPhoto).discard
+    )
     val other = dosegram.contracts.ChatRef("telegram", "7002")
     try
       val started = System.nanoTime()
@@ -185,7 +192,9 @@ class StatusImagesSuite extends munit.FunSuite:
     val notices = DrawingNotices(line => log.add(line).discard, maxUnderway = 2)
     notices.attach("telegram", _ => { arrived.incrementAndGet(); release.await() })
     try
-      val caller = Thread.ofVirtual().start(() => (1 to 3).foreach(i => notices.drawing(dosegram.contracts.ChatRef("telegram", s"700$i"))))
+      val caller = Thread
+        .ofVirtual()
+        .start(() => (1 to 3).foreach(i => notices.drawing(dosegram.contracts.ChatRef("telegram", s"700$i"))))
       caller.join(2000)
       assert(!caller.isAlive, "a held status never holds up its caller")
       assert(until(2000)(arrived.get() == 2), s"two statuses underway, ${arrived.get()} arrived")
@@ -233,13 +242,27 @@ class StatusImagesSuite extends munit.FunSuite:
     assert(card.assetKey.matches("card\\.[0-9a-f]{64}"), card.assetKey)
     assert(card.altText.contains("1.25 of 2.0 l (62%)"), card.altText)
     assert(card.altText.contains("4 entries"), card.altText)
-    assertEquals(rig.images.drawn.water(water, light).map(_.assetKey), Some(card.assetKey), "the same day is the same key")
+    assertEquals(
+      rig.images.drawn.water(water, light).map(_.assetKey),
+      Some(card.assetKey),
+      "the same day is the same key"
+    )
     assertNotEquals(rig.images.drawn.water(water.copy(totalMl = 1500), light).map(_.assetKey), Some(card.assetKey))
 
   test("the sleep regularity card is personal, behind a spoiler in discreet mode, and states its source"):
     val rig = Rig(CountingRasteriser())
     val window = DateRange.endingOn(today, 14)
-    val figures = SleepRegularityFigures(window, List(SleepBar(today, 330, 780, isNap = false)), 1, None, None, None, None, None, Some(450))
+    val figures = SleepRegularityFigures(
+      window,
+      List(SleepBar(today, 330, 780, isNap = false)),
+      1,
+      None,
+      None,
+      None,
+      None,
+      None,
+      Some(450)
+    )
     val card = rig.images.drawn.sleep(figures, light).get
     assert(card.assetKey.matches("card\\.[0-9a-f]{64}"), card.assetKey)
     assertEquals(card.hasSpoiler, false)
@@ -251,12 +274,15 @@ class StatusImagesSuite extends munit.FunSuite:
   test("the daily summary states the doses with the product's status words, and leaves out an absent domain"):
     val rig = Rig(CountingRasteriser())
     val marks = List(DoseMark.TakenOnTime, DoseMark.TakenLate, DoseMark.Skipped, DoseMark.NotConfirmed, DoseMark.Open)
-    val full = rig.images.drawn.day(DayCardView(today, Some(MoodCardView(pleasant, None)), Some(marks), Some(water), None), light).get
+    val full = rig.images.drawn
+      .day(DayCardView(today, Some(MoodCardView(pleasant, None)), Some(marks), Some(water), None), light)
+      .get
     assert(full.altText.contains("2 of 5 scheduled doses recorded as taken"), full.altText)
     assert(full.altText.contains("1 skipped, 1 not confirmed, 1 still open"), full.altText)
     assert(full.altText.contains("Water: 1.25 of 2.0 l."), full.altText)
     val bare = rig.images.drawn.day(DayCardView(today, None, None, None, None), light).get
-    val slept = rig.images.drawn.day(DayCardView(today, None, None, None, Some(SleepCardView(Some(430), 450))), light).get
+    val slept =
+      rig.images.drawn.day(DayCardView(today, None, None, None, Some(SleepCardView(Some(430), 450))), light).get
     assert(slept.altText.contains("Sleep: 7 h 10 min, from your check-ins."), slept.altText)
     val unslept = rig.images.drawn.day(DayCardView(today, None, None, None, Some(SleepCardView(None, 450))), light).get
     assert(unslept.altText.contains("Sleep: no record yet."), unslept.altText)
@@ -271,19 +297,31 @@ class StatusImagesSuite extends munit.FunSuite:
     assertEquals(card.hasSpoiler, false)
     assert(card.altText.contains("breakfast 08:10, dinner 19:40, 1 snack. 2 of 3 meals, 1 snack."), card.altText)
     val discreet = CardLook(ImageTheme.Dark, isDiscreet = true)
-    assertEquals(rig.images.drawn.food(FoodCardView(today, mains, 1, FoodLineView(2, 3)), discreet).map(_.hasSpoiler), Some(true))
+    assertEquals(
+      rig.images.drawn.food(FoodCardView(today, mains, 1, FoodLineView(2, 3)), discreet).map(_.hasSpoiler),
+      Some(true)
+    )
     val day = rig.images.drawn.day(DayCardView(today, None, None, None, None, Some(FoodLineView(2, 3))), light).get
     assert(day.altText.contains("Food: 2 of 3 meals logged."), day.altText)
-    val unplanned = rig.images.drawn.day(DayCardView(today, None, None, None, None, Some(FoodLineView(2, 0))), light).get
+    val unplanned =
+      rig.images.drawn.day(DayCardView(today, None, None, None, None, Some(FoodLineView(2, 0))), light).get
     assert(unplanned.altText.contains("Food: 2 meals logged."), unplanned.altText)
 
-  test("the image theme the account chose draws the card; auto is dark while no colour scheme is known (VISUALS 3.3.3)"):
+  test(
+    "the image theme the account chose draws the card; auto is dark while no colour scheme is known (VISUALS 3.3.3)"
+  ):
     val rasteriser = CountingRasteriser()
     val rig = Rig(rasteriser)
     val dark = CardLook(ImageTheme.Dark, isDiscreet = false)
-    assertEquals(rig.images.drawn.mood(MoodCardView(pleasant, None), dark).map(_.assetKey), Some("mood.dg-blob-2.blob.v6.e3.plain.dark"))
+    assertEquals(
+      rig.images.drawn.mood(MoodCardView(pleasant, None), dark).map(_.assetKey),
+      Some("mood.dg-blob-2.blob.v6.e3.plain.dark")
+    )
     val auto = CardLook(ImageTheme.Auto, isDiscreet = false)
-    assertEquals(rig.images.drawn.mood(MoodCardView(pleasant, None), auto).map(_.assetKey), Some("mood.dg-blob-2.blob.v6.e3.plain.dark"))
+    assertEquals(
+      rig.images.drawn.mood(MoodCardView(pleasant, None), auto).map(_.assetKey),
+      Some("mood.dg-blob-2.blob.v6.e3.plain.dark")
+    )
     assertEquals(rasteriser.documents.size, 1, "auto and dark are the same picture")
     val onLight = rig.images.drawn.water(water, light).get
     val onDark = rig.images.drawn.water(water, dark).get
@@ -325,7 +363,12 @@ class StatusImagesSuite extends munit.FunSuite:
   test("the week cards of 2026-11-15 are personal, state their figures, and leave out a domain the view does not show"):
     val rig = Rig(CountingRasteriser())
     val from = today.minusDays(6)
-    val water = List(Some(WeekDayWater(1500, Some(2000))), Some(WeekDayWater(2400, Some(2000))), None, Some(WeekDayWater(2000, Some(2000)))) ++
+    val water = List(
+      Some(WeekDayWater(1500, Some(2000))),
+      Some(WeekDayWater(2400, Some(2000))),
+      None,
+      Some(WeekDayWater(2000, Some(2000)))
+    ) ++
       List.fill(3)(None)
     val nights = List(Some(WeekDayNight(420, Some(480)))) ++ List.fill(6)(None)
     val view = WeekCardView(from, None, Some(water), None, Some(nights))
@@ -334,7 +377,10 @@ class StatusImagesSuite extends munit.FunSuite:
     assert(glance.assetKey.matches("card\\.[0-9a-f]{64}"), glance.assetKey)
     assert(glance.altText.startsWith("Week 7 to 13 Nov."), glance.altText)
     val waterWeek = draw(rig.images.cards.waterWeek(view, light)).get
-    assert(waterWeek.altText.contains("1.96 l a day on average. Goal reached on 2 of 3 recorded days."), waterWeek.altText)
+    assert(
+      waterWeek.altText.contains("1.96 l a day on average. Goal reached on 2 of 3 recorded days."),
+      waterWeek.altText
+    )
     val sleepWeek = draw(rig.images.cards.sleepWeek(view, light)).get
     assert(sleepWeek.altText.contains("1 night from your check-ins."), sleepWeek.altText)
     assertEquals(rig.images.cards.sleepWeek(view.copy(sleep = None), light), None)
@@ -342,14 +388,16 @@ class StatusImagesSuite extends munit.FunSuite:
     val weekdays = java.time.DayOfWeek.values.toList.map(day => WeekdayMood(day, 0, Stat.Insufficient(0, 3, window)))
     assertEquals(rig.images.cards.moodWeekday(window, weekdays, light), None, "no check-in, no card")
     val withDays = weekdays.updated(0, WeekdayMood(java.time.DayOfWeek.MONDAY, 2, Stat.Insufficient(2, 3, window)))
-    val moodWeekday = draw(rig.images.cards.moodWeekday(window, withDays, CardLook(ImageTheme.Dark, isDiscreet = true))).get
+    val moodWeekday =
+      draw(rig.images.cards.moodWeekday(window, withDays, CardLook(ImageTheme.Dark, isDiscreet = true))).get
     assertEquals(moodWeekday.hasSpoiler, true)
     assert(moodWeekday.altText.contains("Mon: 2 check-in days, fewer than 3"), moodWeekday.altText)
 
   test("without renderer settings there is no image, and a binary that does not exist fails the start"):
     assertEquals(StatusImages.from(None, StatusImages.Stores.inMemory, _ => ()).cards.water(water, light), None)
     val missing = RenderSettings("/nonexistent/resvg", sys.env("DOSEGRAM_FONTS_DIR"))
-    val error = intercept[IllegalArgumentException](StatusImages.from(Some(missing), StatusImages.Stores.inMemory, _ => ()))
+    val error =
+      intercept[IllegalArgumentException](StatusImages.from(Some(missing), StatusImages.Stores.inMemory, _ => ()))
     assertEquals(error.getMessage, "RESVG_PATH does not name an executable")
 
   test("with the resvg binary of this machine every card is a PNG"):
@@ -363,11 +411,18 @@ class StatusImagesSuite extends munit.FunSuite:
     if sys.env.get("DOSEGRAM_REQUIRE_RESVG").contains("true") then assert(binary.isDefined, "no resvg on the PATH")
     else assume(binary.isDefined, "no resvg on the PATH")
     val log = mutable.ListBuffer.empty[String]
-    val images = StatusImages.from(Some(RenderSettings(binary.get.toString, sys.env("DOSEGRAM_FONTS_DIR"))), StatusImages.Stores.inMemory, log += _)
+    val images = StatusImages.from(
+      Some(RenderSettings(binary.get.toString, sys.env("DOSEGRAM_FONTS_DIR"))),
+      StatusImages.Stores.inMemory,
+      log += _
+    )
     val drawn = List(
       images.drawn.mood(MoodCardView(pleasant, Energy.of(2)), light),
       images.drawn.water(water, light),
-      images.drawn.day(DayCardView(today, Some(MoodCardView(pleasant, None)), Some(List(DoseMark.Open)), Some(water), None), light)
+      images.drawn.day(
+        DayCardView(today, Some(MoodCardView(pleasant, None)), Some(List(DoseMark.Open)), Some(water), None),
+        light
+      )
     )
     assertEquals(log.toList, Nil)
     drawn.foreach: card =>

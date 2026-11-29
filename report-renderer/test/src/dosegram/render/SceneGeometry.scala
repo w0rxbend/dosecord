@@ -33,18 +33,18 @@ object SceneGeometry:
 
   private def outline(mark: Node.Mark): Extent =
     val points = mark.children.flatMap {
-      case path: Node.Path => path.data.commands.flatMap(pointsOf)
-      case rect: Node.Rect => Vector(Point(rect.box.x, rect.box.y), Point(rect.box.right, rect.box.bottom))
+      case path: Node.Path     => path.data.commands.flatMap(pointsOf)
+      case rect: Node.Rect     => Vector(Point(rect.box.x, rect.box.y), Point(rect.box.right, rect.box.bottom))
       case circle: Node.Circle =>
         Vector(circle.center.moved(-circle.radius, -circle.radius), circle.center.moved(circle.radius, circle.radius))
-      case _               => Vector.empty
+      case _ => Vector.empty
     }
     Extent(points.map(_.x).min, points.map(_.y).min, points.map(_.x).max, points.map(_.y).max)
 
   private def pointsOf(command: PathCommand): Vector[Point] = command match
-    case PathCommand.MoveTo(to)            => Vector(to)
-    case PathCommand.LineTo(to)            => Vector(to)
-    case PathCommand.QuadTo(control, to)   => Vector(control, to)
-    case PathCommand.CubicTo(c1, c2, to)   => Vector(c1, c2, to)
-    case PathCommand.ArcTo(_, _, _, to)    => Vector(to)
-    case PathCommand.Close                 => Vector.empty
+    case PathCommand.MoveTo(to)          => Vector(to)
+    case PathCommand.LineTo(to)          => Vector(to)
+    case PathCommand.QuadTo(control, to) => Vector(control, to)
+    case PathCommand.CubicTo(c1, c2, to) => Vector(c1, c2, to)
+    case PathCommand.ArcTo(_, _, _, to)  => Vector(to)
+    case PathCommand.Close               => Vector.empty

@@ -374,6 +374,31 @@ export function createHttpApi(config: HttpApiConfig): HttpApi {
         }),
       ),
 
+    pauseMedication: async (medicationId, resumeOn, version) =>
+      toMedication(
+        await request<Wire['Medication']>(`medications/${id(medicationId)}/state-changes`, {
+          method: 'POST',
+          body: { change: 'pause', resumeOn },
+          headers: versionTag(version),
+        }),
+      ),
+    resumeMedication: async (medicationId, version) =>
+      toMedication(
+        await request<Wire['Medication']>(`medications/${id(medicationId)}/state-changes`, {
+          method: 'POST',
+          body: { change: 'resume' },
+          headers: versionTag(version),
+        }),
+      ),
+    setCourseEnd: async (scheduleId, endDate, revision) =>
+      toSchedule(
+        await request<Wire['Schedule']>(`schedules/${id(scheduleId)}/state-changes`, {
+          method: 'POST',
+          body: { change: 'end', endDate },
+          headers: versionTag(revision),
+        }),
+      ),
+
     inventory: async (medicationId) => {
       const read = await request<Wire['InventoryReading']>(`medications/${id(medicationId)}/inventory`);
       return read.count ? toInventory(read.count) : null;
