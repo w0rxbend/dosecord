@@ -239,10 +239,7 @@ object PdfWriter:
           case Op.Image(x, top, width, height, image, tag) =>
             val bottom = PageHeight - top - height
             marked(tag, Some(PDRectangle(x, bottom, width, height))):
-              val xObject = images.getOrElseUpdate(
-                image.sha256,
-                PDImageXObject.createFromByteArray(pdf, image.bytes, s"figure-${images.size + 1}")
-              )
+              val xObject = images.getOrElseUpdate(image.sha256, PdfFigure.xObject(pdf, image.bytes))
               stream.drawImage(xObject, x, bottom, width, height)
       finally stream.close()
       page
