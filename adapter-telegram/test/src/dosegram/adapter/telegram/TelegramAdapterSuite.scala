@@ -239,7 +239,7 @@ class TelegramAdapterSuite extends munit.FunSuite:
     assertEquals(rig.answers.map(_.text("text")), List(Some("This button is no longer valid.")))
 
   test("a query older than the answer age is not answered at all"):
-    val slow = AckTiming(Duration.ofMinutes(2), Duration.ofMillis(300), Duration.ofSeconds(30))
+    val slow = AckTiming(Duration.ofMinutes(2), Duration.ofMinutes(2), Duration.ofMillis(300), Duration.ofSeconds(30))
     val rig = TelegramRig(TelegramRig.webhook.copy(ack = slow)).started()
     val handle = rig.tap("dc:placeholder").interaction.get
     rig.timer.advance(Duration.ofSeconds(31))

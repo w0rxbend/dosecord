@@ -451,6 +451,12 @@ class ProductionPathSuite extends PgSuite:
 
   /** Sends a tap with `data` on a message the bot never sent, then waits until the inbox settled it. */
   private def tapRaw(chat: Chat, data: String): String =
+    enqueueRawTap(chat, data)
+    val status = s"SELECT status FROM inbound_inbox WHERE vendor_event_id = '${chat.lastUpdate}'"
+    eventually(s"the tap is settled: ${strings(status)}")(strings(status).exists(_ != "pending"))
+    strings(status).head
+
+  private def enqueueRawTap(chat: Chat, data: String): Unit =
     val update = chat.nextUpdate()
     ackTrace.mark(s"query-raw-${chat.lastUpdate}", "enqueued by the test")
     chat.wire.enqueueUpdates(
@@ -469,9 +475,6 @@ class ProductionPathSuite extends PgSuite:
         )
       )
     )
-    val status = s"SELECT status FROM inbound_inbox WHERE vendor_event_id = '${chat.lastUpdate}'"
-    eventually(s"the tap is settled: ${strings(status)}")(strings(status).exists(_ != "pending"))
-    strings(status).head
 
   test("a stale, foreign or malformed button is answered with a toast, and its update is processed"):
     val clock = SteppedClock(start)
@@ -496,6 +499,35 @@ class ProductionPathSuite extends PgSuite:
         assertEquals(chat.toasts.last, ReminderCopy.staleControlToast, clue)
       assertEquals(strings("SELECT status::text FROM dose_occurrences ORDER BY scheduled_for LIMIT 1"), List("pending"))
       assertEquals(strings("SELECT status FROM inbound_inbox WHERE status = 'quarantined'"), Nil)
+
+  // The verification of 2026-11-29, second round: on a CPU-starved host the 1.5 s watchdog answered a tap with no words
+  // before its handler's stale-button toast came. A held-up handler is made here by a lock on the identities, which
+  // every chat update reads before its handler runs (supervisor decision, 2026-11-29, BOT_UX BUX-CB-07).
+  test("a tap whose processing is held up past 1.5 seconds is still answered with its handler's toast"):
+    val clock = SteppedClock(start)
+    launched(clock): chat =>
+      onboard(chat)
+      val taken = ActionRegistry.byName("dose.taken").getOrElse(fail("no dose.taken"))
+      val stale = CallbackCodec(settings.callbackKeys).encode(CallbackMode.Direct, taken, UUID.randomUUID(), 0).wire
+      val before = chat.toasts.size
+      withConnection: conn =>
+        conn.setAutoCommit(false)
+        try
+          val st = conn.createStatement()
+          try st.execute("LOCK TABLE platform_identities IN ACCESS EXCLUSIVE MODE")
+          finally st.close()
+          enqueueRawTap(chat, stale)
+          val query = s"query-raw-${chat.lastUpdate}"
+          eventually(s"the processing of $query started; ${ackTrace.of(query)}")(ackTrace.has(query, "receipt"))
+          // Twice the old watchdog: wall time the handler cannot use.
+          Thread.sleep(3000)
+        finally conn.commit()
+      val query = s"query-raw-${chat.lastUpdate}"
+      eventually(s"the held-up tap is answered; ${ackTrace.of(query)}")(chat.toasts.size > before || answered(chat, query))
+      assertEquals(chat.toasts.drop(before), List(ReminderCopy.staleControlToast), ackTrace.of(query))
+
+  private def answered(chat: Chat, query: String): Boolean =
+    chat.wire.calls("answerCallbackQuery").exists(_.text("callback_query_id").contains(query))
 
   // The rehearsal of 2026-11-28: "7 days" on an unchanged card and "Snooze 10m" on a closed dose stopped the progress
   // indicator with nothing to read. Every tap of every registered action is answered with words, whatever its state.

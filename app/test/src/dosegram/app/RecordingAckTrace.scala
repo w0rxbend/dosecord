@@ -14,6 +14,10 @@ final class RecordingAckTrace extends AckTrace:
     marks.add(Mark(queryId, event, System.nanoTime(), Thread.currentThread().getName))
     ()
 
+  /** Whether `queryId` has a mark that starts with `event`. */
+  def has(queryId: String, event: String): Boolean =
+    marks.asScala.exists(m => m.queryId == queryId && m.event.startsWith(event))
+
   /** The timeline of `queryId`, each mark in milliseconds after its first. */
   def of(queryId: String): String =
     val own = marks.asScala.filter(_.queryId == queryId).toList.sortBy(_.nanos)

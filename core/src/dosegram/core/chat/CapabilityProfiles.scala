@@ -20,7 +20,9 @@ object CapabilityProfiles:
     editOwn = EditCapability.AnyAge,
     deleteOwn = DeleteCapability.Window(Duration.ofHours(48)),
     transientAck = true,
-    ackDeadline = Some(Duration.ofSeconds(2)),
+    // Undocumented for answerCallbackQuery (research brief 02 section 7.1, spike SP-7); 15 s is the one window the
+    // Bot API documents for a reply bound to a callback query (section 6.10). Supervisor decision, 2026-11-29.
+    ackDeadline = Some(Duration.ofSeconds(15)),
     polls = false,
     silentDelivery = true,
     canInitiateDm = DmInitiation.AfterUserStart,

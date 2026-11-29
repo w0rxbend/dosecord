@@ -144,16 +144,47 @@ class TelegramInboxSuite extends munit.FunSuite:
     pass(rig)
     assertEquals(rig.answers.map(_.text("text")), List(None))
 
-  test("the watchdog still answers a tap whose processing takes longer than 1.5 seconds (TG-12)"):
+  // The verification of 2026-11-29, second round: on a CPU-starved host the 1.5 s watchdog answered with no words
+  // before the handler's toast ("Sent below.", the stale-button toast) came (supervisor decision, 2026-11-29).
+  test("a toast a handler gives 3 seconds into processing is the one answer of a tap from the inbox"):
     val (rig, _) = withInbox()
+    var answeredBeforeToast = -1
     startedWith(rig): event =>
       event.interaction.foreach(_.answer(None))
-      rig.timer.advance(Duration.ofMillis(1500))
-      assertEquals(rig.answers.map(_.text("text")), List(None))
+      rig.timer.advance(Duration.ofSeconds(3))
+      answeredBeforeToast = rig.answers.size
+      event.interaction.foreach(_.answer(Some("Sent below.")))
+    assert(receive(rig, "callback-query"))
+    pass(rig)
+    rig.timer.advance(Duration.ofSeconds(30))
+    assertEquals(answeredBeforeToast, 0, "the 1.5 s objective is not a cutoff for a tap the inbox settles")
+    assertEquals(rig.answers.map(_.text("text")), List(Some("Sent below.")))
+
+  test("the watchdog still answers a tap whose processing does not end, 10 seconds after it started (TG-12)"):
+    val (rig, _) = withInbox()
+    // What the wire held at 9.999 s and at 10 s of processing; an assertion inside the handler would only fail the tap.
+    var seen = List.empty[List[Option[String]]]
+    startedWith(rig): event =>
+      event.interaction.foreach(_.answer(None))
+      rig.timer.advance(Duration.ofMillis(9999))
+      seen :+= rig.answers.map(_.text("text"))
+      rig.timer.advance(Duration.ofMillis(1))
+      seen :+= rig.answers.map(_.text("text"))
       event.interaction.foreach(_.answer(Some("too late for a toast")))
     assert(receive(rig, "callback-query"))
     pass(rig)
+    assertEquals(seen, List(Nil, List(None)))
     assertEquals(rig.answers.size, 1)
+
+  test("a tap taken from the inbox within the answer age is answered when its processing ends past that age (TG-11)"):
+    val (rig, _) = withInbox()
+    startedWith(rig): event =>
+      rig.timer.advance(Duration.ofSeconds(9))
+      event.interaction.foreach(_.answer(Some("Sent below.")))
+    assert(receive(rig, "callback-query"))
+    rig.timer.advance(Duration.ofSeconds(25))
+    pass(rig)
+    assertEquals(rig.answers.map(_.text("text")), List(Some("Sent below.")), "taken 25 s after receipt, answered at 34 s")
 
   test("the stored entry is processed with its receipt time, so a late callback is not answered (TG-11)"):
     val (rig, _) = withInbox()

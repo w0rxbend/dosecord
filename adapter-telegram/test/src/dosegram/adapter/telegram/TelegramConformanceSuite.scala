@@ -153,3 +153,4 @@ class TelegramConformanceSuite extends munit.FunSuite:
   test("the profile's acknowledgement deadline covers the adapter's watchdog"):
     val deadline = CapabilityProfiles.Telegram.ackDeadline.getOrElse(fail("the Telegram profile has an ack deadline"))
     assert(AckTiming.Default.watchdog.compareTo(deadline) <= 0)
+    assert(AckTiming.Default.inboxWatchdog.compareTo(deadline) <= 0)

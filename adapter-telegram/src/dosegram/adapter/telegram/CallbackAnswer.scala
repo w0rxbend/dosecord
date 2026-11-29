@@ -12,6 +12,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 final case class AckTiming(
     /** If nothing answered by then, the watchdog sends the neutral answer. */
     watchdog: Duration,
+    /** The watchdog of a tap the inbox settles, from the start of its processing: that tap is answered when processing
+      * ends, so this only bounds a handler that does not return (supervisor decision, 2026-11-29).
+      */
+    inboxWatchdog: Duration,
     /** How long a neutral answer is held back so that a toast that follows can take its place, when no inbox settles
       * the tap (an update from the inbox holds it until the mediator has processed it).
       */
@@ -24,6 +28,7 @@ object AckTiming:
   val Default: AckTiming =
     AckTiming(
       watchdog = Duration.ofMillis(1500),
+      inboxWatchdog = Duration.ofSeconds(10),
       neutralGrace = Duration.ofMillis(300),
       maxAge = Duration.ofSeconds(30)
     )
@@ -57,7 +62,8 @@ private[telegram] trait AnswerPort:
   *
   * A tap from the inbox (`settledByInbox`) holds the neutral answer until [[settle]], called once the mediator has
   * processed the tap, in place of the grace time: a toast that a slow handler gives still rides the answer, bounded by
-  * the watchdog (ADR-019 addendum of 2026-11-28).
+  * [[AckTiming.inboxWatchdog]] (ADR-019 addenda of 2026-11-28 and 2026-11-29). Its age (TG-11) is judged when its
+  * processing starts, so a tap taken in time is answered however long its handler ran.
   */
 private[telegram] final class CallbackAnswer(
     queryId: String,
@@ -71,9 +77,10 @@ private[telegram] final class CallbackAnswer(
 
   private val spent = AtomicBoolean(false)
   private val neutralRequested = AtomicBoolean(false)
+  private val tooOldAtStart = settledByInbox && isTooOld(Duration.between(receivedAt, port.now()))
 
   port.trace.mark(queryId, s"receipt inbox=$settledByInbox")
-  port.schedule(timing.watchdog): () =>
+  port.schedule(if settledByInbox then timing.inboxWatchdog else timing.watchdog): () =>
     port.trace.mark(queryId, "watchdog")
     sendOnce(None)
 
@@ -94,10 +101,15 @@ private[telegram] final class CallbackAnswer(
     port.trace.mark(queryId, s"settle spent=${spent.get()}")
     sendOnce(None)
 
-  /** Claims the single answer and sends it. A query older than `maxAge` is claimed and not sent (TG-11). */
+  /** Claims the single answer and sends it. A query older than `maxAge` (for a tap from the inbox: when its processing
+    * started) is claimed and not sent (TG-11).
+    */
   private def sendOnce(toast: Option[String]): Unit =
     if spent.compareAndSet(false, true) then
       val waited = Duration.between(receivedAt, port.now())
       port.trace.mark(queryId, s"send toast=${toast.isDefined} waited=${waited.toMillis}ms")
-      if waited.compareTo(timing.maxAge) <= 0 then port.answerQuery(queryId, toast, waited)
+      val tooOld = if settledByInbox then tooOldAtStart else isTooOld(waited)
+      if !tooOld then port.answerQuery(queryId, toast, waited)
       port.trace.mark(queryId, "sent")
+
+  private def isTooOld(age: Duration): Boolean = age.compareTo(timing.maxAge) > 0
