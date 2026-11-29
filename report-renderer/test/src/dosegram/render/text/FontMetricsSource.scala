@@ -23,7 +23,10 @@ object FontMetricsSource:
     * character. A character outside this set is drawn as U+FFFD (research brief 04 section 7.4).
     */
   val CodePoints: Vector[Int] =
-    ((0x20 to 0x7e) ++ (0xa0 to 0x17f) ++ (0x384 to 0x3ce) ++ (0x400 to 0x45f) ++ Seq(0x490, 0x491) ++ (0x2010 to 0x2026)
+    ((0x20 to 0x7e) ++ (0xa0 to 0x17f) ++ (0x384 to 0x3ce) ++ (0x400 to 0x45f) ++ Seq(
+      0x490,
+      0x491
+    ) ++ (0x2010 to 0x2026)
       ++ Seq(0x2212, 0xfffd)).toVector
 
   def packedAdvances(font: TtfFont): String =

@@ -43,7 +43,15 @@ class AdherenceProperties extends munit.ScalaCheckSuite:
     for
       scheduledFor <- FsmGens.genInstant
       status <- Gen.oneOf(OccurrenceStatus.Unknown, OccurrenceStatus.Cancelled)
-    yield AdherenceInput(scheduledFor, status, None, None, scheduledFor.plusSeconds(3600), manual = false, corrected = false)
+    yield AdherenceInput(
+      scheduledFor,
+      status,
+      None,
+      None,
+      scheduledFor.plusSeconds(3600),
+      manual = false,
+      corrected = false
+    )
 
   property("adherence and on-time rate stay within [0, 1] whenever defined"):
     forAll(genEntries) { entries =>

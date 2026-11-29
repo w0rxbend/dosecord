@@ -5,8 +5,8 @@ import dosegram.render.text.PinnedFonts
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** Finds the resvg binary for tests and tools: `DOSEGRAM_RESVG` when set, else the first `resvg` on the PATH. The
-  * pixel tests are skipped, not failed, on a machine without it; the SVG goldens need no binary. CI sets
+/** Finds the resvg binary for tests and tools: `DOSEGRAM_RESVG` when set, else the first `resvg` on the PATH. The pixel
+  * tests are skipped, not failed, on a machine without it; the SVG goldens need no binary. CI sets
   * `DOSEGRAM_REQUIRE_RESVG=true`, and there a missing binary or another version fails them instead.
   */
 object ResvgBinary:
@@ -17,8 +17,8 @@ object ResvgBinary:
 
   def locate: Option[Path] = find("DOSEGRAM_RESVG", "resvg")
 
-  /** The long-lived worker (report-renderer/worker, built by `scripts/build-raster-worker.sh`): `DOSEGRAM_RASTER_WORKER`
-    * when set, else the first `dosegram-raster` on the PATH. Required where resvg is.
+  /** The long-lived worker (report-renderer/worker, built by `scripts/build-raster-worker.sh`):
+    * `DOSEGRAM_RASTER_WORKER` when set, else the first `dosegram-raster` on the PATH. Required where resvg is.
     */
   def locateWorker: Option[Path] = find("DOSEGRAM_RASTER_WORKER", "dosegram-raster")
 
@@ -26,11 +26,19 @@ object ResvgBinary:
     sys.env
       .get(variable)
       .map(Path.of(_))
-      .orElse(sys.env.getOrElse("PATH", "").split(':').iterator.filter(_.nonEmpty).map(Path.of(_, name)).find(Files.isExecutable))
+      .orElse(
+        sys.env
+          .getOrElse("PATH", "")
+          .split(':')
+          .iterator
+          .filter(_.nonEmpty)
+          .map(Path.of(_, name))
+          .find(Files.isExecutable)
+      )
 
   /** The standard configuration against the pinned font pack, with an empty resources directory. The per-render
-    * deadline is a minute, not the production five seconds: a loaded build host must not fail a pixel test. The
-    * timeout itself is tested with fake binaries.
+    * deadline is a minute, not the production five seconds: a loaded build host must not fail a pixel test. The timeout
+    * itself is tested with fake binaries.
     */
   def config(binary: Path): ResvgConfig =
     ResvgConfig

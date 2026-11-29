@@ -128,36 +128,36 @@ class WizardEngineSuite extends munit.FunSuite:
   // (so a bare digit is never eaten while the wizard waits for free text, DESIGN.md section 4.6 step 5).
   test("every step renders with Back and Cancel"):
     val h = WizardHarness()
-    flows.values.flatMap(_.steps.values).foreach: step =>
-      val prompt = h.uow.transaction(tx =>
-        h.engine.renderStepPrompt(
-          h.chat,
-          None,
-          UUID.randomUUID(),
-          step,
-          Map("name" -> "Widget", "color" -> "red", "a" -> "1", "b" -> "2"),
-          0,
-          tx
+    flows.values
+      .flatMap(_.steps.values)
+      .foreach: step =>
+        val prompt = h.uow.transaction(tx =>
+          h.engine.renderStepPrompt(
+            h.chat,
+            None,
+            UUID.randomUUID(),
+            step,
+            Map("name" -> "Widget", "color" -> "red", "a" -> "1", "b" -> "2"),
+            0,
+            tx
+          )
         )
-      )
-      step.kind match
-        case StepKind.Choices(_, _, _, _) =>
-          val labels = prompt.blocks
-            .collect { case Block.Choices(cs) => cs.choices.map(_.label) }
-            .flatten
-          assert(labels.contains(Labels.Back), s"step '${step.id}' has [Back]")
-          assert(labels.contains(Labels.Cancel), s"step '${step.id}' has [Cancel]")
-        case StepKind.Text =>
-          assert(
-            h.bodyText(Reply(replace = Some(prompt))).contains(WizardCopy.textNavHint),
-            s"text step '${step.id}' carries the typed Back/Cancel hint"
-          )
-        case StepKind.Form(_, _, _) =>
-          assert(prompt.blocks.exists(_.isInstanceOf[Block.FormBlock]), s"form step '${step.id}' renders its form")
-          assert(
-            h.bodyText(Reply(replace = Some(prompt))).contains(WizardCopy.textNavHint),
-            s"form step '${step.id}' carries the typed Back/Cancel hint"
-          )
+        step.kind match
+          case StepKind.Choices(_, _, _, _) =>
+            val labels = prompt.blocks.collect { case Block.Choices(cs) => cs.choices.map(_.label) }.flatten
+            assert(labels.contains(Labels.Back), s"step '${step.id}' has [Back]")
+            assert(labels.contains(Labels.Cancel), s"step '${step.id}' has [Cancel]")
+          case StepKind.Text =>
+            assert(
+              h.bodyText(Reply(replace = Some(prompt))).contains(WizardCopy.textNavHint),
+              s"text step '${step.id}' carries the typed Back/Cancel hint"
+            )
+          case StepKind.Form(_, _, _) =>
+            assert(prompt.blocks.exists(_.isInstanceOf[Block.FormBlock]), s"form step '${step.id}' renders its form")
+            assert(
+              h.bodyText(Reply(replace = Some(prompt))).contains(WizardCopy.textNavHint),
+              s"form step '${step.id}' carries the typed Back/Cancel hint"
+            )
 
   // Acceptance 5 (engine half): the FormRunner path and the modal path drive the step to the same outcome.
   test("FormRunner text answers and a native modal submit yield the same step outcome"):
@@ -210,7 +210,8 @@ class WizardEngineSuite extends munit.FunSuite:
     val sendsBefore = h.adapter.ops.size
 
     // A new engine over the same state, as after a process restart.
-    val restarted = WizardEngine(flows, flowCommands, h.codec, h.clock, h.inner, h.uow, Map(h.adapter.vendor -> h.adapter))
+    val restarted =
+      WizardEngine(flows, flowCommands, h.codec, h.clock, h.inner, h.uow, Map(h.adapter.vendor -> h.adapter))
     val resent = restarted.resumePending()
 
     assertEquals(resent, 1)

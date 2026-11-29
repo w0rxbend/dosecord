@@ -10,7 +10,8 @@ import scala.jdk.CollectionConverters.*
   * start a process.
   */
 class ModuleBoundarySuite extends munit.FunSuite:
-  private val Forbidden = Vector("java.io", "java.nio.file", "java.net", "java.awt", "javax.imageio", "scala.io", "scala.sys.process")
+  private val Forbidden =
+    Vector("java.io", "java.nio.file", "java.net", "java.awt", "javax.imageio", "scala.io", "scala.sys.process")
 
   test("the main sources of report-renderer import no file, network, process or AWT package"):
     val sources = PinnedFonts.dir.getParent.resolve("src")

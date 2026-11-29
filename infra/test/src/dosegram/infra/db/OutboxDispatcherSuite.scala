@@ -58,8 +58,8 @@ import scala.language.implicitConversions
 
 /** The outbox dispatcher protocol (ADR-009, DESIGN.md section 7.6) against Testcontainers Postgres 18 — the M0.10
   * acceptance (exactly one row per `send_key`, bounded flagged duplicate after a crash, lease-expiry re-claim,
-  * exactly-once claiming with two concurrent dispatchers, `ops_done` resume after the recorded send) grown in M1.7: epoch
-  * fencing, the jittered backoff envelope with the `dead` metric, and the catalogue renderer at send time.
+  * exactly-once claiming with two concurrent dispatchers, `ops_done` resume after the recorded send) grown in M1.7:
+  * epoch fencing, the jittered backoff envelope with the `dead` metric, and the catalogue renderer at send time.
   */
 class OutboxDispatcherSuite extends PgSuite:
 
@@ -77,8 +77,8 @@ class OutboxDispatcherSuite extends PgSuite:
 
   private final class SimulatedCrash extends RuntimeException("simulated process crash")
 
-  /** Throws SimulatedCrash instead of running the `crashOn`-th transaction (1-based), simulating process death at
-    * that exact point.
+  /** Throws SimulatedCrash instead of running the `crashOn`-th transaction (1-based), simulating process death at that
+    * exact point.
     */
   private final class CrashingUow(inner: UnitOfWork) extends UnitOfWork:
     private val count = AtomicInteger(0)
@@ -118,7 +118,8 @@ class OutboxDispatcherSuite extends PgSuite:
 
   private def renderer(withControls: Boolean): OutboxRenderer = new OutboxRenderer:
     override def render(row: OutboxMessage, capabilities: CapabilityProfile): (ChatRef, RenderedMessage) =
-      val choice = RenderedChoice(index = 1, label = "choice 1", action = dosegram.contracts.ChoiceAction.Callback("dc:cb0"))
+      val choice =
+        RenderedChoice(index = 1, label = "choice 1", action = dosegram.contracts.ChoiceAction.Callback("dc:cb0"))
       val rendered = RenderedMessage(
         chunks = List(s"body for ${row.sendKey}"),
         controls = if withControls then List(RenderedControls.Numbered("cs1", List(choice))) else Nil,
@@ -447,8 +448,7 @@ class OutboxDispatcherSuite extends PgSuite:
           s"attempt $attempt: $delay outside [$low, $high]"
         )
         clock.at = row.nextAttemptAt
-      else
-        assertEquals(row.status, OutboxStatus.Dead, "the budget is spent: dead instead of a ninth retry")
+      else assertEquals(row.status, OutboxStatus.Dead, "the budget is spent: dead instead of a ninth retry")
     }
     assertEquals(metrics.deadCount, 1, "dead increments the outbox metric exactly once")
     assertEquals(
@@ -464,8 +464,8 @@ class OutboxDispatcherSuite extends PgSuite:
     micrometer.retried("fake", "reminder", OutboxReason.RateLimited)
     micrometer.sent("fake", "reminder")
     val scrape = Metrics.scrape().linesIterator.toList
-    List("dosegram_outbox_dead_total{", "dosegram_outbox_retried_total{", "dosegram_outbox_sent_total{").foreach: name =>
-      assert(scrape.exists(_.startsWith(name)), s"$name is registered")
+    List("dosegram_outbox_dead_total{", "dosegram_outbox_retried_total{", "dosegram_outbox_sent_total{").foreach:
+      name => assert(scrape.exists(_.startsWith(name)), s"$name is registered")
     assertEquals(
       logged.toArray(Array.empty[String]).toList,
       List(
@@ -728,7 +728,8 @@ class OutboxDispatcherSuite extends PgSuite:
           occurrenceId = Some(occurrenceId),
           channelId = Some(channels.primaryChannelId),
           epoch = Some(0),
-          payload = LoopDispatch.toJson(LoopDispatch.Reminder(occurrenceId, Some("dm:owner"), "initial", 1, silent = false)),
+          payload =
+            LoopDispatch.toJson(LoopDispatch.Reminder(occurrenceId, Some("dm:owner"), "initial", 1, silent = false)),
           importance = "reminder",
           nextAttemptAt = t0.minusSeconds(360)
         )
@@ -746,8 +747,11 @@ class OutboxDispatcherSuite extends PgSuite:
     assertEquals(d.dispatchOnce(), 1, "the fallback row is claimed on the next cycle")
     assertEquals(rowBySendKey(s"$sendKey:fb:${channels.fallbackChannelId}").status, OutboxStatus.Sent)
     val fallbackSends = adapterB.inner.ops.collect { case s: VendorOp.Send => s }
-    assertEquals(fallbackSends.map(_.chat.chatId), List("dm:other"),
-      "the fallback renders against its own channel: chat ids are vendor-scoped")
+    assertEquals(
+      fallbackSends.map(_.chat.chatId),
+      List("dm:other"),
+      "the fallback renders against its own channel: chat ids are vendor-scoped"
+    )
 
   // Acceptance: token buckets — per-vendor/per-chat limits respected under a burst.
   test("token buckets throttle a burst per vendor and per chat"):
@@ -767,5 +771,8 @@ class OutboxDispatcherSuite extends PgSuite:
 
     assertEquals(d.dispatchOnce(), 3)
     assertEquals(sendsOf(adapter).size, 3, "every row is eventually dispatched")
-    assertEquals(sleeps.toList, List(Duration.ofSeconds(1), Duration.ofSeconds(1)),
-      "the vendor bucket allows one event per second under the burst")
+    assertEquals(
+      sleeps.toList,
+      List(Duration.ofSeconds(1), Duration.ofSeconds(1)),
+      "the vendor bucket allows one event per second under the burst"
+    )

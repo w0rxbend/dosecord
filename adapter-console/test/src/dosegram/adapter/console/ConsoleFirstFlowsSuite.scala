@@ -19,8 +19,8 @@ import java.time.Instant
 import scala.io.Source
 import scala.util.Using
 
-/** M0.12d acceptance on the real console module: the `/start` -> timezone -> confirm -> `/help` transcript
-  * through the actual `ConsoleAdapter` (its input grammar, its `[#n]` printing), golden-filed. The core-profile half is
+/** M0.12d acceptance on the real console module: the `/start` -> timezone -> confirm -> `/help` transcript through the
+  * actual `ConsoleAdapter` (its input grammar, its `[#n]` printing), golden-filed. The core-profile half is
   * `FirstFlowsSuite`; the Postgres half is `FirstFlowsPgSuite`.
   */
 class ConsoleFirstFlowsSuite extends munit.FunSuite:

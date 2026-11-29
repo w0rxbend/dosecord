@@ -45,7 +45,10 @@ class InboundInboxPgSuite extends PgSuite:
 
   test("a stored entry is pending for another store object, with its body and its receipt time"):
     PgInboundInbox(dataSource, DataKeys.development).store(entry(1), t0)
-    assertEquals(PgInboundInbox(dataSource, DataKeys.development).pending(perChat = 10, limit = 10), List(PendingInboxEntry(entry(1), t0)))
+    assertEquals(
+      PgInboundInbox(dataSource, DataKeys.development).pending(perChat = 10, limit = 10),
+      List(PendingInboxEntry(entry(1), t0))
+    )
 
   test("a stored body is sealed: no plaintext in the row, and moved to another row it does not open"):
     val inbox = PgInboundInbox(dataSource, DataKeys.development)
@@ -54,7 +57,9 @@ class InboundInboxPgSuite extends PgSuite:
     inbox.store(entry(2), t0)
     assertEquals(count("SELECT count(*) FROM inbound_inbox WHERE body IS NOT NULL"), 0, "no plaintext body")
     assertEquals(
-      count("SELECT count(*) FROM inbound_inbox WHERE position(convert_to('canary-inbox-body', 'UTF8') IN body_enc) > 0"),
+      count(
+        "SELECT count(*) FROM inbound_inbox WHERE position(convert_to('canary-inbox-body', 'UTF8') IN body_enc) > 0"
+      ),
       0
     )
     assertEquals(inbox.pending(perChat = 1, limit = 10).map(_.entry.body), List(canary))

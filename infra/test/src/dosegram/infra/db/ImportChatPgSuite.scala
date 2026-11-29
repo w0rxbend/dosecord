@@ -36,7 +36,10 @@ class ImportChatPgSuite extends PgSuite:
       assert(card.exists(_.contains("Bring records in from a file")), card.toString)
       assert(rig.uow.transaction(_.consents.isGranted(account, ConsentPurpose.Import)))
       val (_, shown) = rig.adapter.sent.reverse.find((_, m) => m.chunks.exists(_.contains("Bring records in"))).get
-      assertEquals(shown.choiceMap.map(_.label), List("Water template", "Mood template", "Sleep template", "Meals template"))
+      assertEquals(
+        shown.choiceMap.map(_.label),
+        List("Water template", "Mood template", "Sleep template", "Meals template")
+      )
       assert(shown.controls.toString.contains("Import in app"), "the app button opens the import screen")
       // A second /import goes straight to the card.
       assert(rig.line("/import").exists(_.contains("Bring records in from a file")))

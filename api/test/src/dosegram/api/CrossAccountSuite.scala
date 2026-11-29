@@ -10,8 +10,8 @@ import sttp.tapir.AnyEndpoint
 
 /** ARCHITECTURE API-10 and API-11, ROADMAP G3.1 and G2.3: every route that names a record is called as account B with
   * an identifier of account A and must answer exactly like an unknown identifier, A's data must be unchanged, and the
-  * route opens no cross-account transaction, so row-level security limits it to B's rows. The
-  * registry test at the end fails when a route with an identifier is added without a case here.
+  * route opens no cross-account transaction, so row-level security limits it to B's rows. The registry test at the end
+  * fails when a route with an identifier is added without a case here.
   */
 final class CrossAccountSuite extends ApiSuite:
 
@@ -42,27 +42,49 @@ final class CrossAccountSuite extends ApiSuite:
     startNewDay()
     val owner = trackingAccount()
     val ownerToken = login(owner)
-    val medication = post("/api/v1/medications", ujson.Obj("name" -> "Private", "doseAmount" -> "5", "doseUnit" -> "mg"), ownerToken, newKey())
-    val schedule = post(s"/api/v1/medications/${medication.json("id").str}/schedules", dailyAtNine, ownerToken, newKey())
+    val medication = post(
+      "/api/v1/medications",
+      ujson.Obj("name" -> "Private", "doseAmount" -> "5", "doseUnit" -> "mg"),
+      ownerToken,
+      newKey()
+    )
+    val schedule =
+      post(s"/api/v1/medications/${medication.json("id").str}/schedules", dailyAtNine, ownerToken, newKey())
     assertEquals(schedule.status, 201, schedule.body)
     val water = post("/api/v1/hydration/entries", ujson.Obj("amountMl" -> 321), ownerToken, newKey())
     val checkin = post("/api/v1/mood/checkins", ujson.Obj("valence" -> 2), ownerToken, newKey())
     val onset = clock.now().minus(java.time.Duration.ofHours(9))
-    val nightBody = ujson.Obj("kind" -> "night", "onsetAt" -> onset.toString, "wakeAt" -> clock.now().minusSeconds(3600).toString)
+    val nightBody =
+      ujson.Obj("kind" -> "night", "onsetAt" -> onset.toString, "wakeAt" -> clock.now().minusSeconds(3600).toString)
     val night = post("/api/v1/sleep/episodes", nightBody, ownerToken, newKey())
     assertEquals((water.status, checkin.status, night.status), (201, 201, 201), water.body + checkin.body + night.body)
     // Seeded without a request, so the owner's session keeps its request budget (API-18) for the views.
     val exportId = java.util.UUID.randomUUID()
     uow.transaction(
       _.exports.create(
-        NewExportJob(exportId, owner.accountId, ExportKind.FullArchive, None, ExportStatus.AwaitingConfirmation, clock.now())
+        NewExportJob(
+          exportId,
+          owner.accountId,
+          ExportKind.FullArchive,
+          None,
+          ExportStatus.AwaitingConfirmation,
+          clock.now()
+        )
       )
     )
     val importId = java.util.UUID.randomUUID()
     uow.transaction(
       _.imports.create(
-        ImportJob(importId, owner.accountId, dosegram.core.domain.imports.ImportSource.DosegramCsv, ImportStatus.Open,
-          dosegram.core.domain.imports.ImportCounts(), clock.now(), None, None)
+        ImportJob(
+          importId,
+          owner.accountId,
+          dosegram.core.domain.imports.ImportSource.DosegramCsv,
+          ImportStatus.Open,
+          dosegram.core.domain.imports.ImportCounts(),
+          clock.now(),
+          None,
+          None
+        )
       )
     )
     World(
@@ -95,7 +117,8 @@ final class CrossAccountSuite extends ApiSuite:
 
   /** A meal of account A, with words that must not reach account B. */
   private lazy val mealId: String =
-    val meal = post("/api/v1/meals", ujson.Obj("mealType" -> "lunch", "description" -> "Private"), world.ownerToken, newKey())
+    val meal =
+      post("/api/v1/meals", ujson.Obj("mealType" -> "lunch", "description" -> "Private"), world.ownerToken, newKey())
     assertEquals(meal.status, 201, meal.body)
     meal.json("meal")("id").str
 
@@ -115,7 +138,12 @@ final class CrossAccountSuite extends ApiSuite:
       patch(s"/api/v1/medications/${w.medicationId}", validMedication, w.strangerToken, w.medicationTag)
     ),
     "changeMedicationState" -> (w =>
-      post(s"/api/v1/medications/${w.medicationId}/state-changes", ujson.Obj("change" -> "archive"), w.strangerToken, w.medicationTag)
+      post(
+        s"/api/v1/medications/${w.medicationId}/state-changes",
+        ujson.Obj("change" -> "archive"),
+        w.strangerToken,
+        w.medicationTag
+      )
     ),
     "listSchedules" -> (w => get(s"/api/v1/medications/${w.medicationId}/schedules", w.strangerToken)),
     "createSchedule" -> (w =>
@@ -126,7 +154,12 @@ final class CrossAccountSuite extends ApiSuite:
       post(s"/api/v1/schedules/${w.scheduleId}/revisions", dailyAtNine, w.strangerToken, w.scheduleTag)
     ),
     "changeScheduleState" -> (w =>
-      post(s"/api/v1/schedules/${w.scheduleId}/state-changes", ujson.Obj("change" -> "end"), w.strangerToken, w.scheduleTag)
+      post(
+        s"/api/v1/schedules/${w.scheduleId}/state-changes",
+        ujson.Obj("change" -> "end"),
+        w.strangerToken,
+        w.scheduleTag
+      )
     ),
     "deleteHydrationEntry" -> (w => delete(s"/api/v1/hydration/entries/${w.waterId}", w.strangerToken)),
     "deleteMoodCheckin" -> (w => delete(s"/api/v1/mood/checkins/${w.checkinId}", w.strangerToken)),
@@ -148,10 +181,17 @@ final class CrossAccountSuite extends ApiSuite:
     ),
     "deleteMeal" -> (w => delete(s"/api/v1/meals/$mealId", w.strangerToken)),
     "getExport" -> (w => get(s"/api/v1/exports/${w.exportId}", w.strangerToken)),
-    "createDownloadTicket" -> (w => post(s"/api/v1/exports/${w.exportId}/download-tickets", ujson.Obj(), w.strangerToken)),
+    "createDownloadTicket" -> (w =>
+      post(s"/api/v1/exports/${w.exportId}/download-tickets", ujson.Obj(), w.strangerToken)
+    ),
     "getImport" -> (w => get(s"/api/v1/imports/${w.importId}", w.strangerToken)),
     "addImportBatch" -> (w =>
-      post(s"/api/v1/imports/${w.importId}/batches", ujson.Obj("csv" -> "occurred_at,amount_ml\n"), w.strangerToken, newKey())
+      post(
+        s"/api/v1/imports/${w.importId}/batches",
+        ujson.Obj("csv" -> "occurred_at,amount_ml\n"),
+        w.strangerToken,
+        newKey()
+      )
     ),
     "commitImport" -> (w => post(s"/api/v1/imports/${w.importId}/commit", ujson.Obj(), w.strangerToken, newKey())),
     "deleteImport" -> (w => delete(s"/api/v1/imports/${w.importId}", w.strangerToken)),

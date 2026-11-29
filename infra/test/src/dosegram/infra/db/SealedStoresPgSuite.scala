@@ -42,27 +42,44 @@ class SealedStoresPgSuite extends PgSuite:
     val clock = MutableClock(t0)
     val account = fixtures.medicationAccount("Europe/Kyiv")
     val rule = Rule.FixedTimes(List(SlotGroup(Weekday.values.toList, List(HhMm.unsafe("09:00")))))
-    fixtures.schedule(clock, account, "CanaryPill Retard", rule, ZoneId.of("Europe/Kyiv"),
-      doseAmount = Some(BigDecimal(5)), doseUnit = Some("mg"), instructions = Some("canary-with-water"))
+    fixtures.schedule(
+      clock,
+      account,
+      "CanaryPill Retard",
+      rule,
+      ZoneId.of("Europe/Kyiv"),
+      doseAmount = Some(BigDecimal(5)),
+      doseUnit = Some("mg"),
+      instructions = Some("canary-with-water")
+    )
     val uow = TransactionalTracking.everyPurposeGranted(PgUnitOfWork(dataSource, clock, DataKeys.development))
     val words = MealText.of("canary-soup-words").toOption.flatten
     uow
-      .transaction(NutritionService(clock, IdSource.uuidV7(RandomGenerator.getDefault))
-        .log(_, LogMeal(account, MealInput(MealType.Lunch, words, None), EntrySource.Bot, "meal-1")))
+      .transaction(
+        NutritionService(clock, IdSource.uuidV7(RandomGenerator.getDefault))
+          .log(_, LogMeal(account, MealInput(MealType.Lunch, words, None), EntrySource.Bot, "meal-1"))
+      )
       .fold(refusal => fail(s"refused: $refusal"), identity)
     val exportId = UUID.randomUUID()
     val plain = PgUnitOfWork(dataSource, clock, DataKeys.development)
     plain.transaction: tx =>
       tx.exports.create(NewExportJob(exportId, account, ExportKind.FullArchive, None, ExportStatus.Queued, t0))
-      tx.exports.complete(exportId, ExportFile("e.zip", "application/zip", "canary-zip".getBytes(UTF_8)), t0,
-        t0.plusSeconds(600))
+      tx.exports.complete(
+        exportId,
+        ExportFile("e.zip", "application/zip", "canary-zip".getBytes(UTF_8)),
+        t0,
+        t0.plusSeconds(600)
+      )
     PgRenderAssets(dataSource, DataKeys.development).put("card.dump", "canary-png".getBytes(UTF_8), t0)
     val fileIds = PgTelegramFileCache(dataSource, 7000000009L, DataKeys.development)
     fileIds.put("card.dump", "photo", "canary-file-id", t0)
     val summaryId = UUID.randomUUID()
     val period = DateRange.between(LocalDate.parse("1987-03-14"), LocalDate.parse("1987-04-12"))
-    plain.transaction(_.exports.create(NewExportJob(summaryId, account, ExportKind.RecordSummary, Some(period),
-      ExportStatus.AwaitingConfirmation, t0)))
+    plain.transaction(
+      _.exports.create(
+        NewExportJob(summaryId, account, ExportKind.RecordSummary, Some(period), ExportStatus.AwaitingConfirmation, t0)
+      )
+    )
     val answers = PgIdempotencyKeys(dataSource, DataKeys.development)
     val key = UUID.randomUUID()
     assert(answers.reserve(account, key, t0))
@@ -77,8 +94,17 @@ class SealedStoresPgSuite extends PgSuite:
     assertEquals(result.getExitCode, 0, result.getStderr)
     val dumped = result.getStdout.toLowerCase
     val canaries =
-      List("canarypill", "canary-with-water", "canary-soup-words", "canary-zip", "canary-png", "canary-answer",
-        "canary-file-id", "1987-03-14", "1987-04-12")
+      List(
+        "canarypill",
+        "canary-with-water",
+        "canary-soup-words",
+        "canary-zip",
+        "canary-png",
+        "canary-answer",
+        "canary-file-id",
+        "1987-03-14",
+        "1987-04-12"
+      )
     canaries.foreach(canary => assert(!dumped.contains(canary), s"the dump holds '$canary'"))
     assertEquals(withConnection(CanaryScan.columns(_, canaries)), Nil, "a column holds a canary")
 
@@ -97,8 +123,13 @@ class SealedStoresPgSuite extends PgSuite:
       List(column.table -> column.plain, column.table -> column.encrypted) ++
         column.lookup.map(spec => column.table -> spec.column)
     val unclassified = columns.toSet -- sealedOrLookup -- SealedStoresPgSuite.NotClassA.toList.flatMap((table, names) =>
-      names.map(table -> _))
-    assertEquals(unclassified, Set.empty[(String, String)], "seal the column (SealedColumns, a new migration) or list it")
+      names.map(table -> _)
+    )
+    assertEquals(
+      unclassified,
+      Set.empty[(String, String)],
+      "seal the column (SealedColumns, a new migration) or list it"
+    )
 
 object SealedStoresPgSuite:
 
@@ -107,9 +138,25 @@ object SealedStoresPgSuite:
     // name_norm is generated from name and empty since V11.
     "medications" -> Set("name_norm", "status"),
     "schedule_revisions" -> Set("tz", "rule", "reminder_policy", "created_by", "reason"),
-    "dose_occurrences" -> Set("origin", "slot_key", "tz", "dst_kind", "cancel_reason", "unknown_reason", "missed_reason"),
-    "dose_actions" -> Set("actor_type", "vendor", "platform_message_id", "interaction_id", "idempotency_key",
-      "reason_code", "correlation_id", "metadata"),
+    "dose_occurrences" -> Set(
+      "origin",
+      "slot_key",
+      "tz",
+      "dst_kind",
+      "cancel_reason",
+      "unknown_reason",
+      "missed_reason"
+    ),
+    "dose_actions" -> Set(
+      "actor_type",
+      "vendor",
+      "platform_message_id",
+      "interaction_id",
+      "idempotency_key",
+      "reason_code",
+      "correlation_id",
+      "metadata"
+    ),
     "meals" -> Set("tz", "source", "client_key", "external_ref_hmac", "meal_type", "void_reason"),
     "export_jobs" -> Set("kind", "status", "file_name", "mime"),
     "render_assets" -> Set("asset_key", "mime"),
@@ -118,8 +165,20 @@ object SealedStoresPgSuite:
     "idempotency_keys" -> Set("request_hash"),
     // target and platform_message_id are message handles, last_error a delivery error code and text from the vendor,
     // traceparent a trace id, items unused; chat_key is the chat, kept for the erasure job (V13).
-    "outbox_messages" -> Set("send_key", "op", "kind", "vendor", "items", "target", "importance", "status",
-      "platform_message_id", "last_error", "traceparent", "chat_key"),
+    "outbox_messages" -> Set(
+      "send_key",
+      "op",
+      "kind",
+      "vendor",
+      "items",
+      "target",
+      "importance",
+      "status",
+      "platform_message_id",
+      "last_error",
+      "traceparent",
+      "chat_key"
+    ),
     "inbound_events" -> Set("vendor", "vendor_event_id", "chat_key"),
     // V19: keys, chats, codes and the names of flows, forms and steps.
     "inbound_inbox" -> Set("vendor", "vendor_event_id", "chat_key", "status", "failure_reason"),

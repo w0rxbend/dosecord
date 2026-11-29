@@ -76,8 +76,8 @@ final class Fixtures(dataSource: DataSource):
     )
     id
 
-  /** Creates medication + schedule + revision 1 through `ScheduleLifecycle.create` (also appends
-    * `schedule_created.v1`) and materialises the 48 h horizon.
+  /** Creates medication + schedule + revision 1 through `ScheduleLifecycle.create` (also appends `schedule_created.v1`)
+    * and materialises the 48 h horizon.
     */
   def schedule(
       clock: Clock,
@@ -106,9 +106,9 @@ final class Fixtures(dataSource: DataSource):
     lifecycle(clock).edit(scheduleId, rule, policy, effectiveFrom)
 
   /** Inserts one occurrence of the schedule's current revision at a chosen instant with a chosen status (default:
-    * freshly materialised `pending`). The slot key is the caller's, so fixtures can pick slots that do not collide
-    * with materialised rows. `revisionOverride` points the row at another (possibly nonexistent) revision — the
-    * poison-row fixture of the loop tests.
+    * freshly materialised `pending`). The slot key is the caller's, so fixtures can pick slots that do not collide with
+    * materialised rows. `revisionOverride` points the row at another (possibly nonexistent) revision — the poison-row
+    * fixture of the loop tests.
     */
   def occurrenceAt(
       scheduleId: UUID,
@@ -127,20 +127,23 @@ final class Fixtures(dataSource: DataSource):
       val local = scheduledFor.atZone(schedule.tz)
       val base = Occurrence.scheduled(scheduledFor, revision.policy)
       val state = status match
-        case OccurrenceStatus.Pending  => base
-        case OccurrenceStatus.Due      => base.copy(status = OccurrenceStatus.Due)
-        case OccurrenceStatus.Snoozed  =>
+        case OccurrenceStatus.Pending => base
+        case OccurrenceStatus.Due     => base.copy(status = OccurrenceStatus.Due)
+        case OccurrenceStatus.Snoozed =>
           base.copy(status = OccurrenceStatus.Snoozed, snoozedUntil = Some(scheduledFor))
-        case OccurrenceStatus.Taken    =>
-          base.copy(status = OccurrenceStatus.Taken, nextActionAt = None, takenAt = Some(scheduledFor),
-            effectiveAt = Some(scheduledFor))
-        case OccurrenceStatus.Skipped  =>
+        case OccurrenceStatus.Taken =>
+          base.copy(
+            status = OccurrenceStatus.Taken,
+            nextActionAt = None,
+            takenAt = Some(scheduledFor),
+            effectiveAt = Some(scheduledFor)
+          )
+        case OccurrenceStatus.Skipped =>
           base.copy(status = OccurrenceStatus.Skipped, nextActionAt = None, skippedAt = Some(scheduledFor))
-        case OccurrenceStatus.Missed   =>
+        case OccurrenceStatus.Missed =>
           base.copy(status = OccurrenceStatus.Missed, nextActionAt = None, missedAt = Some(base.missDeadline))
-        case OccurrenceStatus.Unknown  =>
-          base.copy(status = OccurrenceStatus.Unknown, nextActionAt = None,
-            unknownReason = Some(UnknownReason.Outage))
+        case OccurrenceStatus.Unknown =>
+          base.copy(status = OccurrenceStatus.Unknown, nextActionAt = None, unknownReason = Some(UnknownReason.Outage))
         case OccurrenceStatus.Cancelled =>
           throw new IllegalArgumentException("cancelled rows are produced by revision reconciliation, not fixtures")
       val row = NewOccurrence(

@@ -49,8 +49,8 @@ import java.util.UUID
 import scala.concurrent.duration.DurationInt
 
 /** The production path end to end (the live defect of 2026-11-14: fake-wire tests seeded `platform_identities` by hand
-  * while production never wrote `dm_channel_id`, so no scheduled message reached the user). Nothing here is seeded:
-  * the account, its identity and its delivery channel come from `/start` on the fake wire, the schedule from the
+  * while production never wrote `dm_channel_id`, so no scheduled message reached the user). Nothing here is seeded: the
+  * account, its identity and its delivery channel come from `/start` on the fake wire, the schedule from the
   * add-medication form, the water plan from the offer after the water consent. Then the clock moves and the test reads
   * what reached the user's chat.
   */
@@ -207,7 +207,9 @@ class ProductionPathSuite extends PgSuite:
       updateSeq += 1
       val before = messages.size
       send()
-      eventually(s"a message showing '$expected'; got ${messages.drop(before).map(call => (body(call), buttons(call).map(_._1)))}"):
+      eventually(
+        s"a message showing '$expected'; got ${messages.drop(before).map(call => (body(call), buttons(call).map(_._1)))}"
+      ):
         messages.drop(before).exists(call => body(call).contains(expected) || buttons(call).exists(_._1 == expected))
 
   private def eventually(clue: => String)(condition: => Boolean): Unit =
@@ -220,7 +222,10 @@ class ProductionPathSuite extends PgSuite:
     supervised:
       val config = settings
       val adapter =
-        TelegramAssembly.adapter(config, telegram, wire, clock)(StatusImages.textOnly, Some(PgInboundInbox(dataSource, DataKeys.development)))
+        TelegramAssembly.adapter(config, telegram, wire, clock)(
+          StatusImages.textOnly,
+          Some(PgInboundInbox(dataSource, DataKeys.development))
+        )
       Launch.start(config, dataSource, Launch.Parts(clock, Map("telegram" -> adapter), fast), log = _ => ())
       test(Chat(clock, wire, config.healthPort))
 
@@ -289,7 +294,9 @@ class ProductionPathSuite extends PgSuite:
 
       val before = chat.messages.size
       // Time passes as in production: quickly up to 09:01, then slowly, so the per-chat send budget refills.
-      eventually(s"the reminder and a water prompt are sent: ${strings("SELECT kind || ':' || status FROM outbox_messages")}"):
+      eventually(
+        s"the reminder and a water prompt are sent: ${strings("SELECT kind || ':' || status FROM outbox_messages")}"
+      ):
         val step = if clock.now().isBefore(Instant.parse("2026-09-21T09:01:00Z")) then 30L else 1L
         clock.advance(Duration.ofSeconds(step))
         val kinds = strings("SELECT kind FROM outbox_messages WHERE status = 'sent'")
@@ -330,7 +337,12 @@ class ProductionPathSuite extends PgSuite:
     )
     val ownerHandle = s"$owner:1"
     val payloads: List[(String, OutboxOp, String, Option[String])] = List(
-      ("reminder", OutboxOp.Send, LoopDispatch.toJson(LoopDispatch.Reminder(occurrence, None, "initial", 0, false)), None),
+      (
+        "reminder",
+        OutboxOp.Send,
+        LoopDispatch.toJson(LoopDispatch.Reminder(occurrence, None, "initial", 0, false)),
+        None
+      ),
       ("missed_notice", OutboxOp.Send, LoopDispatch.toJson(LoopDispatch.MissedNotice(occurrence, None, false)), None),
       (
         "digest",
@@ -369,17 +381,34 @@ class ProductionPathSuite extends PgSuite:
           )
         )
       // The export producer enqueues through its own production call.
-      ExportRequests.enqueue(tx, IdSource.uuidV7(java.security.SecureRandom()), accountId, message, "production-path:export", clock.now())
+      ExportRequests.enqueue(
+        tx,
+        IdSource.uuidV7(java.security.SecureRandom()),
+        accountId,
+        message,
+        "production-path:export",
+        clock.now()
+      )
     val capabilities: CapabilityProfile = CapabilityProfiles.Telegram
     val rows = uow.transaction(_.outbox.claim(clock.now(), Seq("telegram"), 50, Duration.ofSeconds(60)))
     assertEquals(
       rows.map(_.kind).toSet,
-      Set("reminder", "missed_notice", "digest", "reminder_finalize", "interaction_reply", "prompt", ExportRequests.OutboxKind)
+      Set(
+        "reminder",
+        "missed_notice",
+        "digest",
+        "reminder_finalize",
+        "interaction_reply",
+        "prompt",
+        ExportRequests.OutboxKind
+      )
     )
     rows.foreach: row =>
       val (target, rendered) =
         try renderer.render(row, capabilities)
-        catch case error: Exception => fail(s"${row.kind} does not render: ${error.getClass.getSimpleName} ${error.getMessage}")
+        catch
+          case error: Exception =>
+            fail(s"${row.kind} does not render: ${error.getClass.getSimpleName} ${error.getMessage}")
       assertEquals(target.chatId, owner.toString, s"${row.kind} goes to the owner's chat")
       assert(rendered.chunks.exists(_.nonEmpty), s"${row.kind} renders text")
 
@@ -498,7 +527,9 @@ class ProductionPathSuite extends PgSuite:
       )
       assertEquals(naming.flatMap(strings), Nil, "rows that name the chat")
 
-  test("after the production paths no column, no pg_dump and no WAL holds a medication name, words or the person's name"):
+  test(
+    "after the production paths no column, no pg_dump and no WAL holds a medication name, words or the person's name"
+  ):
     // ROADMAP G2.4b: the chat drives every store that carries content in transit, then the whole database is read, and
     // so is every WAL record the paths wrote.
     val walStart = withConnection(WalScan.flushed)
@@ -533,13 +564,17 @@ class ProductionPathSuite extends PgSuite:
     val dump = pg.container.execInContainer("pg_dump", "-U", pg.username, "-d", pg.databaseName, "--no-owner")
     assertEquals(dump.getExitCode, 0, dump.getStderr)
     canaries.foreach(canary => assert(!dump.getStdout.contains(canary), s"the dump holds '$canary'"))
-    assertEquals(withConnection(conn => WalScan.between(conn, walStart, WalScan.flushed(conn), canaries)), Nil,
-      "the WAL holds a canary")
+    assertEquals(
+      withConnection(conn => WalScan.between(conn, walStart, WalScan.flushed(conn), canaries)),
+      Nil,
+      "the WAL holds a canary"
+    )
 
   // ---------- Operations on the launched process ----------
 
   private def get(port: Int, path: String): (Int, String) =
-    val conn = java.net.URI(s"http://127.0.0.1:$port$path").toURL.openConnection().asInstanceOf[java.net.HttpURLConnection]
+    val conn =
+      java.net.URI(s"http://127.0.0.1:$port$path").toURL.openConnection().asInstanceOf[java.net.HttpURLConnection]
     try
       val status = conn.getResponseCode
       val stream = if status < 400 then conn.getInputStream else conn.getErrorStream

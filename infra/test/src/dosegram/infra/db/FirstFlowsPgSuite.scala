@@ -67,8 +67,8 @@ class FirstFlowsPgSuite extends PgSuite:
     override def resolveChat(identity: PlatformIdentity): ChatRef = around(inner.resolveChat(identity))
     override def renderText(text: RichText): List[String] = around(inner.renderText(text))
 
-  /** A fixture-only FIFO fence, as in core's `MedicationWizardRig`: its private event is reported as already seen
-    * with no stored reply, so the mediator reaches its replay lookup only after every earlier delivery of the chat has
+  /** A fixture-only FIFO fence, as in core's `MedicationWizardRig`: its private event is reported as already seen with
+    * no stored reply, so the mediator reaches its replay lookup only after every earlier delivery of the chat has
     * finished. It inserts no row and calls no handler.
     */
   private final class DeliveryBarrier(inner: UnitOfWork):
@@ -188,7 +188,10 @@ class FirstFlowsPgSuite extends PgSuite:
 
       val welcome = rig.line("1") // Yes
       assert(welcome.exists(_.contains(IdentityCopy.accountCreated)), s"welcome: $welcome")
-      assert(welcome.exists(w => w.contains("Consent recorded on") && w.contains("medication records")), s"receipt: $welcome")
+      assert(
+        welcome.exists(w => w.contains("Consent recorded on") && w.contains("medication records")),
+        s"receipt: $welcome"
+      )
 
       // PRODUCT_SPEC R-IDC-8, BOT_UX step C2: the account comes with its consent, and the ledger row has the purpose
       // the user chose, both taps and the locale of the statement.
@@ -221,7 +224,8 @@ class FirstFlowsPgSuite extends PgSuite:
         val channels =
           sql"""SELECT count(*) FROM delivery_channels
                 WHERE account_id = ${user.id} AND role = 'primary' AND state = 'healthy'"""
-            .queryOne[Long]().get
+            .queryOne[Long]()
+            .get
         assertEquals(channels, 1L, "the delivery channel row exists")
       }
       // The loops send to the channel's chat: the direct chat the account was created in.

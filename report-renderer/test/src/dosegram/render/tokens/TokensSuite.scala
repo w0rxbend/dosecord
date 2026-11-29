@@ -9,8 +9,16 @@ import dosegram.render.color.Rgb
   * Fernandes (2009) at severity 1.0, applied to linear RGB, as the palette validator of the specification does.
   */
 class TokensSuite extends munit.FunSuite:
-  private val Protanopia = Vector(Vector(0.152286, 1.052583, -0.204868), Vector(0.114503, 0.786281, 0.099216), Vector(-0.003882, -0.048116, 1.051998))
-  private val Deuteranopia = Vector(Vector(0.367322, 0.860646, -0.227968), Vector(0.280085, 0.672501, 0.047413), Vector(-0.011820, 0.042940, 0.968881))
+  private val Protanopia = Vector(
+    Vector(0.152286, 1.052583, -0.204868),
+    Vector(0.114503, 0.786281, 0.099216),
+    Vector(-0.003882, -0.048116, 1.051998)
+  )
+  private val Deuteranopia = Vector(
+    Vector(0.367322, 0.860646, -0.227968),
+    Vector(0.280085, 0.672501, 0.047413),
+    Vector(-0.011820, 0.042940, 0.968881)
+  )
 
   private def linear(channel: Int): Double =
     val unit = channel / 255.0
@@ -27,7 +35,10 @@ class TokensSuite extends munit.FunSuite:
   // The validator's distance: Euclidean in OKLab, times 100.
   private def distance(one: Oklab, other: Oklab): Double =
     100 * StrictMath.sqrt(
-      StrictMath.pow(one.lightness - other.lightness, 2) + StrictMath.pow(one.a - other.a, 2) + StrictMath.pow(one.b - other.b, 2)
+      StrictMath.pow(one.lightness - other.lightness, 2) + StrictMath.pow(one.a - other.a, 2) + StrictMath.pow(
+        one.b - other.b,
+        2
+      )
     )
 
   Vector(Tokens.Light -> (11.7, 18.3), Tokens.Dark -> (9.1, 16.7)).foreach { case (tokens, (deficient, normal)) =>
@@ -51,7 +62,10 @@ class TokensSuite extends munit.FunSuite:
       val lightness = tokens.spruceHeat.map(step => Oklch.from(step).lightness)
       val steps = lightness.sliding(2).map(pair => pair(1) - pair(0)).toVector
       assert(steps.forall(_ <= -0.06) || steps.forall(_ >= 0.06), s"lightness steps $steps")
-      assert(tokens.spruceHeat.map(_.contrast(tokens.panel)).min >= 2, "the faintest step is under 2:1 against the panel")
+      assert(
+        tokens.spruceHeat.map(_.contrast(tokens.panel)).min >= 2,
+        "the faintest step is under 2:1 against the panel"
+      )
 
     test(s"${tokens.theme}: text inks meet 4.5:1 on the surface and the panel"):
       for

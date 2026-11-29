@@ -55,10 +55,10 @@ class ProjectionFoldProperties extends munit.ScalaCheckSuite:
       seq: Int
   ): Option[LastUserAction] =
     (action.actor, action.action) match
-      case (Actor.User, DoseActionKind.Taken)   => Some(LastUserAction(DoseActionKind.Taken, seq, action.occurredAt))
-      case (Actor.User, DoseActionKind.Skipped) => Some(LastUserAction(DoseActionKind.Skipped, seq, action.occurredAt))
-      case (Actor.User, DoseActionKind.Snoozed) => Some(LastUserAction(DoseActionKind.Snoozed, seq, action.occurredAt))
-      case (_, DoseActionKind.Undone)           => None
+      case (Actor.User, DoseActionKind.Taken)    => Some(LastUserAction(DoseActionKind.Taken, seq, action.occurredAt))
+      case (Actor.User, DoseActionKind.Skipped)  => Some(LastUserAction(DoseActionKind.Skipped, seq, action.occurredAt))
+      case (Actor.User, DoseActionKind.Snoozed)  => Some(LastUserAction(DoseActionKind.Snoozed, seq, action.occurredAt))
+      case (_, DoseActionKind.Undone)            => None
       case (_, DoseActionKind.ManuallyCorrected) => None
       case _                                     => current
 
@@ -81,8 +81,8 @@ class ProjectionFoldProperties extends munit.ScalaCheckSuite:
         now = now.plusSeconds(step.advanceSeconds)
         val event =
           step.event match
-            case ScriptEvent.Concrete(e)              => e
-            case ScriptEvent.CorrectRelative(delta)   => OccurrenceEvent.Corrected(now.plusSeconds(delta))
+            case ScriptEvent.Concrete(e)            => e
+            case ScriptEvent.CorrectRelative(delta) => OccurrenceEvent.Corrected(now.plusSeconds(delta))
         val ctx = DecideContext(
           event,
           delivered = step.delivered,

@@ -47,8 +47,8 @@ object ChildJvm:
     new ChildJvm(builder.start(), log)
 
 /** A TCP port for a listener the test starts next. A bind to port 0 hands out a port of the kernel's ephemeral range,
-  * where every outgoing connection of this JVM (JDBC, Testcontainers, HTTP clients) also takes its local port, so one of
-  * them could take it before the listener binds it. This port comes from just below that range instead, which the
+  * where every outgoing connection of this JVM (JDBC, Testcontainers, HTTP clients) also takes its local port, so one
+  * of them could take it before the listener binds it. This port comes from just below that range instead, which the
   * kernel never assigns on its own; a counter keeps the calls of this JVM apart, and a port that does not bind is
   * skipped.
   */

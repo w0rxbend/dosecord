@@ -34,8 +34,8 @@ class AuditPgSuite extends PgSuite:
   private val drivenByKeys: Set[AuditEventType] =
     Set(AuditEventType.DekRotated, AuditEventType.KekRotated, AuditEventType.BackfillCompleted)
 
-  /** The written events of an import, which the Mini App drives and no chat action does: `ImportPgSuite` asserts them on
-    * the product's import service.
+  /** The written events of an import, which the Mini App drives and no chat action does: `ImportPgSuite` asserts them
+    * on the product's import service.
     */
   private val drivenByImports: Set[AuditEventType] = Set(AuditEventType.ImportCommitted, AuditEventType.ImportUndone)
 
@@ -85,7 +85,8 @@ class AuditPgSuite extends PgSuite:
       intercept[SQLException]:
         sql"""INSERT INTO audit_log (id, occurred_at, event_type, actor_type, actor_ref, object_type, action, outcome,
                                      channel, reason_code)
-              VALUES (${UUID.randomUUID()}, ${ProductChatRig.Start}, 'consent.granted', 'system', 'test', 'consent', 'grant', 'success',
+              VALUES (${UUID
+            .randomUUID()}, ${ProductChatRig.Start}, 'consent.granted', 'system', 'test', 'consent', 'grant', 'success',
                       'bot', 'took Ibuprofen 400 mg')""".execute()
 
   test("every written event of the catalogue is written by its use case, and no row holds health content"):

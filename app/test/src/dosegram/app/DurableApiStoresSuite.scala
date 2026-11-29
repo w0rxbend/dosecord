@@ -27,10 +27,12 @@ class DurableApiStoresSuite extends PgSuite:
 
   override def beforeEach(context: BeforeEach): Unit =
     val conn = dataSource.getConnection
-    try conn.createStatement().execute("TRUNCATE render_assets, telegram_file_cache, miniapp_sessions, idempotency_keys")
+    try
+      conn.createStatement().execute("TRUNCATE render_assets, telegram_file_cache, miniapp_sessions, idempotency_keys")
     finally conn.close()
 
-  private def idempotency(): PgIdempotencyStore = PgIdempotencyStore(PgIdempotencyKeys(dataSource, DataKeys.development), clock)
+  private def idempotency(): PgIdempotencyStore =
+    PgIdempotencyStore(PgIdempotencyKeys(dataSource, DataKeys.development), clock)
 
   private def record(hash: String): IdempotencyRecord = IdempotencyRecord(hash, s"""{"made":"$hash"}""", t0)
 
@@ -42,7 +44,10 @@ class DurableApiStoresSuite extends PgSuite:
     assertEquals(afterRestart.find("token-hash"), Some(session))
     assertEquals(afterRestart.listForAccount(account), List(session))
     val later = t0.plus(Duration.ofMinutes(15))
-    assertEquals(afterRestart.deleteEnded(idleBefore = later.minus(Duration.ofMinutes(15)), createdBefore = t0.minusSeconds(1)), 1)
+    assertEquals(
+      afterRestart.deleteEnded(idleBefore = later.minus(Duration.ofMinutes(15)), createdBefore = t0.minusSeconds(1)),
+      1
+    )
     assertEquals(afterRestart.find("token-hash"), None)
 
   test("a creating request runs once per key; a repeat, also after a restart, gets the stored outcome"):

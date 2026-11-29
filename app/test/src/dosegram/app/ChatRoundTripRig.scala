@@ -6,9 +6,9 @@ import dosegram.infra.perf.Timings
 import java.time.Duration
 
 /** docs/PERFORMANCE.md, the chat round trip on the fake wire: the production process of [[ProductionPathSuite]]
-  * (`/start` on the fake Telegram wire, the inbox, the mediator, the outbox), then a typed command or water amount, timed
-  * from the update entering the wire to its answer's outbox row, and to the answer's `sendMessage` on the wire. Run:
-  * `./mill app.test.runMain dosegram.app.chatRoundTripProbe [samples]`.
+  * (`/start` on the fake Telegram wire, the inbox, the mediator, the outbox), then a typed command or water amount,
+  * timed from the update entering the wire to its answer's outbox row, and to the answer's `sendMessage` on the wire.
+  * Run: `./mill app.test.runMain dosegram.app.chatRoundTripProbe [samples]`.
   */
 abstract class ChatRoundTripRig extends ProductionPathSuite:
 
@@ -27,7 +27,8 @@ abstract class ChatRoundTripRig extends ProductionPathSuite:
       launched(clock): chat =>
         onboard(chat)
         addDailyMedication(chat)
-        def stored: Boolean = strings(s"SELECT 1 FROM inbound_inbox WHERE vendor_event_id = '${chat.lastUpdate}'").nonEmpty
+        def stored: Boolean =
+          strings(s"SELECT 1 FROM inbound_inbox WHERE vendor_event_id = '${chat.lastUpdate}'").nonEmpty
         // Wall-clock milliseconds from the update on the wire: stored in the inbox, its answer in the outbox, sent.
         def roundTrip(text: String): (Double, Double, Double) =
           // A new update id, and the stepped clock past the adapter's one message per chat and second.

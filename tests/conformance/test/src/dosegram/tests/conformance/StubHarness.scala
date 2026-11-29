@@ -11,9 +11,8 @@ import scala.collection.mutable.ListBuffer
 
 /** A generic in-memory fake wire for adapters without a gateway (FakeAdapter and test doubles): the stub server pushes
   * wire events straight to the sink with a stable per-wireId vendor_event_id, and the fault-injecting wrapper plays the
-  * honest vendor-fault mappings of DESIGN.md section 4.5 at the adapter boundary (NotModified is
-  * success; DeleteWindow and EditNotFound are non-fatal Permanent; Blocked is Unreachable; RateLimited carries the
-  * Retry-After).
+  * honest vendor-fault mappings of DESIGN.md section 4.5 at the adapter boundary (NotModified is success; DeleteWindow
+  * and EditNotFound are non-fatal Permanent; Blocked is Unreachable; RateLimited carries the Retry-After).
   */
 final class StubVendorServer(val vendor: String, sink: RecordingSink) extends FakeVendorServer:
   private val deliveriesBuf = ListBuffer.empty[(WireEvent, InboundEvent)]
@@ -28,7 +27,7 @@ final class StubVendorServer(val vendor: String, sink: RecordingSink) extends Fa
     val body = event match
       case WireEvent.Message(_, chat, text, replyTo) =>
         Inbound.MessageReceived(text, replyTo.map(id => MessageHandle(vendor, chat, id)), truncated = false)
-      case WireEvent.Command(_, _, name, text) => Inbound.CommandInvoked(name, Map.empty, text)
+      case WireEvent.Command(_, _, name, text)           => Inbound.CommandInvoked(name, Map.empty, text)
       case WireEvent.Callback(_, chat, callback, source) =>
         Inbound.InteractionSubmitted(
           CallbackRef(20, UUID(0L, 0L), 0, slot = false, callback),
@@ -86,9 +85,9 @@ final class FaultInjectingAdapter(delegate: ChatAdapter, server: StubVendorServe
   override def send(chat: ChatRef, rendered: RenderedMessage, sendKey: String): MessageHandle =
     server.takeFault() match
       case Some(VendorFault.RateLimited(seconds)) => throw ChatError.RateLimited(Duration.ofSeconds(seconds))
-      case Some(VendorFault.Blocked)            => throw ChatError.Unreachable("bot was blocked")
-      case Some(other)                          => throw IllegalStateException(s"fault $other on send")
-      case None                                 => ()
+      case Some(VendorFault.Blocked)              => throw ChatError.Unreachable("bot was blocked")
+      case Some(other)                            => throw IllegalStateException(s"fault $other on send")
+      case None                                   => ()
     val handle = delegate.send(chat, rendered, sendKey)
     server.recordSent(handle, rendered.chunks)
     handle
@@ -96,7 +95,7 @@ final class FaultInjectingAdapter(delegate: ChatAdapter, server: StubVendorServe
   override def edit(handle: MessageHandle, rendered: RenderedMessage): MessageHandle =
     server.takeFault() match
       // "message is not modified" is success (DESIGN.md section 4.5).
-      case Some(VendorFault.NotModified) => handle
+      case Some(VendorFault.NotModified)  => handle
       case Some(VendorFault.EditNotFound) =>
         throw ChatError.Permanent("message to edit not found", channelFatal = false)
       case Some(VendorFault.RateLimited(seconds)) => throw ChatError.RateLimited(Duration.ofSeconds(seconds))
@@ -132,8 +131,8 @@ final class StubWiring(
     val server = StubVendorServer(vendor, sink)
     AdapterUnderTest(FaultInjectingAdapter(newAdapter(), server), server, sink)
 
-/** A deliberately dishonest adapter: it claims `buttons` but rejects sends carrying them — capability
-  * honesty must fail it (ROADMAP M0.13 acceptance).
+/** A deliberately dishonest adapter: it claims `buttons` but rejects sends carrying them — capability honesty must fail
+  * it (ROADMAP M0.13 acceptance).
   */
 class LyingButtonsAdapter extends ChatAdapter:
   override val vendor: String = "liar"
@@ -142,8 +141,8 @@ class LyingButtonsAdapter extends ChatAdapter:
   override def stop(): Unit = ()
   override def send(chat: ChatRef, rendered: RenderedMessage, sendKey: String): MessageHandle =
     rendered.controls.foreach {
-      case RenderedControls.Buttons(_)   => throw ChatError.Unsupported("buttons")
-      case _ => ()
+      case RenderedControls.Buttons(_) => throw ChatError.Unsupported("buttons")
+      case _                           => ()
     }
     MessageHandle(vendor, chat.chatId, "m1")
   override def edit(handle: MessageHandle, rendered: RenderedMessage): MessageHandle =

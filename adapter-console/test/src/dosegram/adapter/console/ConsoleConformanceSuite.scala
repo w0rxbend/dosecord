@@ -26,8 +26,8 @@ object ConsoleWiring extends AdapterWiring:
     AdapterUnderTest(adapter, server, sink)
 
 /** ROADMAP M0.13 acceptance for the console adapter: it passes every applicable suite A scenario, and suite B2 for the
-  * console profile (quoted reply, bare digit gate, stale step, ordering) runs against the real
-  * adapter through the mediator.
+  * console profile (quoted reply, bare digit gate, stale step, ordering) runs against the real adapter through the
+  * mediator.
   */
 class ConsoleConformanceSuite extends munit.FunSuite:
 

@@ -44,7 +44,10 @@ class BotApiSuite extends munit.FunSuite:
     val (wire, api) = wired()
     val keyboard = InlineKeyboard(
       List(
-        List(InlineButton.Callback("Taken", "dc:token", Some("success")), InlineButton.Callback("Skip", "dc:skip", None)),
+        List(
+          InlineButton.Callback("Taken", "dc:token", Some("success")),
+          InlineButton.Callback("Skip", "dc:skip", None)
+        ),
         List(InlineButton.WebApp("Open app", "https://app.example/?route=today")),
         List(InlineButton.Url("Privacy notice", "https://example.org/privacy"))
       )
@@ -58,7 +61,9 @@ class BotApiSuite extends munit.FunSuite:
             ujson.Obj("text" -> "Taken", "callback_data" -> "dc:token", "style" -> "success"),
             ujson.Obj("text" -> "Skip", "callback_data" -> "dc:skip")
           ),
-          ujson.Arr(ujson.Obj("text" -> "Open app", "web_app" -> ujson.Obj("url" -> "https://app.example/?route=today"))),
+          ujson.Arr(
+            ujson.Obj("text" -> "Open app", "web_app" -> ujson.Obj("url" -> "https://app.example/?route=today"))
+          ),
           ujson.Arr(ujson.Obj("text" -> "Privacy notice", "url" -> "https://example.org/privacy"))
         )
       )
@@ -78,8 +83,10 @@ class BotApiSuite extends munit.FunSuite:
     assertEquals(sent, Right(SentMessage(61L, Some("AgACuploaded-1280"))))
     val request = wire.calls.last.request
     assertEquals(request.params, ujson.Obj("chat_id" -> 7001, "caption" -> "Your week", "parse_mode" -> "HTML"))
-    assertEquals(request.file.map(f => (f.field, f.fileName, f.mimeType, f.bytes.toList)),
-      Some(("photo", "card.png", "image/png", List[Byte](1, 2, 3))))
+    assertEquals(
+      request.file.map(f => (f.field, f.fileName, f.mimeType, f.bytes.toList)),
+      Some(("photo", "card.png", "image/png", List[Byte](1, 2, 3)))
+    )
 
   test("a cached photo is sent by file id, with no file part"):
     val (wire, api) = wired()
@@ -99,7 +106,10 @@ class BotApiSuite extends munit.FunSuite:
       AlbumPhoto(MediaPayload.Upload("p3.png", "image/png", Array[Byte](3)), None)
     )
     val sent = api.sendMediaGroup(7001L, photos, Delivery(silent = true, noPreview = false))
-    assertEquals(sent.map(_.map(_.fileId)), Right(List(Some("fake-photo-1"), Some("fake-photo-2"), Some("fake-photo-3"))))
+    assertEquals(
+      sent.map(_.map(_.fileId)),
+      Right(List(Some("fake-photo-1"), Some("fake-photo-2"), Some("fake-photo-3")))
+    )
     val request = wire.calls.last.request
     assertEquals(request.method, "sendMediaGroup")
     assertEquals(
@@ -257,8 +267,8 @@ class BotApiSuite extends munit.FunSuite:
       val (wire, api) = wired()
       wire.replyNext(fixture.method, fixture.status, fixture.body)
       val result: Either[TelegramError, Any] = fixture.method match
-        case "sendMessage"         => api.sendMessage(OutgoingText(7001L, "x", InlineKeyboard.empty, loud))
-        case "sendPhoto"           =>
+        case "sendMessage" => api.sendMessage(OutgoingText(7001L, "x", InlineKeyboard.empty, loud))
+        case "sendPhoto"   =>
           api.sendMedia(
             OutgoingMedia(7001L, MediaKind.Photo, MediaPayload.Cached("stale"), None, InlineKeyboard.empty, loud)
           )

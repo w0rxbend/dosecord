@@ -15,8 +15,8 @@ import java.time.Instant
 import scala.collection.mutable.ListBuffer
 
 /** The console's fake vendor wire (suite A, ROADMAP M0.13): a pipe stands in for stdin and a buffer for stdout; the
-  * printed `[#n] ...` records are parsed back into sent observations. The console has no vendor faults, acks or
-  * log output, so those surfaces are empty (and the scenarios needing them skip on this profile).
+  * printed `[#n] ...` records are parsed back into sent observations. The console has no vendor faults, acks or log
+  * output, so those surfaces are empty (and the scenarios needing them skip on this profile).
   */
 final class ConsoleFakeVendorServer(sink: RecordingSink) extends FakeVendorServer:
   private val pipeIn = PipedInputStream()
@@ -36,7 +36,7 @@ final class ConsoleFakeVendorServer(sink: RecordingSink) extends FakeVendorServe
       case WireEvent.Message(_, _, text, None)         => text
       case WireEvent.Message(_, _, text, Some(target)) => s"#$target $text"
       case WireEvent.Command(_, _, _, text)            => text
-      case WireEvent.Callback(_, _, _, _) =>
+      case WireEvent.Callback(_, _, _, _)              =>
         throw new IllegalArgumentException("the console transport has no callback wire event (text-only profile)")
     val before = sink.all.size
     pipeOut.write((line + "\n").getBytes(StandardCharsets.UTF_8))

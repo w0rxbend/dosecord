@@ -71,7 +71,8 @@ object WalScan:
     def fileName(segment: Long): String = f"$timeline%08X${segment / segmentsPerId}%08X${segment % segmentsPerId}%08X"
 
     def segmentOf(name: String): Long =
-      java.lang.Long.parseLong(name.substring(8, 16), 16) * segmentsPerId + java.lang.Long.parseLong(name.substring(16), 16)
+      java.lang.Long.parseLong(name.substring(8, 16), 16) * segmentsPerId + java.lang.Long
+        .parseLong(name.substring(16), 16)
 
     /** Appends the record bytes of `bytes`, which start at WAL position `start`, that lie in `[from, to)`. */
     def strip(bytes: Array[Byte], start: Long, from: Long, to: Long, out: ByteArrayOutputStream): Unit =

@@ -87,7 +87,9 @@ class MealPgSuite extends PgSuite:
     val meal = rig.log(MealType.Breakfast, "k1")
     withConnection { conn =>
       given Connection = conn
-      rejected("only a void is allowed")(sql"UPDATE meals SET meal_type = 'lunch' WHERE id = ${meal.entry.id}".execute())
+      rejected("only a void is allowed")(
+        sql"UPDATE meals SET meal_type = 'lunch' WHERE id = ${meal.entry.id}".execute()
+      )
       rejected("append-only")(sql"DELETE FROM meals WHERE id = ${meal.entry.id}".execute())
     }
 
@@ -134,7 +136,8 @@ class MealPgSuite extends PgSuite:
     rig.uow.transaction(rig.service.undo(_, rig.account, undone.entry.id))
     val rollups = RollupService(rig.uow, rig.clock)
     rig.uow.transaction(rollups.refresh(_, rig.account, RollupDomain.Nutrition, DateRange.single(day)))
-    val stored = rig.uow.transaction(_.tracking.rollups.list(rig.account, RollupDomain.Nutrition, DateRange.single(day)))
+    val stored =
+      rig.uow.transaction(_.tracking.rollups.list(rig.account, RollupDomain.Nutrition, DateRange.single(day)))
     assertEquals(stored, Map(day -> RollupMetrics.Nutrition(MealDay(1, 1, 0, 1))))
     withConnection { conn =>
       given Connection = conn

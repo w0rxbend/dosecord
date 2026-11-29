@@ -70,9 +70,9 @@ import java.util.UUID
 import scala.collection.mutable
 
 /** The capture surface of the chat on the in-memory ports, through the real mediator and the product composition
-  * ([[Application.withCapture]]): the two-stage consent before a domain records anything (BOT_UX section 5.5), water
-  * by text and by button with the user's own goal (11.2), the mood check-in answered with its image (11.4), the
-  * statistics card with the daily summary image (12.5), and `/privacy` (20.1). Times are 03:00 in Kyiv.
+  * ([[Application.withCapture]]): the two-stage consent before a domain records anything (BOT_UX section 5.5), water by
+  * text and by button with the user's own goal (11.2), the mood check-in answered with its image (11.4), the statistics
+  * card with the daily summary image (12.5), and `/privacy` (20.1). Times are 03:00 in Kyiv.
   */
 class CaptureFlowsSuite extends munit.FunSuite:
 
@@ -175,7 +175,10 @@ class CaptureFlowsSuite extends munit.FunSuite:
 
   private final class Chat(val rig: MedicationWizardRig, val world: World, val account: UUID):
     def grant(purposes: ConsentPurpose*): Unit =
-      purposes.foreach(world.consents.grant(account, _, ConsentNotice(1, "test statement", "en"), ConsentTaps(rig.clock.now(), rig.clock.now())))
+      purposes.foreach(
+        world.consents
+          .grant(account, _, ConsentNotice(1, "test statement", "en"), ConsentTaps(rig.clock.now(), rig.clock.now()))
+      )
 
     def liveWater: List[Int] = world.tracking.entries.values.filter(_.isLive).map(_.amount.millilitres).toList
 
@@ -365,7 +368,10 @@ class CaptureFlowsSuite extends munit.FunSuite:
 
       val asked = chat.rig.tapOn("Water +500 ml", WaterCopy.ShowAsImage)
       assertEquals(texts(asked), List(ConsentCopy.statement(ConsentPurpose.ImagesInChat)))
-      assert(asked.forall(_.isInstanceOf[VendorOp.Send]), s"the consent is a message of its own, the card stays: $asked")
+      assert(
+        asked.forall(_.isInstanceOf[VendorOp.Send]),
+        s"the consent is a message of its own, the card stays: $asked"
+      )
       assertEquals(cards.waters.toList, Nil, "nothing is rendered before the consent")
 
       chat.rig.tapOn("I agree that", ConsentCopy.Agree)
@@ -402,7 +408,10 @@ class CaptureFlowsSuite extends munit.FunSuite:
       chat.grant(ConsentPurpose.Mood)
       chat.rig.command("mood")
       val answer = chat.rig.tapOn(CheckInCopy.prompt, "4")
-      assertEquals(answer.collect { case VendorOp.Edit(_, message) => message.chunks }.flatten, List("Pleasant · 03:00"))
+      assertEquals(
+        answer.collect { case VendorOp.Edit(_, message) => message.chunks }.flatten,
+        List("Pleasant · 03:00")
+      )
       assertEquals(answer.collect { case VendorOp.Send(_, message, _, _) => message.attachment }.flatten, Nil)
       assertEquals(labels(answer), List(CheckInCopy.AddEnergy, "Undo"))
       assertEquals(chat.rig.line("mood 2"), List("Unpleasant · 03:00"), "a typed check-in is text as well")
@@ -447,7 +456,10 @@ class CaptureFlowsSuite extends munit.FunSuite:
       chat.grant(ConsentPurpose.Mood)
       chat.rig.command("mood")
       val answer = chat.rig.tapOn(CheckInCopy.prompt, "5")
-      assertEquals(answer.collect { case VendorOp.Edit(_, message) => message.chunks }.flatten, List("Very pleasant · 03:00"))
+      assertEquals(
+        answer.collect { case VendorOp.Edit(_, message) => message.chunks }.flatten,
+        List("Very pleasant · 03:00")
+      )
       assertEquals(answer.collect { case VendorOp.Send(_, message, _, _) => message.attachment }.flatten, Nil)
 
   test("one prompt is one check-in: later taps on it record nothing and say when it was recorded"):
@@ -606,14 +618,24 @@ class CaptureFlowsSuite extends munit.FunSuite:
       assertEquals(texts(opened), List(SleepCopy.adjusting("23:30", "07:10")))
       assertEquals(
         labels(opened),
-        List(SleepCopy.BedtimeEarlier, SleepCopy.BedtimeLater, SleepCopy.WakeEarlier, SleepCopy.WakeLater, SleepCopy.Save, "Cancel")
+        List(
+          SleepCopy.BedtimeEarlier,
+          SleepCopy.BedtimeLater,
+          SleepCopy.WakeEarlier,
+          SleepCopy.WakeLater,
+          SleepCopy.Save,
+          "Cancel"
+        )
       )
       chat.rig.tapOn(SleepCopy.adjusting("23:30", "07:10"), SleepCopy.BedtimeEarlier)
       chat.rig.tapOn(SleepCopy.adjusting("23:15", "07:10"), SleepCopy.WakeLater)
       assertEquals(chat.world.tracking.sleep.live.map(_.duration.toMinutes), List(460L), "nothing stored before Save")
       val saved = chat.rig.tapOn(SleepCopy.adjusting("23:15", "07:25"), SleepCopy.Save)
       assertEquals(texts(saved), List(s"Slept 23:15 to 07:25, 8 h 10 min (your entry).\n\n${SleepCopy.rated(4)}"))
-      assertEquals(chat.world.tracking.sleep.live.map(e => (e.duration.toMinutes, e.quality.map(_.step))), List((490L, Some(4))))
+      assertEquals(
+        chat.world.tracking.sleep.live.map(e => (e.duration.toMinutes, e.quality.map(_.step))),
+        List((490L, Some(4)))
+      )
       chat.rig.tapOn(SleepCopy.rated(4), SleepCopy.AdjustTimes)
       val cancelled = chat.rig.tapOn(SleepCopy.adjusting("23:15", "07:25"), "Cancel")
       assertEquals(texts(cancelled), List(s"Slept 23:15 to 07:25, 8 h 10 min (your entry).\n\n${SleepCopy.rated(4)}"))
@@ -744,7 +766,10 @@ class CaptureFlowsSuite extends munit.FunSuite:
       // 21 September is the rig's day: the 14 days before 21 August are all in August.
       waterOn(chat, 22 to 40, _ => 1500)
       val september = chat.rig.line("/stats month")
-      assertEquals(september.head.split("\n\n").take(2).toList, List("September 2026 · Europe/Kyiv", "0 days with records"))
+      assertEquals(
+        september.head.split("\n\n").take(2).toList,
+        List("September 2026 · Europe/Kyiv", "0 days with records")
+      )
       assert(september.head.contains(MonthCopy.gateTitle), september)
       assertEquals(chat.rig.lastChoiceMap("September 2026").map(_.label), List(ReportCopy.PreviousMonth))
       val august = chat.rig.tapOn("September 2026", ReportCopy.PreviousMonth)
@@ -759,7 +784,10 @@ class CaptureFlowsSuite extends munit.FunSuite:
       waterOn(chat, 22 to 40, _ => 1500)
       chat.rig.line("/stats month")
       chat.rig.tapOn("September 2026", ReportCopy.PreviousMonth)
-      assertEquals(texts(chat.rig.tapOn("August 2026", "Show as image")), List(ConsentCopy.statement(ConsentPurpose.ImagesInChat)))
+      assertEquals(
+        texts(chat.rig.tapOn("August 2026", "Show as image")),
+        List(ConsentCopy.statement(ConsentPurpose.ImagesInChat))
+      )
       chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
       val photos = sent.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
@@ -773,7 +801,9 @@ class CaptureFlowsSuite extends munit.FunSuite:
       chat.grant(ConsentPurpose.Hydration, ConsentPurpose.Mood, ConsentPurpose.ImagesInChat)
       val now = chat.rig.clock.at
       chat.rig.clock.at = now.minus(Duration.ofDays(30))
-      chat.rig.uow.transaction(tx => HydrationService(chat.rig.clock, SequentialIds()).setGoal(tx, chat.account, Some(2000)))
+      chat.rig.uow.transaction(tx =>
+        HydrationService(chat.rig.clock, SequentialIds()).setGoal(tx, chat.account, Some(2000))
+      )
       chat.rig.clock.at = now
       waterOn(chat, 1 to 20, back => if back % 2 == 0 then 2200 else 800)
       val moods = MoodService(chat.rig.clock, SequentialIds())
@@ -874,9 +904,15 @@ class CaptureFlowsSuite extends munit.FunSuite:
   test("\"lunch: soup and bread\" records a lunch with its words; the echo does not repeat them (AC-NUT-2)"):
     withChat(Profile.Telegram): chat =>
       chat.grant(ConsentPurpose.Nutrition)
-      assertEquals(chat.rig.line("lunch: Soup and bread"), List(FoodCopy.saved(MealType.Lunch, "03:00", withNote = true)))
+      assertEquals(
+        chat.rig.line("lunch: Soup and bread"),
+        List(FoodCopy.saved(MealType.Lunch, "03:00", withNote = true))
+      )
       assertEquals(liveMeals(chat), List(MealType.Lunch -> Some("Soup and bread")))
-      assertEquals(chat.rig.line("/food dinner: Pasta"), List(FoodCopy.saved(MealType.Dinner, "03:00", withNote = true)))
+      assertEquals(
+        chat.rig.line("/food dinner: Pasta"),
+        List(FoodCopy.saved(MealType.Dinner, "03:00", withNote = true))
+      )
       assertEquals(liveMeals(chat).last, MealType.Dinner -> Some("Pasta"))
 
   test("\"soup and bread\" records nothing; a meal word without the colon asks which meal"):
@@ -958,7 +994,10 @@ class CaptureFlowsSuite extends munit.FunSuite:
       assertEquals(view.food.map(_.flatten.map(_.mainMeals).sum), Some(1))
       assertEquals(view.mood.map(_.flatten.size), Some(1))
       assertEquals(view.water, None, "water is drawn only behind its consent")
-      assert(photo.flatMap(_.chunks).mkString("\n").contains("Food: 1 meal logged"), "the caption is the seven days' text")
+      assert(
+        photo.flatMap(_.chunks).mkString("\n").contains("Food: 1 meal logged"),
+        "the caption is the seven days' text"
+      )
 
   test(
     "the seven-day /stats offers water, sleep and mood cards and sends each with its text equivalent (IMG-20 to IMG-22)"

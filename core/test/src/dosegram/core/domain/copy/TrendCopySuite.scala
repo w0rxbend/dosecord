@@ -56,7 +56,8 @@ class TrendCopySuite extends munit.FunSuite:
     assertEquals(TrendCopy.food(30, MealStats.period(Map.empty, month)), "Previous 30 days: No data")
 
   test("bedtime regularity is printed with its spreads and usual times, or with the nights still needed"):
-    val shown = SleepRegularityFigures(month, Nil, 24, Some(415), Some(35), Some(20), Some(23 * 60 + 10), Some(425), None)
+    val shown =
+      SleepRegularityFigures(month, Nil, 24, Some(415), Some(35), Some(20), Some(23 * 60 + 10), Some(425), None)
     assertEquals(
       TrendCopy.regularity(shown),
       List("Bedtime varied by about 35 min, wake time by about 20 min", "Usual bedtime 23:10 · usual wake time 07:05")
@@ -67,7 +68,10 @@ class TrendCopySuite extends munit.FunSuite:
 
   test("the food figures of a period are counts per main meal, with no rate"):
     val food = MealStats.period(days(4)(back => MealDay(1, if back < 2 then 1 else 0, 0, 0)), month)
-    assertEquals(TrendCopy.foodFigures(food), List("6 meals logged on 4 of 30 days", "Breakfast 4, Lunch 2, Dinner 0 of 30 days"))
+    assertEquals(
+      TrendCopy.foodFigures(food),
+      List("6 meals logged on 4 of 30 days", "Breakfast 4, Lunch 2, Dinner 0 of 30 days")
+    )
     assertEquals(TrendCopy.foodFigures(MealStats.period(Map.empty, month)), Nil)
 
   test("every sample is free of forbidden and causal phrases"):

@@ -56,7 +56,10 @@ class FoodCardSuite extends munit.FunSuite:
     assert(texts(card.scene.nodes).contains("Записано 1 прийом їжі"), texts(card.scene.nodes).toString)
     assert(card.text.full.endsWith(": обід 12:30. Записано 1 прийом їжі."), card.text.full)
     val snacks = FoodDayCard.render(counted.copy(mains = Map.empty, snacks = 1), ukrainian)
-    assert(texts(snacks.scene.nodes).exists(_.startsWith("Прийомів їжі не записано")), texts(snacks.scene.nodes).toString)
+    assert(
+      texts(snacks.scene.nodes).exists(_.startsWith("Прийомів їжі не записано")),
+      texts(snacks.scene.nodes).toString
+    )
 
   test("in discreet mode the caption is the generic line and the image goes behind a spoiler"):
     val food = FoodDayData(date, Map(MainMeal.Dinner -> LocalTime.of(19, 40)), 0, MealProgress(1, 3))

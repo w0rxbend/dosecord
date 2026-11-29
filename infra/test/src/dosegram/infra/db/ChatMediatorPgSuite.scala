@@ -17,9 +17,8 @@ import javax.sql.DataSource
 import scala.jdk.CollectionConverters.*
 import scala.language.implicitConversions
 
-/** M0.12a mediator acceptance on Testcontainers Postgres 18: idempotent replay, account-id propagation, the
-  * resolution rules over real `rendered_messages`, the bad-MAC audit row, and the failure toast with the pool paused
-  * (R68).
+/** M0.12a mediator acceptance on Testcontainers Postgres 18: idempotent replay, account-id propagation, the resolution
+  * rules over real `rendered_messages`, the bad-MAC audit row, and the failure toast with the pool paused (R68).
   */
 class ChatMediatorPgSuite extends PgSuite:
 
@@ -180,7 +179,10 @@ class ChatMediatorPgSuite extends PgSuite:
       await(sendsOf(adapter).size == 2, "stored reply replayed")
 
       assertEquals(handler.calls.size, 1, "the handler ran exactly once")
-      assertEquals(countSql("SELECT count(*) FROM inbound_events WHERE vendor = 'fake' AND vendor_event_id = 'evt-dup'"), 1L)
+      assertEquals(
+        countSql("SELECT count(*) FROM inbound_events WHERE vendor = 'fake' AND vendor_event_id = 'evt-dup'"),
+        1L
+      )
       assertEquals(sendsOf(adapter).map(_.message.chunks), List(List("hello"), List("hello")))
 
   // Acceptance 5: every stored reply and every domain_events row carries the resolved account_id; exactly one
@@ -257,10 +259,11 @@ class ChatMediatorPgSuite extends PgSuite:
 
       def resolvedCallback(vendorEventId: String): CallbackRef =
         await(handler.calls.exists(_._1.vendorEventId == vendorEventId), s"$vendorEventId handled")
-        handler.calls.collectFirst:
-          case (e, _) if e.vendorEventId == vendorEventId =>
-            e.body.asInstanceOf[Inbound.InteractionSubmitted].callback
-        .get
+        handler.calls
+          .collectFirst:
+            case (e, _) if e.vendorEventId == vendorEventId =>
+              e.body.asInstanceOf[Inbound.InteractionSubmitted].callback
+          .get
 
       m.push(event(Inbound.MessageReceived("2", None, truncated = false), "bare-1"))
       m.push(event(Inbound.MessageReceived("2", Some(handleA), truncated = false), "quoted-1"))

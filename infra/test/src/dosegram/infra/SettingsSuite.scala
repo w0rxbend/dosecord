@@ -8,9 +8,9 @@ class SettingsSuite extends munit.FunSuite:
 
   private val base = Map(
     "ENABLED_ADAPTERS" -> "console",
-    "DATABASE_URL"     -> "jdbc:postgresql://localhost:5432/dosegram",
-    "CALLBACK_KEYS"    -> key0,
-    "CONSOLE_USER_ID"  -> "owner",
+    "DATABASE_URL" -> "jdbc:postgresql://localhost:5432/dosegram",
+    "CALLBACK_KEYS" -> key0,
+    "CONSOLE_USER_ID" -> "owner",
     "KEK" -> "test:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
   )
 
@@ -38,36 +38,42 @@ class SettingsSuite extends munit.FunSuite:
     assert(!errors.exists(_.contains("jdbc:")))
 
   test("unknown adapter and bad enums are rejected"):
-    val Left(errors) = parse(base ++ Map(
-      "ENABLED_ADAPTERS" -> "console,signal",
-      "ROLE"             -> "boss",
-      "LOG_LEVEL"        -> "LOUD",
-      "LOG_FORMAT"       -> "xml"
-    )): @unchecked
+    val Left(errors) = parse(
+      base ++ Map(
+        "ENABLED_ADAPTERS" -> "console,signal",
+        "ROLE" -> "boss",
+        "LOG_LEVEL" -> "LOUD",
+        "LOG_FORMAT" -> "xml"
+      )
+    ): @unchecked
     assert(errors.exists(_.contains("unknown adapter 'signal'")))
     assert(errors.exists(_.startsWith("ROLE must be")))
     assert(errors.exists(_.startsWith("LOG_LEVEL must be")))
     assert(errors.exists(_.startsWith("LOG_FORMAT must be")))
 
   test("enabled vendors require their credential sets"):
-    val Left(errors) = parse(base ++ Map(
-      "ENABLED_ADAPTERS" -> "console,telegram"
-    )): @unchecked
+    val Left(errors) = parse(
+      base ++ Map(
+        "ENABLED_ADAPTERS" -> "console,telegram"
+      )
+    ): @unchecked
     assert(errors.exists(_.startsWith("TELEGRAM_TOKEN is required")))
 
   test("full vendor credential sets parse"):
-    val Right(settings) = parse(base ++ Map(
-      "ENABLED_ADAPTERS" -> "console,telegram",
-      "TELEGRAM_TOKEN"   -> "t",
-      "TELEGRAM_BOT_ID"  -> "42",
-      "TELEGRAM_UPDATES_MODE" -> "poll",
-      "TELEGRAM_ALLOWED_USER_IDS" -> "7001, 7002",
-      "ROLE"             -> "worker",
-      "INSTANCE_ID"      -> "worker-1",
-      "LOG_LEVEL"        -> "warn",
-      "LOG_FORMAT"       -> "PLAIN",
-      "PUBLIC_BASE_URL"  -> "https://dosegram.example.com"
-    )): @unchecked
+    val Right(settings) = parse(
+      base ++ Map(
+        "ENABLED_ADAPTERS" -> "console,telegram",
+        "TELEGRAM_TOKEN" -> "t",
+        "TELEGRAM_BOT_ID" -> "42",
+        "TELEGRAM_UPDATES_MODE" -> "poll",
+        "TELEGRAM_ALLOWED_USER_IDS" -> "7001, 7002",
+        "ROLE" -> "worker",
+        "INSTANCE_ID" -> "worker-1",
+        "LOG_LEVEL" -> "warn",
+        "LOG_FORMAT" -> "PLAIN",
+        "PUBLIC_BASE_URL" -> "https://dosegram.example.com"
+      )
+    ): @unchecked
     assertEquals(settings.enabledAdapters, Adapter.values.toList)
     assertEquals(settings.role, Role.Worker)
     assertEquals(settings.instanceId, "worker-1")
@@ -77,12 +83,12 @@ class SettingsSuite extends munit.FunSuite:
     assertEquals(settings.publicBaseUrl, Some("https://dosegram.example.com"))
 
   private val telegram = base ++ Map(
-    "ENABLED_ADAPTERS"          -> "telegram",
-    "TELEGRAM_TOKEN"            -> "42:CANARY-token",
-    "TELEGRAM_BOT_ID"           -> "42",
-    "TELEGRAM_UPDATES_MODE"     -> "webhook",
+    "ENABLED_ADAPTERS" -> "telegram",
+    "TELEGRAM_TOKEN" -> "42:CANARY-token",
+    "TELEGRAM_BOT_ID" -> "42",
+    "TELEGRAM_UPDATES_MODE" -> "webhook",
     "TELEGRAM_ALLOWED_USER_IDS" -> "7001",
-    "PUBLIC_BASE_URL"           -> "https://dosegram.example.com",
+    "PUBLIC_BASE_URL" -> "https://dosegram.example.com",
     "TELEGRAM_WEBHOOK_PATH_SECRET" -> "path-secret-0123456789",
     "TELEGRAM_WEBHOOK_SECRET_TOKEN" -> "header-secret-0123456789"
   )
@@ -104,7 +110,10 @@ class SettingsSuite extends munit.FunSuite:
 
   test("outside development the telegram allowlist must name at least one user"):
     val Left(production) = parse(telegram - "TELEGRAM_ALLOWED_USER_IDS"): @unchecked
-    assert(production.exists(_.startsWith("TELEGRAM_ALLOWED_USER_IDS must name at least one user")), production.toString)
+    assert(
+      production.exists(_.startsWith("TELEGRAM_ALLOWED_USER_IDS must name at least one user")),
+      production.toString
+    )
     val Left(staging) = parse(telegram - "TELEGRAM_ALLOWED_USER_IDS" + ("ENVIRONMENT" -> "staging")): @unchecked
     assert(staging.exists(_.startsWith("TELEGRAM_ALLOWED_USER_IDS must name at least one user")), staging.toString)
 

@@ -33,8 +33,8 @@ import java.util.UUID
 
 /** ROADMAP M1.7: the dispatcher's renderer resolves the payload at send time through the M1.4a catalogue — reminder
   * body and two control rows with catalogued labels, snooze options filtered by `Decide.availableSnoozeOptions`,
-  * callback tokens that decode back to the dose actions, the missed notice, the finalize summary, and the mediator's
-  * 30 s safety rows (`interaction_reply` payloads).
+  * callback tokens that decode back to the dose actions, the missed notice, the finalize summary, and the mediator's 30
+  * s safety rows (`interaction_reply` payloads).
   */
 class CatalogueOutboxRendererSuite extends munit.FunSuite:
 
@@ -143,7 +143,8 @@ class CatalogueOutboxRendererSuite extends munit.FunSuite:
   test("a reminder renders the catalogue body and the two control rows with decodable tokens"):
     val s = seed(dueState)
     val dispatch = LoopDispatch.Reminder(s.occurrenceId, Some("dm:owner"), "initial", 1, silent = false)
-    val (chat, rendered) = renderer(s.uow).render(row(s, "reminder", LoopDispatch.toJson(dispatch)), CapabilityProfiles.Telegram)
+    val (chat, rendered) =
+      renderer(s.uow).render(row(s, "reminder", LoopDispatch.toJson(dispatch)), CapabilityProfiles.Telegram)
 
     assertEquals(chat, ChatRef("fake", "dm:owner"))
     val text = rendered.chunks.mkString("\n")
@@ -166,7 +167,8 @@ class CatalogueOutboxRendererSuite extends munit.FunSuite:
   test("a reminder of a Ukrainian account renders in Ukrainian at send time (ROADMAP G2.22)"):
     val s = seed(dueState, locale = Some("uk"))
     val dispatch = LoopDispatch.Reminder(s.occurrenceId, Some("dm:owner"), "initial", 1, silent = false)
-    val (_, rendered) = renderer(s.uow).render(row(s, "reminder", LoopDispatch.toJson(dispatch)), CapabilityProfiles.Telegram)
+    val (_, rendered) =
+      renderer(s.uow).render(row(s, "reminder", LoopDispatch.toJson(dispatch)), CapabilityProfiles.Telegram)
 
     val text = rendered.chunks.mkString("\n")
     assert(text.contains("Нагадування: Vitamin D, 1000 МО."), s"body was: $text")
@@ -180,7 +182,8 @@ class CatalogueOutboxRendererSuite extends munit.FunSuite:
     val spent = dueState.copy(snoozeCount = ReminderPolicy.Default.maxSnoozes)
     val s = seed(spent)
     val dispatch = LoopDispatch.Reminder(s.occurrenceId, Some("dm:owner"), "initial", 1, silent = false)
-    val (_, rendered) = renderer(s.uow).render(row(s, "reminder", LoopDispatch.toJson(dispatch)), CapabilityProfiles.Telegram)
+    val (_, rendered) =
+      renderer(s.uow).render(row(s, "reminder", LoopDispatch.toJson(dispatch)), CapabilityProfiles.Telegram)
 
     rendered.controls match
       case List(RenderedControls.Buttons(rows)) =>
@@ -191,7 +194,8 @@ class CatalogueOutboxRendererSuite extends munit.FunSuite:
     val missed = dueState.copy(status = OccurrenceStatus.Missed, missedAt = Some(t0.plusSeconds(600)))
     val s = seed(missed)
     val dispatch = LoopDispatch.MissedNotice(s.occurrenceId, Some("dm:owner"), silent = false)
-    val (_, rendered) = renderer(s.uow).render(row(s, "missed_notice", LoopDispatch.toJson(dispatch)), CapabilityProfiles.Telegram)
+    val (_, rendered) =
+      renderer(s.uow).render(row(s, "missed_notice", LoopDispatch.toJson(dispatch)), CapabilityProfiles.Telegram)
 
     assert(rendered.chunks.mkString("\n").contains("I did not get a response for Vitamin D at 09:00"))
     val labels = rendered.controls.collect { case RenderedControls.Buttons(rows) => rows.flatten.map(_.label) }
@@ -317,8 +321,12 @@ class CatalogueOutboxRendererSuite extends munit.FunSuite:
   private def unknownState(epoch: Int): Occurrence =
     Occurrence
       .scheduled(t0, ReminderPolicy.Default)
-      .copy(status = OccurrenceStatus.Unknown, unknownReason = Some(dosegram.core.domain.UnknownReason.Outage),
-        nextActionAt = None, epoch = epoch)
+      .copy(
+        status = OccurrenceStatus.Unknown,
+        unknownReason = Some(dosegram.core.domain.UnknownReason.Outage),
+        nextActionAt = None,
+        epoch = epoch
+      )
 
   private def missedState(epoch: Int): Occurrence =
     Occurrence
@@ -328,8 +336,13 @@ class CatalogueOutboxRendererSuite extends munit.FunSuite:
   private def takenState(epoch: Int): Occurrence =
     Occurrence
       .scheduled(t0, ReminderPolicy.Default)
-      .copy(status = OccurrenceStatus.Taken, takenAt = Some(t0), effectiveAt = Some(t0), nextActionAt = None,
-        epoch = epoch)
+      .copy(
+        status = OccurrenceStatus.Taken,
+        takenAt = Some(t0),
+        effectiveAt = Some(t0),
+        nextActionAt = None,
+        epoch = epoch
+      )
 
   private def digestRow(s: DigestSeed, items: List[dosegram.contracts.DigestItem]): OutboxMessage =
     OutboxMessage(
@@ -384,12 +397,21 @@ class CatalogueOutboxRendererSuite extends munit.FunSuite:
     val decoded = rendered.choiceMap.map(entry => codec.decode(entry.callback).toOption.get)
     assertEquals(
       decoded.map(_.subject),
-      List(s.occurrenceIds(0), s.occurrenceIds(0), s.occurrenceIds(1), s.occurrenceIds(1), s.occurrenceIds(1),
-        s.occurrenceIds(2), s.occurrenceIds(2)),
+      List(
+        s.occurrenceIds(0),
+        s.occurrenceIds(0),
+        s.occurrenceIds(1),
+        s.occurrenceIds(1),
+        s.occurrenceIds(1),
+        s.occurrenceIds(2),
+        s.occurrenceIds(2)
+      ),
       "every token is bound to its occurrence"
     )
-    assertEquals(decoded.map(_.action.name),
-      List("dose.taken", "dose.skip", "dose.taken", "dose.skip", "dose.keep_missed", "dose.taken", "dose.skip"))
+    assertEquals(
+      decoded.map(_.action.name),
+      List("dose.taken", "dose.skip", "dose.taken", "dose.skip", "dose.keep_missed", "dose.taken", "dose.skip")
+    )
 
   test("stale-epoch and resolved items are dropped at render time; the header counts what remains"):
     val s = digestSeed(List(takenState(2), unknownState(1)))

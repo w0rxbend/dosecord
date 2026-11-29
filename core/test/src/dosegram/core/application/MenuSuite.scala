@@ -107,8 +107,10 @@ class MenuSuite extends munit.FunSuite:
       )
       // The next slot fired again: a pending occurrence for Mon 09:00 Kyiv (06:00Z).
       val open = rig.uow.occurrences.all.filter(_.status == OccurrenceStatus.Pending)
-      assertEquals(open.map(_.scheduledFor), List(Instant.parse("2026-09-21T06:00:00Z"),
-        Instant.parse("2026-09-22T06:00:00Z")))
+      assertEquals(
+        open.map(_.scheduledFor),
+        List(Instant.parse("2026-09-21T06:00:00Z"), Instant.parse("2026-09-22T06:00:00Z"))
+      )
       assert(open.forall(_.revision.contains(3)), "resumed under revision 3")
 
   test("archive asks once, then archives and hides the medication"):
@@ -136,17 +138,18 @@ class MenuSuite extends munit.FunSuite:
       rig.tapLabel("What would you like to do?", "Medications")
       rig.tapLabel("Medications", "Settings")
       assert(
-        rig.lastChunks.exists(_.contains(
-          "Vitamin D — reminders at dose time; snooze 10m, 30m, 60m; marked missed after 120 min without a response."
-        )),
+        rig.lastChunks.exists(
+          _.contains(
+            "Vitamin D — reminders at dose time; snooze 10m, 30m, 60m; marked missed after 120 min without a response."
+          )
+        ),
         s"the policy line: ${rig.lastChunks}"
       )
 
   test("/today renders per-dose Taken/Skip and per-as-needed Log; a tap records (M1.10)"):
     withRig: rig =>
       val account = rig.seedAccount()
-      rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv,
-        dose = (Some(BigDecimal(1000)), Some("IU")))
+      rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv, dose = (Some(BigDecimal(1000)), Some("IU")))
       rig.seedSchedule(account, "Vitamin C", Rule.AsNeeded(10, 0), kyiv)
       val today = rig.line("/today")
       assert(today.exists(_.contains("09:00 Vitamin D 1000 IU — scheduled")), s"the dose row: $today")
@@ -160,7 +163,9 @@ class MenuSuite extends munit.FunSuite:
       val occurrenceId = rig.uow.occurrences.all.head.id
       assertEquals(payload.subject, occurrenceId)
       val skipPayload = MedicationWizardRig.codec
-        .decode(rig.lastChoiceMap("Today's doses").find(_.label == "Skip").map(_.callback).get).toOption.get
+        .decode(rig.lastChoiceMap("Today's doses").find(_.label == "Skip").map(_.callback).get)
+        .toOption
+        .get
       assertEquals(skipPayload.action.name, "dose.skip")
 
       // The tap records: taken, exactly one intake_taken.v1, one action row carrying the inbound event's
@@ -195,8 +200,10 @@ class MenuSuite extends munit.FunSuite:
       val account = rig.seedAccount()
       val outcome = rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv)
       // Eight more doses today with distinct slot keys (09:00 is already materialised).
-      (8 to 16).filter(_ != 9).foreach: hour =>
-        rig.seedOccurrence(outcome.scheduleId, 0, LocalTime.of(hour, 0), f"t$hour%02d00")
+      (8 to 16)
+        .filter(_ != 9)
+        .foreach: hour =>
+          rig.seedOccurrence(outcome.scheduleId, 0, LocalTime.of(hour, 0), f"t$hour%02d00")
       val today = rig.line("/today")
       val doseRows = today.flatMap(_.split("\n")).count(_.contains("Vitamin D"))
       assertEquals(doseRows, 8, s"the 8-row cap: $today")
@@ -205,27 +212,63 @@ class MenuSuite extends munit.FunSuite:
   test("/history shows the last 7 days per dose with status, effective time and taken_late"):
     withRig: rig =>
       val account = rig.seedAccount()
-      val outcome = rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv,
-        dose = (Some(BigDecimal(1000)), Some("IU")))
+      val outcome =
+        rig.seedSchedule(account, "Vitamin D", dailyAt("09:00"), kyiv, dose = (Some(BigDecimal(1000)), Some("IU")))
       val scheduleId = outcome.scheduleId
       // Six days back: taken on time; five: taken late; four: skipped; three: missed; two: unknown.
-      rig.seedOccurrence(scheduleId, daysBack = 6, LocalTime.of(9, 0), "taken_on_time",
-        _.copy(status = OccurrenceStatus.Taken, nextActionAt = None,
+      rig.seedOccurrence(
+        scheduleId,
+        daysBack = 6,
+        LocalTime.of(9, 0),
+        "taken_on_time",
+        _.copy(
+          status = OccurrenceStatus.Taken,
+          nextActionAt = None,
           takenAt = Some(Instant.parse("2026-09-15T06:10:00Z")),
-          effectiveAt = Some(Instant.parse("2026-09-15T06:10:00Z"))))
-      rig.seedOccurrence(scheduleId, daysBack = 5, LocalTime.of(9, 0), "taken_late",
-        _.copy(status = OccurrenceStatus.Taken, nextActionAt = None,
+          effectiveAt = Some(Instant.parse("2026-09-15T06:10:00Z"))
+        )
+      )
+      rig.seedOccurrence(
+        scheduleId,
+        daysBack = 5,
+        LocalTime.of(9, 0),
+        "taken_late",
+        _.copy(
+          status = OccurrenceStatus.Taken,
+          nextActionAt = None,
           takenAt = Some(Instant.parse("2026-09-16T08:30:00Z")),
-          effectiveAt = Some(Instant.parse("2026-09-16T08:30:00Z"))))
-      rig.seedOccurrence(scheduleId, daysBack = 4, LocalTime.of(9, 0), "skipped",
-        _.copy(status = OccurrenceStatus.Skipped, nextActionAt = None,
-          skippedAt = Some(Instant.parse("2026-09-17T07:00:00Z"))))
-      rig.seedOccurrence(scheduleId, daysBack = 3, LocalTime.of(9, 0), "missed",
-        _.copy(status = OccurrenceStatus.Missed, nextActionAt = None,
-          missedAt = Some(Instant.parse("2026-09-18T08:00:00Z"))))
-      rig.seedOccurrence(scheduleId, daysBack = 2, LocalTime.of(9, 0), "unknown",
-        _.copy(status = OccurrenceStatus.Unknown, nextActionAt = None,
-          unknownReason = Some(UnknownReason.Outage)))
+          effectiveAt = Some(Instant.parse("2026-09-16T08:30:00Z"))
+        )
+      )
+      rig.seedOccurrence(
+        scheduleId,
+        daysBack = 4,
+        LocalTime.of(9, 0),
+        "skipped",
+        _.copy(
+          status = OccurrenceStatus.Skipped,
+          nextActionAt = None,
+          skippedAt = Some(Instant.parse("2026-09-17T07:00:00Z"))
+        )
+      )
+      rig.seedOccurrence(
+        scheduleId,
+        daysBack = 3,
+        LocalTime.of(9, 0),
+        "missed",
+        _.copy(
+          status = OccurrenceStatus.Missed,
+          nextActionAt = None,
+          missedAt = Some(Instant.parse("2026-09-18T08:00:00Z"))
+        )
+      )
+      rig.seedOccurrence(
+        scheduleId,
+        daysBack = 2,
+        LocalTime.of(9, 0),
+        "unknown",
+        _.copy(status = OccurrenceStatus.Unknown, nextActionAt = None, unknownReason = Some(UnknownReason.Outage))
+      )
 
       val history = rig.line("/history")
       assert(history.exists(_.contains("Last 7 days")), s"the title: $history")
@@ -240,8 +283,11 @@ class MenuSuite extends munit.FunSuite:
       assert(history.exists(_.contains("09:00 Vitamin D 1000 IU — unknown")), s"unknown: $history")
       // Today's pending dose is there too; only the last 7 days render (6 dose lines: 5 seeded + today).
       assert(history.exists(_.contains("09:00 Vitamin D 1000 IU — scheduled")), s"today: $history")
-      assertEquals(history.flatMap(_.split("\n")).count(_.contains("09:00 Vitamin D 1000 IU —")), 6,
-        s"7 days of doses: $history")
+      assertEquals(
+        history.flatMap(_.split("\n")).count(_.contains("09:00 Vitamin D 1000 IU —")),
+        6,
+        s"7 days of doses: $history"
+      )
 
   test("Account -> Timezone moves the following schedule, leaves the non-following one, and echoes the time"):
     withRig: rig =>
@@ -261,15 +307,19 @@ class MenuSuite extends munit.FunSuite:
       val following = rig.uow.schedules.all.find(_.tzFollowsUser).get
       assertEquals(following.tz.getId, "America/New_York")
       val followingOpen = rig.uow.occurrences.listBySchedule(following.id).filter(_.status.isOpen)
-      assertEquals(followingOpen.map(_.scheduledFor), List(Instant.parse("2026-09-21T13:00:00Z"),
-        Instant.parse("2026-09-22T13:00:00Z")))
+      assertEquals(
+        followingOpen.map(_.scheduledFor),
+        List(Instant.parse("2026-09-21T13:00:00Z"), Instant.parse("2026-09-22T13:00:00Z"))
+      )
 
       // The non-following schedule is untouched.
       val other = rig.uow.schedules.all.find(!_.tzFollowsUser).get
       assertEquals(other.tz.getId, "UTC")
       val otherOpen = rig.uow.occurrences.listBySchedule(other.id).filter(_.status.isOpen)
-      assertEquals(otherOpen.map(_.scheduledFor), List(Instant.parse("2026-09-21T09:00:00Z"),
-        Instant.parse("2026-09-22T09:00:00Z")))
+      assertEquals(
+        otherOpen.map(_.scheduledFor),
+        List(Instant.parse("2026-09-21T09:00:00Z"), Instant.parse("2026-09-22T09:00:00Z"))
+      )
 
   test("/meds opens the medication list without going through the menu"):
     withRig: rig =>

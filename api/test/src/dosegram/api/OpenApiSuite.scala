@@ -1,8 +1,8 @@
 package dosegram.api
 
 /** ROADMAP G3.1: the document is generated from the endpoints, and every path in it is a path of the reconciled
-  * resource list of ARCHITECTURE section 9.5 (conflict X-25). The diff against the committed file is the separate
-  * check `dosegram.api.openApiCheck`.
+  * resource list of ARCHITECTURE section 9.5 (conflict X-25). The diff against the committed file is the separate check
+  * `dosegram.api.openApiCheck`.
   */
 final class OpenApiSuite extends munit.FunSuite:
 

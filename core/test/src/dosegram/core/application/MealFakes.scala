@@ -14,8 +14,8 @@ import java.time.Instant
 import java.util.UUID
 import scala.collection.mutable
 
-/** The meal tables in memory. It keeps the two behaviours of the database the use cases rely on: a client key is
-  * unique per account, and every write queues the day's `nutrition` rollup (the trigger of V4).
+/** The meal tables in memory. It keeps the two behaviours of the database the use cases rely on: a client key is unique
+  * per account, and every write queues the day's `nutrition` rollup (the trigger of V4).
   */
 final class InMemoryMeals(dirty: mutable.LinkedHashSet[RollupKey]) extends MealRepository:
   val entries: mutable.LinkedHashMap[UUID, MealEntry] = mutable.LinkedHashMap.empty

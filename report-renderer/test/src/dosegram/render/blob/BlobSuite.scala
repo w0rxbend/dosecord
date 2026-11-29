@@ -64,7 +64,10 @@ class BlobSuite extends munit.ScalaCheckSuite:
 
   property("every outline coordinate is a finite number"):
     forAll(anyState) { state =>
-      BlobGeometry.outline(state).points.forall(point => !point.x.isNaN && !point.y.isNaN && !point.x.isInfinite && !point.y.isInfinite)
+      BlobGeometry
+        .outline(state)
+        .points
+        .forall(point => !point.x.isNaN && !point.y.isNaN && !point.x.isInfinite && !point.y.isInfinite)
     }
 
   property("the outline stays inside a circle of 1.25 radii and outside 0.6 radii (VA-BL-09)"):
@@ -125,7 +128,8 @@ class BlobSuite extends munit.ScalaCheckSuite:
       assert(chroma.sliding(2).forall(pair => pair(0) <= pair(1) + 0.004), s"chroma at V$valence: $chroma")
 
   test("tense brows only at the tense corner, tired brows only at the heavy corner, and only heavy states slump"):
-    def withBrows(kind: BrowKind): Vector[String] = MoodState.all.filter(BlobFigure.browKind(_).contains(kind)).map(_.id)
+    def withBrows(kind: BrowKind): Vector[String] =
+      MoodState.all.filter(BlobFigure.browKind(_).contains(kind)).map(_.id)
     assertEquals(withBrows(BrowKind.Tense), Vector("blob.v1.e4", "blob.v1.e5", "blob.v2.e4", "blob.v2.e5"))
     assertEquals(withBrows(BrowKind.Tired).toSet, (for v <- 1 to 3; e <- 1 to 3 yield s"blob.v$v.e$e").toSet)
     assert(MoodState.all.filter(_.valence >= 4).forall(!BlobFigure.hasBrows(_)), "no brows from neutral up")
@@ -154,8 +158,13 @@ class BlobSuite extends munit.ScalaCheckSuite:
     }
     val tokens = dosegram.render.tokens.Tokens.Dark
     def leaves(radius: Double): Int =
-      dosegram.render.scene.Node.flatten(Vector(BlobFigure.of(MoodState(7, 5), BlobFrame(Point(0, 0), radius), tokens))).size
-    assert(leaves(BlobFigure.DetailFromRadiusPx) > leaves(BlobFigure.DetailFromRadiusPx - 1), "details only on large blobs")
+      dosegram.render.scene.Node
+        .flatten(Vector(BlobFigure.of(MoodState(7, 5), BlobFrame(Point(0, 0), radius), tokens)))
+        .size
+    assert(
+      leaves(BlobFigure.DetailFromRadiusPx) > leaves(BlobFigure.DetailFromRadiusPx - 1),
+      "details only on large blobs"
+    )
 
   test("the face is expressive: at least eight distinct expressions over the 35 states"):
     // An expression is what the face shows besides colour: eye opening, mouth bend, brows, cheeks.

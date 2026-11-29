@@ -87,7 +87,8 @@ class SupplySuite extends munit.ScalaCheckSuite:
       // reminder until the count is gone.
       val days = Iterator.iterate(now)(_.plus(Duration.ofDays(1))).take(Supply.HorizonDays)
       val taken = days.flatMap(from => Evaluator.occurrences(revision, from, from.plus(Duration.ofDays(1)))).toList
-      val expectedLast = if onHand == 0 then None else taken.lift(onHand - 1).map(_.scheduledFor.atZone(zone).toLocalDate)
+      val expectedLast =
+        if onHand == 0 then None else taken.lift(onHand - 1).map(_.scheduledFor.atZone(zone).toLocalDate)
       val expectedFirstOut = taken.lift(onHand).map(_.scheduledFor.atZone(zone).toLocalDate)
       assertEquals(supply.lastCovered, expectedFirstOut.flatMap(_ => expectedLast))
       assertEquals(

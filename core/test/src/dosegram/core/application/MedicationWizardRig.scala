@@ -81,12 +81,14 @@ private final class MedicationWizardRig(
 
   /** Sends a photo, as the Telegram adapter maps one, and returns the newly printed chunks. */
   def photo(caption: Option[String]): List[String] =
-    pushAndCollect(Inbound.MediaReceived(MediaKind.Photo, MediaRef("photo-file"), caption), None)
-      .collect { case VendorOp.Send(_, m, _, _) => m.chunks }.flatten
+    pushAndCollect(Inbound.MediaReceived(MediaKind.Photo, MediaRef("photo-file"), caption), None).collect {
+      case VendorOp.Send(_, m, _, _) => m.chunks
+    }.flatten
 
   def command(name: String): List[String] =
-    pushAndCollect(Inbound.CommandInvoked(name, Map.empty, s"/$name"), None)
-      .collect { case VendorOp.Send(_, m, _, _) => m.chunks }.flatten
+    pushAndCollect(Inbound.CommandInvoked(name, Map.empty, s"/$name"), None).collect { case VendorOp.Send(_, m, _, _) =>
+      m.chunks
+    }.flatten
 
   /** Taps the choice labelled `label` on the latest send whose chunks contain `containing`; a fresh capturing handle
     * stands in for the live vendor interaction.
@@ -101,15 +103,18 @@ private final class MedicationWizardRig(
 
   private[application] def tapWithHandle(wire: String): (CapturingInteractionHandle, List[String]) =
     val handle = newHandle()
-    val chunks = pushAndCollect(Inbound.InteractionSubmitted(refOf(wire), None), Some(handle))
-      .collect { case VendorOp.Send(_, m, _, _) => m.chunks }.flatten
+    val chunks = pushAndCollect(Inbound.InteractionSubmitted(refOf(wire), None), Some(handle)).collect {
+      case VendorOp.Send(_, m, _, _) => m.chunks
+    }.flatten
     (handle, chunks)
 
   /** Taps `label` on the latest message whose text contains `containing`, with that message as the source of the tap
     * (as a vendor with buttons reports it), and returns the ops of the answer.
     */
   def tapOn(containing: String, label: String): List[VendorOp] =
-    val (source, rendered) = fake.synchronized(fake.sent).reverse
+    val (source, rendered) = fake
+      .synchronized(fake.sent)
+      .reverse
       .find((_, message) => message.chunks.exists(_.contains(containing)) && message.choiceMap.exists(_.label == label))
       .getOrElse(throw new NoSuchElementException(s"no message containing '$containing' with choice '$label'"))
     val wire = rendered.choiceMap.find(_.label == label).get.callback
@@ -117,7 +122,9 @@ private final class MedicationWizardRig(
 
   /** The handle and the wire of `label` on the message whose current text contains `containing`. */
   def controlOn(containing: String, label: String): (MessageHandle, String) =
-    fake.synchronized(fake.sent).reverse
+    fake
+      .synchronized(fake.sent)
+      .reverse
       .collectFirst {
         case (handle, message) if message.chunks.exists(_.contains(containing)) =>
           message.choiceMap.find(_.label == label).map(entry => (handle, entry.callback))
@@ -132,7 +139,8 @@ private final class MedicationWizardRig(
 
   /** What message `handle` shows now. */
   def messageAt(handle: MessageHandle): RenderedMessage =
-    fake.synchronized(fake.sent)
+    fake
+      .synchronized(fake.sent)
       .collectFirst { case (h, message) if h.messageId == handle.messageId => message }
       .getOrElse(throw new NoSuchElementException(s"no message ${handle.messageId}"))
 
@@ -157,11 +165,11 @@ private final class MedicationWizardRig(
 
   def bootstrapConsole(): Unit =
     line("/start")
-    line("1")  // Medication
-    line("1")  // I agree
-    line("1")  // Confirm
+    line("1") // Medication
+    line("1") // I agree
+    line("1") // Confirm
     line("13") // UTC+03:00 — Europe/Kyiv
-    line("1")  // Yes
+    line("1") // Yes
 
   def startWizardConsole(): Unit =
     line("/menu")
@@ -228,8 +236,17 @@ private final class MedicationWizardRig(
   ) =
     ScheduleLifecycle(uow, clock)
       .create(
-        CreateSchedule(accountId, name, rule, zone, dose._1, dose._2, instructions, ReminderPolicy.Default,
-          tzFollowsUser)
+        CreateSchedule(
+          accountId,
+          name,
+          rule,
+          zone,
+          dose._1,
+          dose._2,
+          instructions,
+          ReminderPolicy.Default,
+          tzFollowsUser
+        )
       )
       .fold(errors => throw new IllegalArgumentException(errors.mkString("; ")), outcome => outcome)
 
@@ -247,8 +264,8 @@ private final class MedicationWizardRig(
       val zone = schedule.tz
       val date = clock.now().atZone(zone).toLocalDate.minusDays(daysBack.toLong)
       val instant = date.atTime(at).atZone(zone).toInstant
-      val candidate = OccurrenceCandidate(date, HhMm.unsafe(f"${at.getHour}%02d:${at.getMinute}%02d"), slotKey,
-        instant, DstKind.None)
+      val candidate =
+        OccurrenceCandidate(date, HhMm.unsafe(f"${at.getHour}%02d:${at.getMinute}%02d"), slotKey, instant, DstKind.None)
       val row = NewOccurrence.materialized(
         UUID.randomUUID(),
         schedule.accountId,
@@ -260,8 +277,10 @@ private final class MedicationWizardRig(
         revision.policy,
         revision.doseSnapshot
       )
-      require(tx.occurrences.insertAll(List(row.copy(state = transform(row.state)))) == 1,
-        s"fixture occurrence at $instant conflicted")
+      require(
+        tx.occurrences.insertAll(List(row.copy(state = transform(row.state)))) == 1,
+        s"fixture occurrence at $instant conflicted"
+      )
       row.id
     }
 
@@ -360,8 +379,8 @@ private final class MedicationWizardRig(
     drainReports()
     ops.drop(before)
 
-  /** The report worker after the event, as its fork would run it: draws every queued image and sends what it put in
-    * the outbox (ROADMAP G4.3).
+  /** The report worker after the event, as its fork would run it: draws every queued image and sends what it put in the
+    * outbox (ROADMAP G4.3).
     */
   private def drainReports(): Unit =
     val worker = ReportWorker(uow, drawing, clock, _ => UUID.randomUUID(), _ => (), _ => ())
@@ -382,13 +401,16 @@ private final class MedicationWizardRig(
 
   private def formatOp(op: VendorOp): String = op match
     case VendorOp.Send(_, message, _, _) =>
-      val controls = message.controls.map {
-        case RenderedControls.Buttons(rows) =>
-          rows.map(_.map(c => s"[${c.label}]").mkString(" ")).mkString(" | ")
-        case RenderedControls.Numbered(_, choices) =>
-          s"numbered(${choices.map(_.label).mkString("|")})"
-        case RenderedControls.NoControls => ""
-      }.filter(_.nonEmpty).mkString(" ")
+      val controls = message.controls
+        .map {
+          case RenderedControls.Buttons(rows) =>
+            rows.map(_.map(c => s"[${c.label}]").mkString(" ")).mkString(" | ")
+          case RenderedControls.Numbered(_, choices) =>
+            s"numbered(${choices.map(_.label).mkString("|")})"
+          case RenderedControls.NoControls => ""
+        }
+        .filter(_.nonEmpty)
+        .mkString(" ")
       s"send: ${message.chunks.mkString(" / ")}" + (if controls.nonEmpty then s" | $controls" else "")
     case VendorOp.Edit(_, message) => s"edit: ${message.chunks.mkString(" / ")}"
     case other                     => other.productPrefix
@@ -404,11 +426,11 @@ private object MedicationWizardRig:
 
   val ConsoleScript: List[MedicationWizardRig => List[String]] = List(
     _.lineT("/start"),
-    _.lineT("1"),  // Medication
-    _.lineT("1"),  // I agree
-    _.lineT("1"),  // Confirm
+    _.lineT("1"), // Medication
+    _.lineT("1"), // I agree
+    _.lineT("1"), // Confirm
     _.lineT("13"), // UTC+03:00 — Europe/Kyiv
-    _.lineT("1"),  // Yes
+    _.lineT("1"), // Yes
     _.lineT("/menu"),
     _.lineT("2"), // Medications
     _.lineT("2"), // Add medication
@@ -417,7 +439,7 @@ private object MedicationWizardRig:
     _.lineT("09:00"),
     _.lineT("with breakfast"),
     _.lineT("1"), // Every day
-    _.lineT("1")  // Create
+    _.lineT("1") // Create
   )
 
   val TelegramScript: List[MedicationWizardRig => List[String]] = List(

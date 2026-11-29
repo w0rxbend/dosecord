@@ -111,7 +111,12 @@ final class InMemoryTracking(zones: Map[UUID, ZoneId]) extends TrackingRepositor
     for
       instant <- List(Some(input.scheduledFor), input.effectiveAt, input.resolvedAt).flatten
       shift <- List(-1L, 0L, 1L)
-    do dirty += RollupKey(accountId, LocalDate.ofInstant(instant, ZoneId.of("UTC")).plusDays(shift), RollupDomain.Medication)
+    do
+      dirty += RollupKey(
+        accountId,
+        LocalDate.ofInstant(instant, ZoneId.of("UTC")).plusDays(shift),
+        RollupDomain.Medication
+      )
 
   override val hydration: HydrationRepository = new HydrationRepository:
     override def insert(entry: HydrationEntry): Boolean =
@@ -221,7 +226,8 @@ final class TrackingTxDouble(
     tables: InMemoryTracking,
     ledger: ConsentLedger,
     reminderGroup: Option[ReminderRepositories] = None
-) extends Tx, UnitOfWork:
+) extends Tx,
+      UnitOfWork:
   override def transaction[A](f: Tx => A): A = f(this)
   override def reminders: ReminderRepositories = reminderGroup.getOrElse(super.reminders)
   override def consents: ConsentLedger = ledger

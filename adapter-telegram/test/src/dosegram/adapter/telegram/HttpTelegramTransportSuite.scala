@@ -41,7 +41,8 @@ class HttpTelegramTransportSuite extends munit.FunSuite:
         exchange.close()
     )
     server.start()
-    val transport = HttpTelegramTransport(token, s"http://127.0.0.1:${server.getAddress.getPort}", () => "test-boundary")
+    val transport =
+      HttpTelegramTransport(token, s"http://127.0.0.1:${server.getAddress.getPort}", () => "test-boundary")
     try test(transport, seen)
     finally
       transport.close()
@@ -87,7 +88,8 @@ class HttpTelegramTransportSuite extends munit.FunSuite:
     withServer(200, """{"ok":true,"result":[]}"""): (transport, seen) =>
       val first = WireFile("photo0", "a.png", "image/png", Array[Byte](1))
       val second = WireFile("photo1", "b.png", "image/png", Array[Byte](2))
-      val album = WireRequest("sendMediaGroup", ujson.Obj("chat_id" -> 7001), None, Duration.ofSeconds(5), List(first, second))
+      val album =
+        WireRequest("sendMediaGroup", ujson.Obj("chat_id" -> 7001), None, Duration.ofSeconds(5), List(first, second))
       transport.call(album)
       val body = String(seen.get().body, ISO_8859_1)
       val expected =

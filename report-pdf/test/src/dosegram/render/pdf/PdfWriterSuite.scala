@@ -136,7 +136,8 @@ object PdfFixture:
       PdfSection(
         "Mood",
         List(
-          PdfBlock.Table(List("Month", "Check-ins", "Days with a check-in"), months.map(List(_, "41", "26")), Set(1, 2)),
+          PdfBlock
+            .Table(List("Month", "Check-ins", "Days with a check-in"), months.map(List(_, "41", "26")), Set(1, 2)),
           PdfBlock.Table(
             List("Recorded step", "Check-ins"),
             List("Very pleasant", "Pleasant", "Neutral", "Unpleasant", "Very unpleasant").map(List(_, "12")),

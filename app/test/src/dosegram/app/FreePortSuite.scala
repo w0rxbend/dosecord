@@ -21,9 +21,11 @@ class FreePortSuite extends munit.FunSuite:
     val ports = List.fill(200)(freePort())
     assertEquals(ports.distinct.size, ports.size, "two calls gave the same port")
     assert(ports.forall(_ < ephemeralLow), s"a port in the ephemeral range: ${ports.filter(_ >= ephemeralLow)}")
-    ports.take(5).foreach: port =>
-      val socket = ServerSocket(port)
-      socket.close()
+    ports
+      .take(5)
+      .foreach: port =>
+        val socket = ServerSocket(port)
+        socket.close()
 
   test("a port that is in use is skipped"):
     val taken = freePort() + 1

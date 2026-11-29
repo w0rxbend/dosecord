@@ -42,7 +42,12 @@ final class ConsentApiSuite extends ApiSuite:
     "createSchedule" -> post(s"/api/v1/medications/$medicationId/schedules", dailyAtNine, token, newKey()),
     "getSchedule" -> get(s"/api/v1/schedules/$scheduleId", token),
     "reviseSchedule" -> post(s"/api/v1/schedules/$scheduleId/revisions", dailyAtNine, token, etag),
-    "changeScheduleState" -> post(s"/api/v1/schedules/$scheduleId/state-changes", ujson.Obj("change" -> "pause"), token, etag),
+    "changeScheduleState" -> post(
+      s"/api/v1/schedules/$scheduleId/state-changes",
+      ujson.Obj("change" -> "pause"),
+      token,
+      etag
+    ),
     // Medication depth (ROADMAP G9.10).
     "getInventory" -> get(s"/api/v1/medications/$medicationId/inventory", token),
     "saveInventory" -> send(
@@ -52,9 +57,19 @@ final class ConsentApiSuite extends ApiSuite:
       Some(ujson.write(ujson.Obj("onHand" -> "5", "perIntake" -> "1"))),
       newKey()
     ),
-    "createRefill" -> post(s"/api/v1/medications/$medicationId/refills", ujson.Obj("quantity" -> "30"), token, newKey()),
+    "createRefill" -> post(
+      s"/api/v1/medications/$medicationId/refills",
+      ujson.Obj("quantity" -> "30"),
+      token,
+      newKey()
+    ),
     // The dose answers of ROADMAP G3.7: refused before the dose is looked up.
-    "actOnOccurrence" -> post(s"/api/v1/occurrences/${UUID.randomUUID()}/actions", ujson.Obj("kind" -> "taken"), token, newKey())
+    "actOnOccurrence" -> post(
+      s"/api/v1/occurrences/${UUID.randomUUID()}/actions",
+      ujson.Obj("kind" -> "taken"),
+      token,
+      newKey()
+    )
   )
 
   private def rowsOf(accountId: UUID): (Int, Int, List[String]) =
@@ -157,4 +172,6 @@ object ConsentApiSuite:
       // The import routes check the import consent and each record's own domain (ImportApiSuite, ImportPgSuite).
       ImportEndpoints.documented.flatMap(_.info.name).toSet ++
       // The shareable cards check the images consent, and their facts leave medication out (ReportCardApiSuite).
-      ReportCardEndpoints.documented.flatMap(_.info.name).toSet ++ Endpoints.documented.flatMap(_.info.name).filter(name => name.contains("Hydration") || name.contains("Mood") || name.contains("Sleep"))
+      ReportCardEndpoints.documented.flatMap(_.info.name).toSet ++ Endpoints.documented
+        .flatMap(_.info.name)
+        .filter(name => name.contains("Hydration") || name.contains("Mood") || name.contains("Sleep"))

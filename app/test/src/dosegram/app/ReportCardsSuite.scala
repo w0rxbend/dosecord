@@ -36,8 +36,8 @@ import java.time.YearMonth
 import java.util.UUID
 
 /** The report cards on the renderer (ADR-022): the month's pages, the pattern card and the weekly card are drawn from
-  * the core's figures, a domain below its gate has no row or panel, and a figure the card would have to invent (a
-  * goal the user never set) is left to the text.
+  * the core's figures, a domain below its gate has no row or panel, and a figure the card would have to invent (a goal
+  * the user never set) is left to the text.
   */
 class ReportCardsSuite extends munit.FunSuite:
 
@@ -67,7 +67,8 @@ class ReportCardsSuite extends munit.FunSuite:
 
   test("a month with every domain at its gate draws three pages; one without page 2 domains draws pages 1 and 3"):
     val full = figures(
-      medicationDays = Some(days(1 to 20)(_ => MedicationDay(Map(medication -> DoseBuckets.ofResolved(AdherenceCounts(2, 0, 0, 0)))))),
+      medicationDays =
+        Some(days(1 to 20)(_ => MedicationDay(Map(medication -> DoseBuckets.ofResolved(AdherenceCounts(2, 0, 0, 0)))))),
       water = Some(days(1 to 20)(_ => HydrationDay(1800, 3, Some(2000)))),
       mood = Some(days(1 to 20)(day => MoodDay(1, 1 + day % 5, 1, 5, 0, 0)))
     )
@@ -75,7 +76,10 @@ class ReportCardsSuite extends munit.FunSuite:
     val waterOnly = figures(water = Some(days(1 to 20)(_ => HydrationDay(1800, 3, Some(2000)))))
     val pages = cards.month(view(waterOnly), look)
     assertEquals(pages.size, 2)
-    assert(pages.last.altText.startsWith("October 2026, nights and water. Water: Goal reached on 0 of 20"), pages.last.altText)
+    assert(
+      pages.last.altText.startsWith("October 2026, nights and water. Water: Goal reached on 0 of 20"),
+      pages.last.altText
+    )
 
   test("page 1 has a row only for a domain at its gate, and the previous month only behind its own gate"):
     val month = figures(
@@ -89,10 +93,14 @@ class ReportCardsSuite extends munit.FunSuite:
     assertEquals(page.weeks.size, 5)
 
   test("food at its gate has a row on page 1, a bar per week of meals logged, and its dots on page 3"):
-    val meals = days(1 to 14)(day => dosegram.core.domain.insights.MealDay(2, 1, if day % 2 == 0 then 1 else 0, day % 3))
+    val meals =
+      days(1 to 14)(day => dosegram.core.domain.insights.MealDay(2, 1, if day % 2 == 0 then 1 else 0, day % 3))
     val month = figures(food = Some(meals))
     val page = ReportCards.monthPage(month)
-    assertEquals(page.meals.map(m => (m.logged, m.snacks)), Some((meals.values.map(_.mainMeals).sum, meals.values.map(_.snacks).sum)))
+    assertEquals(
+      page.meals.map(m => (m.logged, m.snacks)),
+      Some((meals.values.map(_.mainMeals).sum, meals.values.map(_.snacks).sum))
+    )
     assertEquals(page.weeks.map(_.mealsLogged.isDefined), Vector(true, true, true, false, false))
     val nights = ReportCards.monthNights(month, view(month))
     assertEquals(nights.food.map(_.flatten.size), Some(14))
@@ -122,7 +130,9 @@ class ReportCardsSuite extends munit.FunSuite:
   test("the pattern card draws a comparison of mood and no other outcome"):
     val window = DateRange.endingOn(LocalDate.of(2026, 11, 9), 28)
     def shown(rule: InsightRule, first: Double, second: Double): Comparison.Shown =
-      val paired = List.tabulate(20)(i => PairedDay(window.start.plusDays(i.toLong), i % 2 == 0, if i % 2 == 0 then first else second))
+      val paired = List.tabulate(20)(i =>
+        PairedDay(window.start.plusDays(i.toLong), i % 2 == 0, if i % 2 == 0 then first else second)
+      )
       Comparisons.compare(rule, paired, window).asInstanceOf[Comparison.Shown]
     assert(cards.insight(shown(InsightRule.WaterGoalAndMood, 4.0, 3.0), look).isDefined)
     assert(cards.insight(shown(InsightRule.WorkDaysAndMood, 4.0, 3.0), look).isDefined)
@@ -148,7 +158,10 @@ class ReportCardsSuite extends munit.FunSuite:
     val from = LocalDate.of(2026, 11, 16)
     val food = List.fill(5)(None) ++ List(Some(WeekDayFood(3, 2)), Some(WeekDayFood(1, 0)))
     val week = WeekCardView(from, doses = None, water = None, mood = None, sleep = None, food = Some(food))
-    assertEquals(ReportCards.week(week).food, Some(Vector.fill(5)(None) ++ Vector(Some(MealDay(3, 2)), Some(MealDay(1, 0)))))
+    assertEquals(
+      ReportCards.week(week).food,
+      Some(Vector.fill(5)(None) ++ Vector(Some(MealDay(3, 2)), Some(MealDay(1, 0))))
+    )
     assertEquals(ReportCards.week(week.copy(food = None)).food, None)
     assert(cards.week(week, look).isDefined)
 

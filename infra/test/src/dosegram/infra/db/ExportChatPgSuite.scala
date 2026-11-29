@@ -50,8 +50,8 @@ class ExportChatPgSuite extends PgSuite:
     val requests = Application.exportRequests(clock, codec)
     val handler = ExportChat(clock, requests, messages, inner = (_, _, _) => Reply(toast = Some("inner")))
     val summaries = RecordSummaries(RollupService(uow, clock))
-    val worker = ExportWorker(uow, clock, ids, summaries, (_ => Right("%PDF".getBytes)): RecordSummaryRenderer,
-      messages, _ => ())
+    val worker =
+      ExportWorker(uow, clock, ids, summaries, (_ => Right("%PDF".getBytes)): RecordSummaryRenderer, messages, _ => ())
     private val principal = Principal(IdentityId(UUID.randomUUID()), Some(AccountId(account)), linked = true)
     private val source = MessageHandle("fake", "chat", "m1")
     private var seq = 0
@@ -74,7 +74,13 @@ class ExportChatPgSuite extends PgSuite:
 
     def tap(action: String, subject: UUID, value: Long): Reply =
       val entry = ActionRegistry.byName(action).get
-      val ref = CallbackRef(entry.id, subject, value, slot = false, raw = codec.encode(CallbackMode.Direct, entry, subject, value).wire)
+      val ref = CallbackRef(
+        entry.id,
+        subject,
+        value,
+        slot = false,
+        raw = codec.encode(CallbackMode.Direct, entry, subject, value).wire
+      )
       uow.transaction(handler.handle(event(Inbound.InteractionSubmitted(ref, Some(source))), principal, _))
 
     def jobs: List[dosegram.core.ports.ExportJob] = uow.transaction(_.exports.recent(account, 10))
@@ -88,9 +94,11 @@ class ExportChatPgSuite extends PgSuite:
     (reply.replace.toList ++ reply.followUps).flatMap(_.body).map(_.toString).mkString("\n")
 
   private def labels(reply: Reply): List[String] =
-    (reply.replace.toList ++ reply.followUps).flatMap(_.blocks).flatMap:
-      case Block.Choices(set) => set.choices.map(_.label)
-      case _                  => Nil
+    (reply.replace.toList ++ reply.followUps)
+      .flatMap(_.blocks)
+      .flatMap:
+        case Block.Choices(set) => set.choices.map(_.label)
+        case _                  => Nil
 
   private def outboxPayloads(account: UUID): List[String] =
     withConnection: conn =>
@@ -165,8 +173,14 @@ class ExportChatPgSuite extends PgSuite:
     owner.drain()
     val id = owner.jobs.head.id
     val stranger = Rig(Fixtures(dataSource).account())
-    assertEquals(stranger.tap("export.send", id, now.getEpochSecond / 60).toast, Some("This button no longer works. Open /today."))
-    assertEquals(stranger.tap("export.start", owner.account, 0L).toast, Some("This button no longer works. Open /today."))
+    assertEquals(
+      stranger.tap("export.send", id, now.getEpochSecond / 60).toast,
+      Some("This button no longer works. Open /today.")
+    )
+    assertEquals(
+      stranger.tap("export.start", owner.account, 0L).toast,
+      Some("This button no longer works. Open /today.")
+    )
     assertEquals(owner.jobs.head.status, ExportStatus.Ready)
 
   test("a request from the app is made only after its confirming tap; Not now ends it"):
@@ -188,7 +202,10 @@ class ExportChatPgSuite extends PgSuite:
     val rig = Rig(seeded().account)
     (1 to 3).foreach(_ => rig.tap("export.start", rig.account, 0L))
     val refused = rig.tap("export.start", rig.account, 0L)
-    assert(text(refused).contains("You can export 3 times in 24 hours. The next export is possible at 20:00 on 13 Nov."), text(refused))
+    assert(
+      text(refused).contains("You can export 3 times in 24 hours. The next export is possible at 20:00 on 13 Nov."),
+      text(refused)
+    )
     assertEquals(rig.jobs.size, 3)
 
   test("the record summary holds the dose figures of the statistics, names the medication and no forbidden phrase"):
@@ -198,8 +215,8 @@ class ExportChatPgSuite extends PgSuite:
     val document = rig.uow.transaction(rig.summaries.document(_, fixture.account, period, zone, now))
     val words = document.sections.flatMap(section =>
       section.heading :: section.blocks.flatMap:
-        case SummaryBlock.Paragraph(text)            => List(text)
-        case SummaryBlock.Subheading(text)           => List(text)
+        case SummaryBlock.Paragraph(text)        => List(text)
+        case SummaryBlock.Subheading(text)       => List(text)
         case SummaryBlock.Table(header, rows, _) => header ++ rows.flatten
     )
     assertEquals(document.title, "Record summary")
@@ -207,16 +224,21 @@ class ExportChatPgSuite extends PgSuite:
     assert(words.exists(_.contains(fixture.medicationName)), words)
     words.foreach(line => assertEquals(ForbiddenPhrases.violations(line), Nil, line))
     assert(!words.exists(_.contains(fixture.account.toString)), "no account identifier (VA-DOC-01c)")
-    val days = rig.uow.transaction(_.tracking.rollups.list(fixture.account, RollupDomain.Medication, period))
+    val days = rig.uow
+      .transaction(_.tracking.rollups.list(fixture.account, RollupDomain.Medication, period))
       .collect { case (date, RollupMetrics.Medication(day)) => date -> day }
     val total = MedicationStats.total(days.values)
     val taken = total.takenOnTime + total.takenLate
     val resolved = taken + total.skipped + total.missed
     assert(resolved > 0, "the fixture has resolved doses")
-    assert(words.exists(_.startsWith(s"Taken: $taken of $resolved resolved doses")), words.filter(_.startsWith("Taken")))
+    assert(
+      words.exists(_.startsWith(s"Taken: $taken of $resolved resolved doses")),
+      words.filter(_.startsWith("Taken"))
+    )
     val food = document.sections.find(_.heading == ExportCopy.sectionFood).getOrElse(fail("no food section"))
-    val logged = food.blocks.collect { case SummaryBlock.Table(header, rows, _) if header == ExportCopy.foodHeader =>
-      rows.map(row => row(2).toInt).sum
+    val logged = food.blocks.collect {
+      case SummaryBlock.Table(header, rows, _) if header == ExportCopy.foodHeader =>
+        rows.map(row => row(2).toInt).sum
     }
     assertEquals(logged, List(ExportFixture.MealsLogged), "the meals logged of the period, from the statistics' rollup")
     assert(!words.exists(_.contains(fixture.mealWords)), "meal words are not part of the record summary")

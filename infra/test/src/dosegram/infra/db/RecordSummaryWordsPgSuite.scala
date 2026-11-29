@@ -26,6 +26,7 @@ class RecordSummaryWordsPgSuite extends PgSuite:
     val summaries = RecordSummaries(RollupService(uow, () => now))
     val document = Lang.within(Lang.Uk)(uow.transaction(summaries.document(_, fixture.account, period, zone, now)))
     val rows = document.sections.flatMap(_.blocks).collect { case SummaryBlock.Table(_, rows, _) => rows }.flatten
-    val medication = rows.find(_.headOption.contains(fixture.medicationName)).getOrElse(fail(s"no medication row: $rows"))
+    val medication =
+      rows.find(_.headOption.contains(fixture.medicationName)).getOrElse(fail(s"no medication row: $rows"))
     assertEquals(medication.slice(1, 4), List("10 мг", "щодня 09:00", "Активно"))
 end RecordSummaryWordsPgSuite

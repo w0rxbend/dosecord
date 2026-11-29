@@ -41,4 +41,7 @@ class RenderSettingsSuite extends munit.FunSuite:
 
   test("the worker without the renderer is refused"):
     val message = "RENDER_WORKER_PATH needs RESVG_PATH and RENDER_FONTS_DIR"
-    assertEquals(parse(base + ("RENDER_WORKER_PATH" -> "/opt/dosegram/bin/dosegram-raster")).left.toOption, Some(List(message)))
+    assertEquals(
+      parse(base + ("RENDER_WORKER_PATH" -> "/opt/dosegram/bin/dosegram-raster")).left.toOption,
+      Some(List(message))
+    )

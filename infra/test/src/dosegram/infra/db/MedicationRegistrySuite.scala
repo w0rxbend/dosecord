@@ -16,8 +16,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-/** The registry writes the Mini App API needs (ROADMAP G3.5, G3.6): a versioned medication edit, the list that
-  * includes archived rows, a schedule for a medication that already exists, and a dose change as a revision.
+/** The registry writes the Mini App API needs (ROADMAP G3.5, G3.6): a versioned medication edit, the list that includes
+  * archived rows, a schedule for a medication that already exists, and a dose change as a revision.
   */
 final class MedicationRegistrySuite extends PgSuite:
 
@@ -45,7 +45,8 @@ final class MedicationRegistrySuite extends PgSuite:
     val account = fixtures.account()
     val id = fixtures.medication(account, "Aspirin", T0, Some(BigDecimal(100)), Some("mg"))
     val before = stored(id)
-    val written = fixtures.uow.transaction(_.medications.replace(edit(before, account, "Aspirin forte"), T0.plusSeconds(60)))
+    val written =
+      fixtures.uow.transaction(_.medications.replace(edit(before, account, "Aspirin forte"), T0.plusSeconds(60)))
     assertEquals(written.map(_.name), Some("Aspirin forte"))
     assertEquals(written.map(_.nameNorm), Some("aspirin forte"))
     assertEquals(written.map(_.updatedAt), Some(T0.plusSeconds(60)))
@@ -56,7 +57,8 @@ final class MedicationRegistrySuite extends PgSuite:
     val id = fixtures.medication(account, "Ibuprofen", T0)
     val before = stored(id)
     fixtures.uow.transaction(_.medications.replace(edit(before, account, "Ibuprofen 200"), T0.plusSeconds(60)))
-    val stale = fixtures.uow.transaction(_.medications.replace(edit(before, account, "Lost update"), T0.plusSeconds(120)))
+    val stale =
+      fixtures.uow.transaction(_.medications.replace(edit(before, account, "Lost update"), T0.plusSeconds(120)))
     assertEquals(stale, None)
     assertEquals(stored(id).name, "Ibuprofen 200")
 
@@ -64,7 +66,8 @@ final class MedicationRegistrySuite extends PgSuite:
     val owner = fixtures.account()
     val stranger = fixtures.account()
     val id = fixtures.medication(owner, "Private", T0)
-    val foreign = fixtures.uow.transaction(_.medications.replace(edit(stored(id), stranger, "Taken over"), T0.plusSeconds(60)))
+    val foreign =
+      fixtures.uow.transaction(_.medications.replace(edit(stored(id), stranger, "Taken over"), T0.plusSeconds(60)))
     assertEquals(foreign, None)
     assertEquals(stored(id).name, "Private")
 
@@ -96,8 +99,11 @@ final class MedicationRegistrySuite extends PgSuite:
     val plan = AddSchedule(id, everyDayAtNine, Utc, endDate = Some(LocalDate.parse("2026-11-13")))
     val outcome = fixtures.uow.transaction(tx => fixtures.lifecycle(clock).addInTx(tx, account, plan, T0)).toOption.get
     val (schedule, revision, rows) = fixtures.uow.transaction: tx =>
-      (tx.schedules.get(outcome.scheduleId).get, tx.revisions.latest(outcome.scheduleId).get,
-        tx.occurrences.listBySchedule(outcome.scheduleId))
+      (
+        tx.schedules.get(outcome.scheduleId).get,
+        tx.revisions.latest(outcome.scheduleId).get,
+        tx.occurrences.listBySchedule(outcome.scheduleId)
+      )
     assertEquals(schedule.medicationId, id)
     assertEquals(schedule.endDate, Some(LocalDate.parse("2026-11-13")))
     assertEquals(revision.doseSnapshot, DoseSnapshot("Magnesium", Some(BigDecimal(250)), Some("mg"), None))
@@ -110,22 +116,38 @@ final class MedicationRegistrySuite extends PgSuite:
     val stranger = fixtures.account()
     val id = fixtures.medication(owner, "Owned", T0)
     intercept[NoSuchElementException]:
-      fixtures.uow.transaction(tx => fixtures.lifecycle(clock).addInTx(tx, stranger, AddSchedule(id, everyDayAtNine, Utc), T0))
+      fixtures.uow.transaction(tx =>
+        fixtures.lifecycle(clock).addInTx(tx, stranger, AddSchedule(id, everyDayAtNine, Utc), T0)
+      )
     assertEquals(fixtures.uow.transaction(_.schedules.listForMedication(id)), Nil)
 
   test("changeDoseInTx re-materialises pending rows with the new snapshot and keeps the rule"):
     val clock = MutableClock(T0)
     val account = fixtures.account()
-    val created = fixtures.schedule(clock, account, "Vitamin D", everyDayAtNine, Utc, doseAmount = Some(BigDecimal(1000)), doseUnit = Some("IU"))
+    val created = fixtures.schedule(
+      clock,
+      account,
+      "Vitamin D",
+      everyDayAtNine,
+      Utc,
+      doseAmount = Some(BigDecimal(1000)),
+      doseUnit = Some("IU")
+    )
     val renamed = DoseSnapshot("Vitamin D3", Some(BigDecimal(2000)), Some("IU"), None)
     val later = T0.plusSeconds(60)
-    val outcome = fixtures.uow.transaction(tx => fixtures.lifecycle(clock).changeDoseInTx(tx, created.scheduleId, renamed, later))
+    val outcome =
+      fixtures.uow.transaction(tx => fixtures.lifecycle(clock).changeDoseInTx(tx, created.scheduleId, renamed, later))
     val (revision, live) = fixtures.uow.transaction: tx =>
-      (tx.revisions.latest(created.scheduleId).get,
-        tx.occurrences.listBySchedule(created.scheduleId).filter(_.status == OccurrenceStatus.Pending))
+      (
+        tx.revisions.latest(created.scheduleId).get,
+        tx.occurrences.listBySchedule(created.scheduleId).filter(_.status == OccurrenceStatus.Pending)
+      )
     assertEquals(outcome.revision, 2)
     assertEquals(revision.rule, everyDayAtNine)
     assertEquals(revision.reason, Some("dose_change"))
-    assertEquals(live.map(_.scheduledFor), List(Instant.parse("2026-11-13T09:00:00Z"), Instant.parse("2026-11-14T09:00:00Z")))
+    assertEquals(
+      live.map(_.scheduledFor),
+      List(Instant.parse("2026-11-13T09:00:00Z"), Instant.parse("2026-11-14T09:00:00Z"))
+    )
     assertEquals(live.flatMap(_.doseSnapshot).distinct, List(renamed))
     assertEquals(live.flatMap(_.revision).distinct, List(2))

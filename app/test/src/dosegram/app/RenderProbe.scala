@@ -33,13 +33,23 @@ import java.time.LocalTime
   val water = WaterCardView(today, totalMl = 1250, goalMl = 2000, entries = 4)
   val mood = MoodCardView(Valence.of(4).get, Energy.of(2))
   val marks = List(DoseMark.TakenOnTime, DoseMark.TakenLate, DoseMark.Skipped, DoseMark.Open)
-  val day = DayCardView(today, Some(mood), Some(marks), Some(water), Some(SleepCardView(Some(430), 450)),
-    Some(FoodLineView(2, 3)))
+  val day = DayCardView(
+    today,
+    Some(mood),
+    Some(marks),
+    Some(water),
+    Some(SleepCardView(Some(430), 450)),
+    Some(FoodLineView(2, 3))
+  )
   val window = DateRange.endingOn(today, 14)
   val bars = (0 until 14).toList.map(i => SleepBar(today.minusDays(i.toLong), 330 + i, 780 - i, isNap = false))
   val sleep = SleepRegularityFigures(window, bars, 14, None, None, None, None, None, Some(450))
-  val food = FoodCardView(today, Map(MealType.Breakfast -> LocalTime.of(8, 10), MealType.Dinner -> LocalTime.of(19, 40)),
-    1, FoodLineView(2, 3))
+  val food = FoodCardView(
+    today,
+    Map(MealType.Breakfast -> LocalTime.of(8, 10), MealType.Dinner -> LocalTime.of(19, 40)),
+    1,
+    FoodLineView(2, 3)
+  )
   val settings = Some(RenderSettings(resvg, fonts, worker.headOption))
   def fresh: StatusImages = StatusImages.from(settings, StatusImages.Stores.inMemory, line => println(line))
   // A personal card is keyed by its bytes, so it is drawn every time; the mood card is shared by its state and needs

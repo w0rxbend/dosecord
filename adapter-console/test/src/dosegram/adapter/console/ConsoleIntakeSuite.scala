@@ -50,10 +50,10 @@ import scala.io.Source
 import scala.util.Using
 
 /** M1.10 acceptance on the real console module: the one-tap intake transcript — the fired reminder, Taken, the
-  * already-recorded no-op, the post-Taken [Undo][Correct], the correction offer past the undo window with
-  * [At scheduled time], the missed notice's [Skip] and [Keep missed], Snooze, `/log vitamin d` and `/history` —
-  * through the actual `ConsoleAdapter` (its `[#n]` printing and `#<n> <reply>` grammar), the real mediator, the real
-  * reminder loop and outbox dispatcher, golden-filed per the M0.12d pattern.
+  * already-recorded no-op, the post-Taken [Undo][Correct], the correction offer past the undo window with [At scheduled
+  * time], the missed notice's [Skip] and [Keep missed], Snooze, `/log vitamin d` and `/history` — through the actual
+  * `ConsoleAdapter` (its `[#n]` printing and `#<n> <reply>` grammar), the real mediator, the real reminder loop and
+  * outbox dispatcher, golden-filed per the M0.12d pattern.
   */
 class ConsoleIntakeSuite extends munit.FunSuite:
 
@@ -103,7 +103,14 @@ private final class ConsoleIntakeRig(using ox.Ox):
   private val mediator =
     val parts =
       CaptureParts.over(uow, clock, IdSource.uuidV7(java.util.random.RandomGenerator.getDefault), StatusCards.textOnly)
-    ChatMediator(uow, adapters, codec, Application.handler(uow, adapters, codec, clock)(parts), clock, CommandRegistry.byName)
+    ChatMediator(
+      uow,
+      adapters,
+      codec,
+      Application.handler(uow, adapters, codec, clock)(parts),
+      clock,
+      CommandRegistry.byName
+    )
 
   // The seeded regimen: Vitamin D 1000 IU daily 09:00 Europe/Kyiv, one pending dose today.
   private val account = seedAccount()
@@ -171,7 +178,12 @@ private final class ConsoleIntakeRig(using ox.Ox):
     val principal = uow.identities.resolve(PlatformIdentity("console", "owner"), t0)
     val account = uow.accounts.createAccount(principal.identityId, "Europe/Kyiv", t0).uuid
     // As onboarding leaves it when the user chose Medication.
-    uow.consents.grant(account, ConsentPurpose.Medication, ConsentNotice(1, "seeded for the test", "en"), ConsentTaps(t0, t0))
+    uow.consents.grant(
+      account,
+      ConsentPurpose.Medication,
+      ConsentNotice(1, "seeded for the test", "en"),
+      ConsentTaps(t0, t0)
+    )
     account
 
   private def seedSchedule(account: UUID, name: String, times: List[String]): (UUID, UUID) =
@@ -230,10 +242,18 @@ private final class ConsoleIntakeRig(using ox.Ox):
     uow.transaction: tx =>
       val occ = tx.occurrences.get(id).get
       require(
-        tx.occurrences.applyTransition(id, occ.version, occ.state.epoch,
-          occ.state.copy(status = OccurrenceStatus.Missed, missedAt = Some(nowAt), nextActionAt = None,
-            epoch = occ.state.epoch + 1),
-          nowAt)
+        tx.occurrences.applyTransition(
+          id,
+          occ.version,
+          occ.state.epoch,
+          occ.state.copy(
+            status = OccurrenceStatus.Missed,
+            missedAt = Some(nowAt),
+            nextActionAt = None,
+            epoch = occ.state.epoch + 1
+          ),
+          nowAt
+        )
       )
     id
 
@@ -242,9 +262,13 @@ private final class ConsoleIntakeRig(using ox.Ox):
     uow.transaction: tx =>
       val occ = tx.occurrences.get(id).get
       require(
-        tx.occurrences.applyTransition(id, occ.version, occ.state.epoch,
+        tx.occurrences.applyTransition(
+          id,
+          occ.version,
+          occ.state.epoch,
           occ.state.copy(status = OccurrenceStatus.Due, epoch = occ.state.epoch + 1),
-          nowAt)
+          nowAt
+        )
       )
     id
 

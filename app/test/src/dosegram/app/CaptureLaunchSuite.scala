@@ -168,7 +168,11 @@ class CaptureLaunchSuite extends PgSuite:
         )
 
     /** Taps `label` on the message of `card`; a photo message is reported as one, as the Bot API does. */
-    def tap(card: FakeTelegramTransport.RecordedCall, label: String, expected: Int): List[FakeTelegramTransport.RecordedCall] =
+    def tap(
+        card: FakeTelegramTransport.RecordedCall,
+        label: String,
+        expected: Int
+    ): List[FakeTelegramTransport.RecordedCall] =
       val data = buttons(card).collectFirst { case (`label`, token) => token }.getOrElse(fail(s"no button '$label'"))
       val isPhoto = card.method == "sendPhoto" || card.method == "editMessageCaption"
       val message = ujson.Obj(
@@ -222,7 +226,10 @@ class CaptureLaunchSuite extends PgSuite:
       val config = settings
       val stores = StatusImages.Stores.durable(dataSource, telegram.botId, clock, DataKeys.development)
       val images = StatusImages.over(drawingWith.getOrElse(rasteriser), stores, _ => ())
-      val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(images, Some(PgInboundInbox(dataSource, DataKeys.development)))
+      val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(
+        images,
+        Some(PgInboundInbox(dataSource, DataKeys.development))
+      )
       Launch.start(config, dataSource, Launch.Parts(clock, Map("telegram" -> adapter), idle, images), log = _ => ())
       test(Bot(clock, wire, rasteriser, firstUpdate))
 
@@ -239,7 +246,9 @@ class CaptureLaunchSuite extends PgSuite:
 
   private def grant(accountId: UUID, purposes: ConsentPurpose*): Unit =
     val notice = ConsentNotice(1, "seeded for the test", "en")
-    PgUnitOfWork(dataSource, () => monday, DataKeys.development).transaction(tx => purposes.foreach(tx.consents.grant(accountId, _, notice, ConsentTaps(monday, monday))))
+    PgUnitOfWork(dataSource, () => monday, DataKeys.development).transaction(tx =>
+      purposes.foreach(tx.consents.grant(accountId, _, notice, ConsentTaps(monday, monday)))
+    )
 
   private def strings(query: String): List[String] = withConnection { conn =>
     val st = conn.createStatement()
@@ -284,7 +293,10 @@ class CaptureLaunchSuite extends PgSuite:
       assertEquals(photo.method, "sendPhoto")
       assertEquals(bot.body(photo), "Water today: 0.25 of 2.0 l (12%)", "the caption is the text equivalent")
       assertEquals(uploadOf(photo), Some("png:1"), "the bytes of the card are the upload")
-      assert(bot.rasteriser.shows(1, "Water") && bot.rasteriser.shows(1, "0.25 of 2.0 l"), "it is the vessel card, with the caption's figures")
+      assert(
+        bot.rasteriser.shows(1, "Water") && bot.rasteriser.shows(1, "0.25 of 2.0 l"),
+        "it is the vessel card, with the caption's figures"
+      )
       assertEquals(
         strings("SELECT purpose FROM consent_state WHERE granted ORDER BY purpose"),
         List("hydration", "images_in_chat")
@@ -303,7 +315,9 @@ class CaptureLaunchSuite extends PgSuite:
       val List(undone) = bot.tap(second, "Undo", expected = 1): @unchecked
       assertEquals(bot.body(undone), "Undone. Water today: 0.3 l.")
       assertEquals(
-        strings("SELECT amount_ml || ':' || COALESCE(void_reason, 'live') FROM hydration_entries ORDER BY created_at, amount_ml"),
+        strings(
+          "SELECT amount_ml || ':' || COALESCE(void_reason, 'live') FROM hydration_entries ORDER BY created_at, amount_ml"
+        ),
         List("300:live", "500:undone")
       )
 
@@ -338,7 +352,9 @@ class CaptureLaunchSuite extends PgSuite:
       val List(withEnergy) = bot.tap(energyAsk, "2", expected = 1): @unchecked
       assertEquals(bot.body(withEnergy), "Pleasant. Energy: low. · 08:00")
       assertEquals(
-        strings("SELECT valence || ':' || COALESCE(energy::text, '-') FROM mood_checkins WHERE voided_at IS NULL ORDER BY created_at"),
+        strings(
+          "SELECT valence || ':' || COALESCE(energy::text, '-') FROM mood_checkins WHERE voided_at IS NULL ORDER BY created_at"
+        ),
         List("4:-", "4:2")
       )
 
@@ -346,7 +362,13 @@ class CaptureLaunchSuite extends PgSuite:
     val accountId = seedOwner()
     val daily = Rule.FixedTimes(List(SlotGroup(Weekday.values.toList, List(HhMm.unsafe("09:00")))))
     fixtures.schedule(SteppedClock(monday), accountId, "Vitamin D", daily, ZoneOffset.UTC)
-    grant(accountId, ConsentPurpose.Medication, ConsentPurpose.Hydration, ConsentPurpose.Mood, ConsentPurpose.ImagesInChat)
+    grant(
+      accountId,
+      ConsentPurpose.Medication,
+      ConsentPurpose.Hydration,
+      ConsentPurpose.Mood,
+      ConsentPurpose.ImagesInChat
+    )
     launched: bot =>
       bot.say("300 ml", expected = 1)
       bot.say("mood 5", expected = 1)
@@ -355,7 +377,10 @@ class CaptureLaunchSuite extends PgSuite:
       assert(text.startsWith("Today · UTC"), text)
       assert(text.contains("Water today: 0.3 l"), text)
       assert(text.contains("Mood today: 5.0 (very pleasant) · 1 check-in"), text)
-      assertEquals(bot.buttons(stats).map(_._1), List("Today", "7 days", "30 days", "Show as image", "Month", "Patterns"))
+      assertEquals(
+        bot.buttons(stats).map(_._1),
+        List("Today", "7 days", "30 days", "Show as image", "Month", "Patterns")
+      )
 
       val List(photo) = bot.tap(stats, "Show as image", expected = 1): @unchecked
       assertEquals(photo.method, "sendPhoto")
@@ -368,7 +393,13 @@ class CaptureLaunchSuite extends PgSuite:
     val accountId = seedOwner()
     val daily = Rule.FixedTimes(List(SlotGroup(Weekday.values.toList, List(HhMm.unsafe("09:00")))))
     fixtures.schedule(SteppedClock(monday), accountId, "Vitamin D", daily, ZoneOffset.UTC)
-    grant(accountId, ConsentPurpose.Medication, ConsentPurpose.Hydration, ConsentPurpose.Mood, ConsentPurpose.ImagesInChat)
+    grant(
+      accountId,
+      ConsentPurpose.Medication,
+      ConsentPurpose.Hydration,
+      ConsentPurpose.Mood,
+      ConsentPurpose.ImagesInChat
+    )
     launched: bot =>
       bot.say("300 ml", expected = 1)
       bot.say("mood 4", expected = 1)
@@ -396,7 +427,9 @@ class CaptureLaunchSuite extends PgSuite:
       assertEquals(bot.body(card), "Mood logged on 1 of 7 days this week.")
       assert(bot.rasteriser.shows(bot.rasteriser.count, "1 of 7 days"), "it is the share card")
       assert(!bot.rasteriser.shows(bot.rasteriser.count, "Vitamin"), "no medication reaches the card")
-      eventually("the request is finished")(strings("SELECT card_kind FROM report_requests WHERE status = 'sent'").contains("card.share.v1"))
+      eventually("the request is finished")(
+        strings("SELECT card_kind FROM report_requests WHERE status = 'sent'").contains("card.share.v1")
+      )
 
   test("the seven-day /stats sends the water, sleep and mood week cards (IMG-20 to IMG-22)"):
     val accountId = seedOwner()
@@ -493,7 +526,10 @@ class CaptureLaunchSuite extends PgSuite:
       assertEquals(strings("SELECT granted::text FROM consent_state WHERE purpose = 'medication'"), List("false"))
       assertEquals(strings("SELECT status FROM medication_schedules"), List("paused"))
       assertEquals(strings("SELECT DISTINCT status::text FROM dose_occurrences"), List("cancelled"))
-      assertEquals(strings("SELECT purpose || ':' || action FROM consent_events ORDER BY occurred_at, id").last, "medication:withdrawn")
+      assertEquals(
+        strings("SELECT purpose || ':' || action FROM consent_events ORDER BY occurred_at, id").last,
+        "medication:withdrawn"
+      )
 
       val List(asked) = bot.say("/today", expected = 1): @unchecked
       assertEquals(bot.body(asked), ConsentCopy.statement(ConsentPurpose.Medication), "no dose is shown")
@@ -505,7 +541,10 @@ class CaptureLaunchSuite extends PgSuite:
       val List(prompt) = bot.say("/mood", expected = 1): @unchecked
       val List(_, first) = bot.tap(prompt, "4", expected = 2): @unchecked // the prompt's edit, then the image
       assertEquals(uploadOf(first), Some("png:1"))
-    assertEquals(strings("SELECT media_kind || ':' || bot_id FROM telegram_file_cache"), List(s"photo:${telegram.botId}"))
+    assertEquals(
+      strings("SELECT media_kind || ':' || bot_id FROM telegram_file_cache"),
+      List(s"photo:${telegram.botId}")
+    )
     assertEquals(strings("SELECT mime FROM render_assets"), List("image/png"))
 
     // Telegram never reuses a message id in a chat: the restarted process continues after the first one's ids.
@@ -522,7 +561,8 @@ class CaptureLaunchSuite extends PgSuite:
     launched: bot =>
       bot.say("300 ml", expected = 1)
       val deadline = System.nanoTime() + 30.seconds.toNanos
-      def drained: Boolean = strings("SELECT 1 FROM rollup_dirty").isEmpty && strings("SELECT 1 FROM daily_rollups").nonEmpty
+      def drained: Boolean =
+        strings("SELECT 1 FROM rollup_dirty").isEmpty && strings("SELECT 1 FROM daily_rollups").nonEmpty
       while !drained && System.nanoTime() < deadline do Thread.sleep(50)
       assertEquals(strings("SELECT domain FROM rollup_dirty"), Nil, "the worker took the dirty day")
       assertEquals(strings("SELECT domain || ':' || (metrics ->> 'totalMl') FROM daily_rollups"), List("hydration:300"))
@@ -607,8 +647,15 @@ class CaptureLaunchSuite extends PgSuite:
 
     // The restarted process comes up after the claim's lease; the request is late and is not drawn again.
     val restarted = NumberingRasteriser()
-    launchedFrom(firstUpdate = 900L, lastMessageId = 100L, drawingWith = Some(restarted), at = monday.plus(Duration.ofMinutes(10))): bot =>
-      eventually("the text equivalent is sent")(bot.messages.exists(call => bot.body(call).startsWith("[image: Mon 21 Sep.")))
+    launchedFrom(
+      firstUpdate = 900L,
+      lastMessageId = 100L,
+      drawingWith = Some(restarted),
+      at = monday.plus(Duration.ofMinutes(10))
+    ): bot =>
+      eventually("the text equivalent is sent")(
+        bot.messages.exists(call => bot.body(call).startsWith("[image: Mon 21 Sep."))
+      )
       Thread.sleep(500)
       assertEquals(bot.messages.count(call => bot.body(call).startsWith("[image:")), 1, "sent once")
       assertEquals(bot.photos, Nil)

@@ -104,8 +104,9 @@ class ComparisonSuite extends munit.ScalaCheckSuite:
     val result =
       Comparisons.waterGoalAndMood(HydrationStats.byDay(entries, goals), MoodStats.byDay(checkins), window)
     result match
-      case Comparison.Shown(_, first, second, _) => assertEquals((first, second), (GroupMean(8, 4.0), GroupMean(8, 3.0)))
-      case other                                  => fail(s"expected a shown comparison, got $other")
+      case Comparison.Shown(_, first, second, _) =>
+        assertEquals((first, second), (GroupMean(8, 4.0), GroupMean(8, 3.0)))
+      case other => fail(s"expected a shown comparison, got $other")
 
   test("without a goal no day is paired"):
     val dates = window.dates

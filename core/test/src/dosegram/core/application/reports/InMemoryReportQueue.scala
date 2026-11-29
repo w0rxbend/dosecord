@@ -50,7 +50,8 @@ final class InMemoryReportQueue extends ReportQueue:
           (row.status == ReportStatus.Rendering && row.leaseUntil.exists(!_.isAfter(now)))
       )
       .map: row =>
-        val claimed = row.copy(status = ReportStatus.Rendering, attempts = row.attempts + 1, leaseUntil = Some(now.plus(lease)))
+        val claimed =
+          row.copy(status = ReportStatus.Rendering, attempts = row.attempts + 1, leaseUntil = Some(now.plus(lease)))
         rows.put(row.request.id, claimed)
         val r = row.request
         ReportRequest(r.id, r.accountId, r.chat, r.pages, r.createdAt, r.deadlineAt, claimed.attempts)

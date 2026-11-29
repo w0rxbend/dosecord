@@ -39,7 +39,8 @@ class RecordSummaryPdfSuite extends PgSuite:
     val fixture = ExportFixture(dataSource, now, zone).seed()
     val uow = PgUnitOfWork(dataSource, () => now, DataKeys.development)
     val period = DateRange.endingOn(LocalDate.ofInstant(now, zone), 30)
-    val document = uow.transaction(RecordSummaries(RollupService(uow, () => now)).document(_, fixture.account, period, zone, now))
+    val document =
+      uow.transaction(RecordSummaries(RollupService(uow, () => now)).document(_, fixture.account, period, zone, now))
     val renderer = PdfRecordSummaryRenderer.from(Some(RenderSettings("unused", fonts)))
     val pdf = renderer.render(document).fold(reason => fail(reason), identity)
     sys.env.get("DOSEGRAM_PDF_PREVIEW").foreach(file => java.nio.file.Files.write(java.nio.file.Path.of(file), pdf))
@@ -47,10 +48,15 @@ class RecordSummaryPdfSuite extends PgSuite:
     val text =
       try PDFTextStripper().getText(loaded)
       finally loaded.close()
-    List("Record summary", "14 Oct 2026 to 12 Nov 2026", fixture.medicationName, "Taken:", "Medication records",
-      "Recorded entries only. Not medical advice.", "Page 1 of").foreach(expected =>
-      assert(text.contains(expected), s"'$expected' in the PDF")
-    )
+    List(
+      "Record summary",
+      "14 Oct 2026 to 12 Nov 2026",
+      fixture.medicationName,
+      "Taken:",
+      "Medication records",
+      "Recorded entries only. Not medical advice.",
+      "Page 1 of"
+    ).foreach(expected => assert(text.contains(expected), s"'$expected' in the PDF"))
     assert(!text.contains(fixture.account.toString), "no account identifier (VA-DOC-01c)")
     assertEquals(renderer.render(document).map(_.toList), Right(pdf.toList), "equal documents give equal bytes")
 
@@ -66,8 +72,12 @@ class RecordSummaryPdfSuite extends PgSuite:
     uow.transaction: tx =>
       tx.exports.create(NewExportJob(id, account, ExportKind.FullArchive, None, ExportStatus.Queued, now))
       tx.exports.claimQueued()
-      tx.exports.complete(id, ExportFile("x.zip", "application/zip", Array[Byte](5)), now,
-        now.plus(ExportRepository.FileLifetime))
+      tx.exports.complete(
+        id,
+        ExportFile("x.zip", "application/zip", Array[Byte](5)),
+        now,
+        now.plus(ExportRepository.FileLifetime)
+      )
     val store = ExportAssetStore(uow, clock, InMemoryAssetStore(4))
     store.put("card.x", Array[Byte](1))
     assertEquals(store.load(ExportMessages.assetKey(id)).map(_.toList), Some(List[Byte](5)))

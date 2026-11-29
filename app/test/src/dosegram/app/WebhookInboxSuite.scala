@@ -133,7 +133,8 @@ class WebhookInboxSuite extends PgSuite:
     val port = freePort()
     supervised:
       val config = settings(port, miniApp)
-      val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(StatusImages.textOnly, Some(inbox(dataSource)))
+      val adapter =
+        TelegramAssembly.adapter(config, telegram, wire, clock)(StatusImages.textOnly, Some(inbox(dataSource)))
       Launch.start(config, dataSource, Launch.Parts(clock, Map("telegram" -> adapter), fast), log = _ => ())
       awaitListener(port)
       test(Bot(wire, port, adapter))
@@ -205,7 +206,11 @@ class WebhookInboxSuite extends PgSuite:
       eventually("the update is processed")(inboxStatus(updateId) == List("processed"))
       eventually("the reply is sent")(bot.sends.nonEmpty)
       assertEquals(inboundEvents, 1)
-      assertEquals(strings("SELECT 1 FROM inbound_inbox WHERE body IS NOT NULL OR body_enc IS NOT NULL").size, 0, "the body is gone")
+      assertEquals(
+        strings("SELECT 1 FROM inbound_inbox WHERE body IS NOT NULL OR body_enc IS NOT NULL").size,
+        0,
+        "the body is gone"
+      )
 
   test("a wrong or missing secret is 404 and stores nothing, even with a body over the limit"):
     launched(): bot =>
@@ -302,13 +307,14 @@ class WebhookInboxSuite extends PgSuite:
   test("TG-08: killed between the mediator's commit and the inbox mark, the restart changes nothing a second time"):
     val (updateId, body) = text(owner, "/help")
     val adapterOf = AtomicReference(Option.empty[TelegramAdapter])
-    val repliedBefore = launched(inbox = dataSource => KilledAtMark(PgInboundInbox(dataSource, DataKeys.development), adapterOf)): bot =>
-      adapterOf.set(Some(bot.adapter))
-      assertEquals(bot.post(body), 200)
-      eventually("the mediator committed")(inboundEvents == 1)
-      settle()
-      assertEquals(inboxStatus(updateId), List("pending"), "the mark was lost with the process")
-      replies
+    val repliedBefore =
+      launched(inbox = dataSource => KilledAtMark(PgInboundInbox(dataSource, DataKeys.development), adapterOf)): bot =>
+        adapterOf.set(Some(bot.adapter))
+        assertEquals(bot.post(body), 200)
+        eventually("the mediator committed")(inboundEvents == 1)
+        settle()
+        assertEquals(inboxStatus(updateId), List("pending"), "the mark was lost with the process")
+        replies
     launched(lastMessageId = 100L): _ =>
       eventually("the restarted process marks the update")(inboxStatus(updateId) == List("processed"))
       settle()
@@ -335,10 +341,10 @@ private final class KilledAtMark(store: PgInboundInbox, adapter: AtomicReference
     adapter.get().flatMap(_.inboxProcessor).foreach(_.stop())
     throw SQLException("injected: the process died before the mark")
 
-/** A data source whose connections, while `crash` is set, run their statements in a transaction that is rolled back
-  * at its commit or when the connection is returned, and then fail: the process died between the insert and its
-  * commit. The store commits its own short transaction since row-level security (V14), so the commit is the last
-  * point before the insert would be durable.
+/** A data source whose connections, while `crash` is set, run their statements in a transaction that is rolled back at
+  * its commit or when the connection is returned, and then fail: the process died between the insert and its commit.
+  * The store commits its own short transaction since row-level security (V14), so the commit is the last point before
+  * the insert would be durable.
   */
 private object CrashBeforeCommit:
   def apply(dataSource: DataSource, crash: AtomicBoolean): DataSource =

@@ -73,17 +73,41 @@ class SvgEmitterSuite extends munit.ScalaCheckSuite:
     assert(svg.contains("""<g transform="translate(20 0) scale(0.5)">"""), svg)
 
   private val hostileText: Gen[String] =
-    Gen.listOf(
-      Gen.oneOf(
-        Gen.oneOf("<script>", "</svg>", "&amp;", "\"", "'", "<![CDATA[", "]]>", "‮", "⁦", "\u0000", "\ud83d", "🚀", "שלום", "مرحبا", " "),
-        Gen.alphaNumStr,
-        Gen.asciiPrintableStr
+    Gen
+      .listOf(
+        Gen.oneOf(
+          Gen.oneOf(
+            "<script>",
+            "</svg>",
+            "&amp;",
+            "\"",
+            "'",
+            "<![CDATA[",
+            "]]>",
+            "‮",
+            "⁦",
+            "\u0000",
+            "\ud83d",
+            "🚀",
+            "שלום",
+            "مرحبا",
+            " "
+          ),
+          Gen.alphaNumStr,
+          Gen.asciiPrintableStr
+        )
       )
-    ).map(_.mkString)
+      .map(_.mkString)
 
   property("a hostile medication name stays inside the profile and the document still parses (DEP-03)"):
     forAll(hostileText) { name =>
-      val strip = StripData(LocalDate.of(2026, 11, 2), 7, Vector(MedicationRow(name, isAsNeeded = false, Vector.fill(7)(Vector(DoseStatus.TakenOnTime)))))
-      val svgs = MedicationStripCard.render(strip, Samples.context(Theme.Dark, Privacy.Named)).map(card => SvgEmitter.emit(card.scene))
+      val strip = StripData(
+        LocalDate.of(2026, 11, 2),
+        7,
+        Vector(MedicationRow(name, isAsNeeded = false, Vector.fill(7)(Vector(DoseStatus.TakenOnTime))))
+      )
+      val svgs = MedicationStripCard
+        .render(strip, Samples.context(Theme.Dark, Privacy.Named))
+        .map(card => SvgEmitter.emit(card.scene))
       svgs.forall(svg => SvgProfile.violations(svg).isEmpty && parses(svg))
     }

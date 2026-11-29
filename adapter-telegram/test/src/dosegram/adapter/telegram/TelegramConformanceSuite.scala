@@ -16,7 +16,8 @@ final class TelegramFakeVendorServer(rig: TelegramRig, sink: RecordingSink) exte
 
   import TelegramFakeVendorServer.*
 
-  private val webhook = WebhookHandler(WebhookConfig(PathSecret, List(HeaderSecret), WebhookConfig.DefaultMaxBodyBytes), rig.adapter.ingest)
+  private val webhook =
+    WebhookHandler(WebhookConfig(PathSecret, List(HeaderSecret), WebhookConfig.DefaultMaxBodyBytes), rig.adapter.ingest)
   private val updateIds = mutable.Map.empty[String, Long]
   private val chatIds = mutable.Map("dm:owner" -> OwnerChat)
   private val delivered = mutable.ListBuffer.empty[(WireEvent, InboundEvent)]
@@ -53,7 +54,8 @@ final class TelegramFakeVendorServer(rig: TelegramRig, sink: RecordingSink) exte
     event match
       case WireEvent.Message(_, _, text, replyTo) =>
         ujson.Obj("update_id" -> updateId.toDouble, "message" -> message(text, replyTo))
-      case WireEvent.Command(_, _, _, text) => ujson.Obj("update_id" -> updateId.toDouble, "message" -> message(text, None))
+      case WireEvent.Command(_, _, _, text) =>
+        ujson.Obj("update_id" -> updateId.toDouble, "message" -> message(text, None))
       case WireEvent.Callback(_, _, callback, source) =>
         queryCount += 1
         ujson.Obj(

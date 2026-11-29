@@ -58,8 +58,8 @@ class ReminderLoopPgSuite extends PgSuite:
 
   private def occurrencesOf(scheduleId: UUID): List[(UUID, String, Int, Option[Instant])] = withConnection { conn =>
     given Connection = conn
-    given RowMapper[(UUID, String, Int, Option[Instant])] = rs =>
-      (rs.uuid("id"), rs.getString("status"), rs.getInt("epoch"), rs.optInstant("next_action_at"))
+    given RowMapper[(UUID, String, Int, Option[Instant])] =
+      rs => (rs.uuid("id"), rs.getString("status"), rs.getInt("epoch"), rs.optInstant("next_action_at"))
     sql"""SELECT id, status::text AS status, epoch, next_action_at
           FROM dose_occurrences WHERE schedule_id = $scheduleId ORDER BY scheduled_for"""
       .query[(UUID, String, Int, Option[Instant])]()

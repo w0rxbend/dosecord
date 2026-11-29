@@ -6,7 +6,6 @@ import java.util.UUID
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-
 import org.scalacheck.Gen
 import org.scalacheck.Prop.forAll
 

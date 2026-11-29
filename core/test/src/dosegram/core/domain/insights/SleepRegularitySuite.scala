@@ -46,7 +46,10 @@ class SleepRegularitySuite extends munit.FunSuite:
 
   test("a night is a bar from its bedtime to its wake time on the axis that starts at 18:00 the evening before"):
     val view = SleepRegularity.view(List(episode(end, LocalTime.of(23, 30), LocalTime.of(7, 0))), window, None)
-    assertEquals(view.bars.map(bar => (bar.date, bar.fromMinute, bar.toMinute, bar.isNap)), List((end, 330, 780, false)))
+    assertEquals(
+      view.bars.map(bar => (bar.date, bar.fromMinute, bar.toMinute, bar.isNap)),
+      List((end, 330, 780, false))
+    )
     assertEquals(view.nights, 1)
 
   test("the spread of bedtimes is the circular standard deviation, and it crosses midnight without a jump"):
@@ -55,7 +58,8 @@ class SleepRegularitySuite extends munit.FunSuite:
     assertEquals(SleepRegularity.circularMedian(List(23 * 60, 23 * 60 + 30, 60)), 23 * 60 + 30)
 
   test("averages and spreads are withheld below 10 of 14 nights, and a nap is drawn but not counted"):
-    val nine = (0 until 9).map(back => episode(end.minusDays(back.toLong), LocalTime.of(23, 0), LocalTime.of(7, 0))).toList
+    val nine =
+      (0 until 9).map(back => episode(end.minusDays(back.toLong), LocalTime.of(23, 0), LocalTime.of(7, 0))).toList
     val nap = episode(end, LocalTime.of(14, 0), LocalTime.of(14, 30), SleepKind.Nap)
     val few = SleepRegularity.view(nap :: nine, window, Some(450))
     assertEquals((few.nights, few.averageMinutes, few.bedtimeSpreadMinutes, few.typicalBedtime), (9, None, None, None))

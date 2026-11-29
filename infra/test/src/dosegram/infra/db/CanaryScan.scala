@@ -2,8 +2,8 @@ package dosegram.infra.db
 
 import java.sql.Connection
 
-/** The whole-database canary scan of ROADMAP G2.4b: every column of every table of the public schema, read as text
-  * (a byte column searched for the canary's UTF-8 bytes), and returns where a canary was found as `table.column`. A
+/** The whole-database canary scan of ROADMAP G2.4b: every column of every table of the public schema, read as text (a
+  * byte column searched for the canary's UTF-8 bytes), and returns where a canary was found as `table.column`. A
   * `pg_dump` prints a byte column in hex, so a grep of the dump alone would miss plaintext kept in bytes.
   */
 object CanaryScan:

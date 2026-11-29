@@ -50,7 +50,13 @@ class ImportPgSuite extends PgSuite:
   private val ids = IdSource.uuidV7(RandomGenerator.getDefault)
   private lazy val imports = ImportService(clock, ids)
   private val everything =
-    List(ConsentPurpose.Import, ConsentPurpose.Hydration, ConsentPurpose.Mood, ConsentPurpose.Sleep, ConsentPurpose.Nutrition)
+    List(
+      ConsentPurpose.Import,
+      ConsentPurpose.Hydration,
+      ConsentPurpose.Mood,
+      ConsentPurpose.Sleep,
+      ConsentPurpose.Nutrition
+    )
   private val tables = List("hydration_entries", "mood_checkins", "sleep_episodes", "meals")
   private val range = DateRange.between(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-11-30"))
 
@@ -109,8 +115,14 @@ class ImportPgSuite extends PgSuite:
     assertEquals(job.counts.tally(DataDomain.Hydration).imported, ExportFixture.Days)
     assertEquals(job.counts.tally(DataDomain.Sleep).imported, ExportFixture.Days)
     // Imported entries carry their source, the job and the identity hash; the meal words are sealed, not plain.
-    assertEquals(count("SELECT count(*) FROM meals WHERE account_id = ? AND source = 'import' AND import_job_id IS NOT NULL " +
-      "AND external_ref_hmac IS NOT NULL AND description IS NULL", target), ExportFixture.Meals)
+    assertEquals(
+      count(
+        "SELECT count(*) FROM meals WHERE account_id = ? AND source = 'import' AND import_job_id IS NOT NULL " +
+          "AND external_ref_hmac IS NOT NULL AND description IS NULL",
+        target
+      ),
+      ExportFixture.Meals
+    )
     val words = uow.transaction(_.tracking.meals.listLive(target, range)).flatMap(_.text.map(_.value)).distinct
     assertEquals(words, List(source.mealWords))
     val nights = uow.transaction(_.tracking.sleep.liveEpisodes(target, range))
@@ -121,7 +133,9 @@ class ImportPgSuite extends PgSuite:
     val source = ExportFixture(dataSource, now, zone).seed()
     val target = account(everything*)
     val tracking = TransactionalTracking(uow, clock, ids)
-    tracking.water.log(LogWater(target, WaterAmount.ofMillilitres(333).toOption.get, EntryDay.Today, EntrySource.Bot, "own"))
+    tracking.water.log(
+      LogWater(target, WaterAmount.ofMillilitres(333).toOption.get, EntryDay.Today, EntrySource.Bot, "own")
+    )
     val files = exportedCsv(source.account)
     val first = importCsv(target, files)
     val afterFirst = live(target)
@@ -134,8 +148,10 @@ class ImportPgSuite extends PgSuite:
     assertEquals(undone.status, ImportStatus.Undone)
     assertEquals(live(target)(DataDomain.Hydration).size, 1, "the user's own drink stays")
     assertEquals(live(target).values.map(_.size).sum, 1)
-    assertEquals(count("SELECT count(*) FROM hydration_entries WHERE account_id = ? AND void_reason = 'deleted'", target),
-      ExportFixture.Days)
+    assertEquals(
+      count("SELECT count(*) FROM hydration_entries WHERE account_id = ? AND void_reason = 'deleted'", target),
+      ExportFixture.Days
+    )
     assertEquals(live(source.account).values.map(_.size).sum, afterFirst.values.map(_.size).sum - 1)
     assertEquals(uow.transaction(imports.remove(_, target, first.id)), Left(ImportRefusal.AlreadyClosed))
     // After the undo the same records can be imported again.
@@ -145,11 +161,20 @@ class ImportPgSuite extends PgSuite:
 
   test("the import consent gates the import, and a record of a domain without its consent is counted, not stored"):
     val without = account(ConsentPurpose.Hydration)
-    assertEquals(uow.transaction(imports.start(_, without, ImportSource.DosegramCsv)), Left(ImportRefusal.ConsentMissing))
+    assertEquals(
+      uow.transaction(imports.start(_, without, ImportSource.DosegramCsv)),
+      Left(ImportRefusal.ConsentMissing)
+    )
     val partial = account(ConsentPurpose.Import, ConsentPurpose.Hydration)
     val job = run(imports.start(_, partial, ImportSource.DosegramCsv))
-    val preview = run(imports.addBatch(_, partial, job.id, ImportBatch.CsvRows(
-      "occurred_at,valence\n2026-11-10T20:00:00Z,4\n2026-11-11T20:00:00Z,3\n", firstLine = 2)))
+    val preview = run(
+      imports.addBatch(
+        _,
+        partial,
+        job.id,
+        ImportBatch.CsvRows("occurred_at,valence\n2026-11-10T20:00:00Z,4\n2026-11-11T20:00:00Z,3\n", firstLine = 2)
+      )
+    )
     assertEquals(preview.counts.withoutConsent, 2)
     assertEquals(preview.counts.staged, 0)
     assertEquals(
@@ -167,14 +192,24 @@ class ImportPgSuite extends PgSuite:
     val target = account(ConsentPurpose.Import, ConsentPurpose.Hydration, ConsentPurpose.Sleep)
     val tracking = TransactionalTracking(uow, clock, ids)
     val ownWake = Instant.parse("2026-11-10T05:00:00Z")
-    tracking.uow.transaction(tracking.sleepService.enter(_, EnterSleep(SleepInput(target, EntrySource.Bot, "own-night"),
-      SleepKind.Main, ownWake.minus(Duration.ofHours(8)), ownWake)))
+    tracking.uow.transaction(
+      tracking.sleepService.enter(
+        _,
+        EnterSleep(
+          SleepInput(target, EntrySource.Bot, "own-night"),
+          SleepKind.Main,
+          ownWake.minus(Duration.ofHours(8)),
+          ownWake
+        )
+      )
+    )
     val batch = ImportBatch.DeviceRecords(
       List(
         DeviceRecord.Water(Instant.parse("2026-11-10T07:00:00Z"), 250),
         DeviceRecord.Water(Instant.parse("2026-11-10T07:00:00Z"), 250),
         DeviceRecord.Water(Instant.parse("2026-11-10T09:00:00Z"), 9000),
-        DeviceRecord.Sleep(Instant.parse("2026-11-09T21:10:00Z"), Instant.parse("2026-11-10T04:50:00Z"), SleepKind.Main),
+        DeviceRecord
+          .Sleep(Instant.parse("2026-11-09T21:10:00Z"), Instant.parse("2026-11-10T04:50:00Z"), SleepKind.Main),
         DeviceRecord.Sleep(Instant.parse("2026-11-10T12:00:00Z"), Instant.parse("2026-11-10T12:30:00Z"), SleepKind.Nap),
         DeviceRecord.Sleep(Instant.parse("2026-11-10T21:00:00Z"), Instant.parse("2026-11-11T05:00:00Z"), SleepKind.Main)
       ),
@@ -193,8 +228,10 @@ class ImportPgSuite extends PgSuite:
     val committed = run(imports.commit(_, target, job.id))
     assertEquals(committed.counts.tally(DataDomain.Sleep).imported, 2)
     val nights = uow.transaction(_.tracking.sleep.liveEpisodes(target, range))
-    assertEquals(nights.map(_.tier.number).sorted, List(SleepTier.Explicit.number, SleepTier.Sensor.number,
-      SleepTier.Sensor.number))
+    assertEquals(
+      nights.map(_.tier.number).sorted,
+      List(SleepTier.Explicit.number, SleepTier.Sensor.number, SleepTier.Sensor.number)
+    )
     assertEquals(nights.count(_.source == EntrySource.Bot), 1, "the user's own night is unchanged")
 
     val again = run(imports.start(_, target, ImportSource.AppleHealth))
@@ -206,8 +243,17 @@ class ImportPgSuite extends PgSuite:
   test("staged records are sealed; cancel and the sweep empty the staging; commit and undo write audit rows"):
     val target = account(everything*)
     val job = run(imports.start(_, target, ImportSource.DosegramCsv))
-    run(imports.addBatch(_, target, job.id, ImportBatch.CsvRows(
-      "occurred_at,meal_type,description\n2026-11-10T10:00:00Z,lunch,canary-import-words\n", firstLine = 2)))
+    run(
+      imports.addBatch(
+        _,
+        target,
+        job.id,
+        ImportBatch.CsvRows(
+          "occurred_at,meal_type,description\n2026-11-10T10:00:00Z,lunch,canary-import-words\n",
+          firstLine = 2
+        )
+      )
+    )
     assertEquals(staging(target), 1)
     val payload = withConnection: conn =>
       given Connection = conn
@@ -218,7 +264,14 @@ class ImportPgSuite extends PgSuite:
     assertEquals(staging(target), 0, "a cancel empties the staging")
 
     val abandoned = run(imports.start(_, target, ImportSource.DosegramCsv))
-    run(imports.addBatch(_, target, abandoned.id, ImportBatch.CsvRows("occurred_at,amount_ml\n2026-11-10T10:00:00Z,200\n", 2)))
+    run(
+      imports.addBatch(
+        _,
+        target,
+        abandoned.id,
+        ImportBatch.CsvRows("occurred_at,amount_ml\n2026-11-10T10:00:00Z,200\n", 2)
+      )
+    )
     clock.advance(Duration.ofHours(25))
     try
       assert(uow.transaction(imports.sweep) >= 1)
@@ -237,6 +290,8 @@ class ImportPgSuite extends PgSuite:
             ORDER BY occurred_at, id""".query[(String, String)]()
     assertEquals(audit.map(_._1), List("data.import.committed", "data.import.undone"))
     assert(audit.forall(!_._2.contains("canary")))
-    assertEquals(uow.transaction(imports.recent(_, target)).map(_.status).toSet,
-      Set(ImportStatus.Undone, ImportStatus.Cancelled))
+    assertEquals(
+      uow.transaction(imports.recent(_, target)).map(_.status).toSet,
+      Set(ImportStatus.Undone, ImportStatus.Cancelled)
+    )
 end ImportPgSuite

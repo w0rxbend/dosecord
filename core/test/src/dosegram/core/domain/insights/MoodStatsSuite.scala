@@ -8,8 +8,8 @@ import org.scalacheck.Prop.forAll
 import java.time.Instant
 import java.time.LocalDate
 
-/** VISUALS_AND_ANALYTICS section 7.6 (VA-ME-51) and PRODUCT_SPEC R-MOO-5: daily mean, period average over check-in days,
-  * distribution, range, variability and the energy figures.
+/** VISUALS_AND_ANALYTICS section 7.6 (VA-ME-51) and PRODUCT_SPEC R-MOO-5: daily mean, period average over check-in
+  * days, distribution, range, variability and the energy figures.
   */
 class MoodStatsSuite extends munit.ScalaCheckSuite:
 

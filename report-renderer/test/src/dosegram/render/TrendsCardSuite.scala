@@ -37,7 +37,8 @@ class TrendsCardSuite extends munit.FunSuite:
     Vector.tabulate(30)(day => Option.when(day % 3 != 0)(1000.0 + day * 20)),
     TrendScale.FromZero
   )
-  private val mood = TrendRow(Domain.Mood, "12 check-ins", Vector.tabulate(30)(day => Some(1.0 + day % 5)), TrendScale.Levels)
+  private val mood =
+    TrendRow(Domain.Mood, "12 check-ins", Vector.tabulate(30)(day => Some(1.0 + day % 5)), TrendScale.Levels)
 
   private def roles(nodes: Vector[Node]): Vector[String] =
     Node.flatten(nodes).collect { case Node.Mark(meta, _) => meta.role }
@@ -66,9 +67,14 @@ class TrendsCardSuite extends munit.FunSuite:
     assert(discreet.hasSpoiler)
 
   test("up to three rows fit the square; five rows take the portrait"):
-    val three = TrendsCard.render(data(water, mood, water.copy(domain = Domain.Sleep)), Samples.context(Theme.Dark, Privacy.Aggregate))
+    val three = TrendsCard.render(
+      data(water, mood, water.copy(domain = Domain.Sleep)),
+      Samples.context(Theme.Dark, Privacy.Aggregate)
+    )
     assertEquals(three.scene.size, CardFrame.Square)
-    val rows = Vector(Domain.Medication, Domain.Water, Domain.Mood, Domain.Sleep, Domain.Food).map(domain => water.copy(domain = domain))
+    val rows = Vector(Domain.Medication, Domain.Water, Domain.Mood, Domain.Sleep, Domain.Food).map(domain =>
+      water.copy(domain = domain)
+    )
     val five = TrendsCard.render(data(rows*), Samples.context(Theme.Dark, Privacy.Aggregate))
     assertEquals(five.scene.size, CardFrame.Portrait)
 
@@ -91,13 +97,18 @@ class TrendsCardSuite extends munit.FunSuite:
       card <- fixture.render(Samples.context(Theme.Dark, Privacy.Aggregate, copy))
     do
       val footer = card.scene.size.height - CardFrame.MarginPx
-      val lowest = Node.flatten(card.scene.nodes).collect {
-        case Node.Text(content, anchor, _, _, _, _) if content != copy.footer => anchor.y
-      }.max
+      val lowest = Node
+        .flatten(card.scene.nodes)
+        .collect {
+          case Node.Text(content, anchor, _, _, _, _) if content != copy.footer => anchor.y
+        }
+        .max
       assert(lowest <= footer - 64, s"${fixture.name} ${copy.trendsTitle}: a line at $lowest reaches the footer")
 
   test("the Ukrainian catalogue draws every fixed word of the card in Ukrainian (ROADMAP G2.22)"):
-    val words = texts(TrendsCard.render(data(water), Samples.context(Theme.Light, Privacy.Aggregate, UkrainianImageCopy)).scene.nodes)
+    val words = texts(
+      TrendsCard.render(data(water), Samples.context(Theme.Light, Privacy.Aggregate, UkrainianImageCopy)).scene.nodes
+    )
     assert(words.contains(UkrainianImageCopy.trendsTitle), words.toString)
     assert(words.contains(UkrainianImageCopy.trendsScaleNote), words.toString)
     List("Trends", "by day", "Each row", "No record").foreach: english =>

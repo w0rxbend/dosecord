@@ -47,24 +47,38 @@ final class TrendsAgreementSuite extends PgSuite:
     val clock = MutableClock(start)
     val uow = PgUnitOfWork(dataSource, clock, DataKeys.development)
     val tracking = TrackingServices.over(uow, clock)
-    val insights = Insights(uow, TrackingUseCases(tracking.stats, tracking.hydration, tracking.mood, tracking.sleep, tracking.nutrition))
+    val insights = Insights(
+      uow,
+      TrackingUseCases(tracking.stats, tracking.hydration, tracking.mood, tracking.sleep, tracking.nutrition)
+    )
     val account: UUID = fixtures.account("Europe/Kyiv")
-    fixtures.grant(account, ConsentPurpose.Hydration, ConsentPurpose.Mood, ConsentPurpose.Nutrition, ConsentPurpose.ImagesInChat)
+    fixtures.grant(
+      account,
+      ConsentPurpose.Hydration,
+      ConsentPurpose.Mood,
+      ConsentPurpose.Nutrition,
+      ConsentPurpose.ImagesInChat
+    )
 
     /** Twelve days of water, mood and lunch, and older water in the previous 30 days, written on their own days. */
     def record(): Unit =
       (0 until 12).foreach: back =>
         on(back): tx =>
           val amount = WaterAmount.ofMillilitres(1500 + 20 * back).toOption.get
-          assert(tracking.hydration.log(tx, LogWater(account, amount, EntryDay.Today, EntrySource.Bot, s"w$back")).isRight)
-          val checkIn = CheckIn(account, Valence.of(3 + back % 3).get, None, Nil, EntryDay.Today, EntrySource.Bot, s"m$back")
+          assert(
+            tracking.hydration.log(tx, LogWater(account, amount, EntryDay.Today, EntrySource.Bot, s"w$back")).isRight
+          )
+          val checkIn =
+            CheckIn(account, Valence.of(3 + back % 3).get, None, Nil, EntryDay.Today, EntrySource.Bot, s"m$back")
           assert(tracking.mood.checkIn(tx, checkIn).isRight)
           val meal = LogMeal(account, MealInput(MealType.Lunch, None, None), EntrySource.Bot, s"f$back")
           assert(tracking.nutrition.log(tx, meal).isRight)
       (40 until 44).foreach: back =>
         on(back): tx =>
           val amount = WaterAmount.ofMillilitres(1000).toOption.get
-          assert(tracking.hydration.log(tx, LogWater(account, amount, EntryDay.Today, EntrySource.Bot, s"p$back")).isRight)
+          assert(
+            tracking.hydration.log(tx, LogWater(account, amount, EntryDay.Today, EntrySource.Bot, s"p$back")).isRight
+          )
 
     private def on(daysAgo: Int)(write: dosegram.core.ports.Tx => Unit): Unit =
       clock.at = start.minus(Duration.ofDays(daysAgo.toLong))
@@ -94,14 +108,16 @@ final class TrendsAgreementSuite extends PgSuite:
       val page = cards.trends(view.card.get, look).get
       val onCard = drawn(page)
       assertEquals(blocks.map(_.title), domains.map(TrendCopy.title))
-      domains.zip(blocks).foreach: (domain, block) =>
-        val label = s"$period $lang $domain"
-        assert(block.lines.nonEmpty, label)
-        assert(chat.contains(TrendCopy.domainLine(domain, block.lines)), s"$label: chat $chat, app ${block.lines}")
-        assert(chat.contains(block.comparison.get), s"$label: chat $chat, app ${block.comparison}")
-        assert(onCard.contains(block.lines.head), s"$label: card $onCard, app ${block.lines.head}")
-        assert(onCard.contains(TrendCopy.title(domain)), s"$label: card $onCard")
-        assert(page.altText.contains(TrendCopy.cardSentence(domain, block.lines.head, block.comparison.get)), label)
+      domains
+        .zip(blocks)
+        .foreach: (domain, block) =>
+          val label = s"$period $lang $domain"
+          assert(block.lines.nonEmpty, label)
+          assert(chat.contains(TrendCopy.domainLine(domain, block.lines)), s"$label: chat $chat, app ${block.lines}")
+          assert(chat.contains(block.comparison.get), s"$label: chat $chat, app ${block.comparison}")
+          assert(onCard.contains(block.lines.head), s"$label: card $onCard, app ${block.lines.head}")
+          assert(onCard.contains(TrendCopy.title(domain)), s"$label: card $onCard")
+          assert(page.altText.contains(TrendCopy.cardSentence(domain, block.lines.head, block.comparison.get)), label)
       view.weekCounts.foreach(line => assertEquals(chat.last, line))
 
   test("water, mood and food read the same in the chat, on the card and in the Mini App, over 30 and 90 days"):

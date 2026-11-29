@@ -20,14 +20,29 @@ class MealNudgeSuite extends munit.FunSuite:
 
   private def entry(mealType: MealType, voided: Boolean = false): MealEntry =
     val at = Instant.parse("2026-11-16T05:40:00Z")
-    MealEntry(UUID.randomUUID(), UUID.randomUUID(), at, date, zone, mealType, None, EntrySource.Bot, None, None, at,
-      Option.when(voided)(at))
+    MealEntry(
+      UUID.randomUUID(),
+      UUID.randomUUID(),
+      at,
+      date,
+      zone,
+      mealType,
+      None,
+      EntrySource.Bot,
+      None,
+      None,
+      at,
+      Option.when(voided)(at)
+    )
 
   test("each slot of the meal-anchor preset names its meal; a moved anchor moves its slot"):
     val profile = DayProfile.Default.copy(lunch = java.time.LocalTime.of(12, 15))
     val slots = NudgeSlots.on(PromptPresets.MealAnchors.plan, profile, date, zone, seed = 1)
     assertEquals(slots.map(_.slotKey), List("0800", "1215", "1900"))
-    assertEquals(slots.map(MealNudge.mealOf(profile, _)), List(Some(MealType.Breakfast), Some(MealType.Lunch), Some(MealType.Dinner)))
+    assertEquals(
+      slots.map(MealNudge.mealOf(profile, _)),
+      List(Some(MealType.Breakfast), Some(MealType.Lunch), Some(MealType.Dinner))
+    )
 
   test("only a live entry of the slot's own meal answers it; a snack or another meal does not"):
     assert(MealNudge.isLogged(Some(MealType.Lunch), List(entry(MealType.Lunch))))

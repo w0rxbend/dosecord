@@ -52,7 +52,9 @@ class CaptureTransactionPgSuite extends PgSuite:
             VALUES ($identityId, $accountId, 'fake', $user, ${s"chat-$user"}, $t0)""".execute()
       sql"""INSERT INTO delivery_channels (id, account_id, platform_identity_id, role, priority, state, updated_at)
             VALUES (${UUID.randomUUID()}, $accountId, $identityId, 'primary', 0, 'healthy', $t0)""".execute()
-    PgUnitOfWork(dataSource, clock, DataKeys.development).transaction(_.consents.grant(accountId, ConsentPurpose.Hydration, notice, ConsentTaps(t0, t0)))
+    PgUnitOfWork(dataSource, clock, DataKeys.development).transaction(
+      _.consents.grant(accountId, ConsentPurpose.Hydration, notice, ConsentTaps(t0, t0))
+    )
     accountId
 
   private def count(table: String, account: UUID): Int =

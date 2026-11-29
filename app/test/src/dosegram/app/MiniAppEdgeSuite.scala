@@ -78,7 +78,9 @@ final class MiniAppEdgeSuite extends PgSuite:
     )
 
   private def enabled(staticDir: Option[Path] = Some(dist)): Settings =
-    settings(Some(MiniAppSettings(staticDir.map(_.toString), botId = None, initDataPublicKey = None, hmacFallback = true)))
+    settings(
+      Some(MiniAppSettings(staticDir.map(_.toString), botId = None, initDataPublicKey = None, hmacFallback = true))
+    )
 
   /** Starts the application of [[Launch.start]] with these settings and runs `test` against it. */
   private def launched[A](settings: Settings, log: String => Unit = _ => ())(test: => A): A =
@@ -220,7 +222,12 @@ final class MiniAppEdgeSuite extends PgSuite:
     val on = shared
     locally:
       assertEquals(call(on.httpPort, "/app/assets/index-a1b2c3d4.js.map").statusCode(), 404)
-      List("/app/../secret.txt", "/app/%2e%2e/secret.txt", "/app/assets/..%2f..%2fsecret.txt", "/app/assets/%2e%2e/%2e%2e/secret.txt")
+      List(
+        "/app/../secret.txt",
+        "/app/%2e%2e/secret.txt",
+        "/app/assets/..%2f..%2fsecret.txt",
+        "/app/assets/%2e%2e/%2e%2e/secret.txt"
+      )
         .foreach: path =>
           val answer = call(on.httpPort, path)
           assert(!answer.body().contains("outside-the-app"), s"$path served a file outside the application")
@@ -296,7 +303,9 @@ final class MiniAppEdgeSuite extends PgSuite:
   // The consent read runs inside a route's body; the language read runs before it, around every route of a session.
   List("consent_state" -> "the route's own body", "users" -> "the language lookup before the route").foreach {
     (table, where) =>
-      test(s"a request abandoned while it waits in $where frees its connection, logs no failure, and the pool serves on"):
+      test(
+        s"a request abandoned while it waits in $where frees its connection, logs no failure, and the pool serves on"
+      ):
         val lines = java.util.concurrent.ConcurrentLinkedQueue[String]()
         val on = enabled(staticDir = None)
         launched(on, line => { lines.add(line); () }):

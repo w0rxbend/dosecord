@@ -58,7 +58,10 @@ class OpsHealthSuite extends PgSuite:
     val probes = PgOpsHealth(dataSource)
     assertEquals(
       Readiness.check(probes, () => t0),
-      Readiness.Report(true, """{"status":"ready","database":"up","outbox_pending":0,"outbox_oldest_pending_seconds":0}""")
+      Readiness.Report(
+        true,
+        """{"status":"ready","database":"up","outbox_pending":0,"outbox_oldest_pending_seconds":0}"""
+      )
     )
     outboxRow("queued", t0.minusSeconds(90))
     outboxRow("failed_retry", t0.minusSeconds(30))
@@ -66,7 +69,10 @@ class OpsHealthSuite extends PgSuite:
     outboxRow("sent", t0.minusSeconds(3600))
     assertEquals(
       Readiness.check(probes, () => t0),
-      Readiness.Report(true, """{"status":"ready","database":"up","outbox_pending":2,"outbox_oldest_pending_seconds":90}""")
+      Readiness.Report(
+        true,
+        """{"status":"ready","database":"up","outbox_pending":2,"outbox_oldest_pending_seconds":90}"""
+      )
     )
 
   test("not ready once the oldest due row is older than five minutes"):
@@ -93,7 +99,9 @@ class OpsHealthSuite extends PgSuite:
     OwnerAlerts(PgOpsHealth(dataSource), adapter, ChatRef("telegram", "7001"), clock, line => logged.append(line))
 
   private def sentTexts(adapter: FakeAdapter): List[(String, String, Boolean)] =
-    adapter.ops.collect { case VendorOp.Send(chat, message, _, _) => (chat.chatId, message.chunks.mkString, message.silent) }
+    adapter.ops.collect { case VendorOp.Send(chat, message, _, _) =>
+      (chat.chatId, message.chunks.mkString, message.silent)
+    }
 
   test("a dead row and a quarantined update after the start each send one silent alert to the owner's chat"):
     val clock = Clock(t0)

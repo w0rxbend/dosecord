@@ -12,7 +12,7 @@ class ShutdownSuite extends munit.FunSuite:
   override val munitTimeout = scala.concurrent.duration.Duration(60, "s")
 
   test("Drain stops inbound, then claiming, then waits for in-flight"):
-    val order    = ArrayBuffer.empty[String]
+    val order = ArrayBuffer.empty[String]
     val inFlight = InFlightRegistry()
     inFlight.begin()
     val worker = new Thread(() => { Thread.sleep(300); inFlight.end(); order += "work done"; () })
@@ -58,7 +58,7 @@ class ShutdownSuite extends munit.FunSuite:
 
     val sigtermAt = System.nanoTime()
     process.destroy() // SIGTERM on Linux
-    val exited  = process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)
+    val exited = process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)
     val elapsed = (System.nanoTime() - sigtermAt) / 1_000_000_000.0
 
     assert(exited, s"child did not exit within 20 s of SIGTERM; output:\n${output()}")
