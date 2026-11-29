@@ -35,7 +35,10 @@ class MedicationPresetsSuite extends munit.FunSuite:
     assertEquals(times(MedicationPresets.Evening), List(LocalTime.of(19, 0)))
     assertEquals(times(MedicationPresets.TwiceDaily), List(LocalTime.of(7, 0), LocalTime.of(23, 0)))
     assertEquals(times(MedicationPresets.WithMeals), List(LocalTime.of(8, 0), LocalTime.of(13, 0), LocalTime.of(19, 0)))
-    assertEquals(times(MedicationPresets.Every8Hours), List(LocalTime.of(7, 0), LocalTime.of(15, 0), LocalTime.of(23, 0)))
+    assertEquals(
+      times(MedicationPresets.Every8Hours),
+      List(LocalTime.of(7, 0), LocalTime.of(15, 0), LocalTime.of(23, 0))
+    )
     assertEquals(times(MedicationPresets.Every12Hours), List(LocalTime.of(7, 0), LocalTime.of(19, 0)))
 
   test("a later wake time moves the presets that use it"):
@@ -52,19 +55,37 @@ class MedicationPresetsSuite extends munit.FunSuite:
     )
     assert(weekdays.forall(_.atZone(zone).getDayOfWeek.getValue <= 5))
     val thursday = MedicationPresetParams(weekday = Weekday.Thu, time = Some(LocalTime.of(10, 0)))
-    val weekly = MedicationPresets.preview(MedicationPresets.rule(MedicationPresets.Weekly, profile, thursday, today), zone, now, 3)
+    val weekly = MedicationPresets.preview(
+      MedicationPresets.rule(MedicationPresets.Weekly, profile, thursday, today),
+      zone,
+      now,
+      3
+    )
     // The review shows the first three reminders (PRODUCT_SPEC R-SCH-5), however far apart they are.
-    assertEquals(weekly.map(_.atZone(zone).toLocalDate), List(19, 26).map(LocalDate.of(2026, 11, _)) :+ LocalDate.of(2026, 12, 3))
+    assertEquals(
+      weekly.map(_.atZone(zone).toLocalDate),
+      List(19, 26).map(LocalDate.of(2026, 11, _)) :+ LocalDate.of(2026, 12, 3)
+    )
     assertEquals(weekly.head.atZone(zone).toLocalTime, LocalTime.of(10, 0))
 
   test("as needed has no reminder; every other day and cycles are anchored on today"):
-    assertEquals(MedicationPresets.preview(MedicationPresets.rule(MedicationPresets.AsNeeded, profile, params, today), zone, now, 5), Nil)
     assertEquals(
-      MedicationPresets.rule(MedicationPresets.CycleOnOff, profile, MedicationPresetParams(onDays = 21, offDays = 7), today),
+      MedicationPresets
+        .preview(MedicationPresets.rule(MedicationPresets.AsNeeded, profile, params, today), zone, now, 5),
+      Nil
+    )
+    assertEquals(
+      MedicationPresets
+        .rule(MedicationPresets.CycleOnOff, profile, MedicationPresetParams(onDays = 21, offDays = 7), today),
       Rule.Cycle(21, 7, List(dosegram.contracts.HhMm.unsafe("07:00")), today)
     )
     val everyOther =
-      MedicationPresets.preview(MedicationPresets.rule(MedicationPresets.EveryOtherDay, profile, params, today), zone, now, 3)
+      MedicationPresets.preview(
+        MedicationPresets.rule(MedicationPresets.EveryOtherDay, profile, params, today),
+        zone,
+        now,
+        3
+      )
     assertEquals(everyOther.map(_.atZone(zone).toLocalDate), List(16, 18, 20).map(LocalDate.of(2026, 11, _)))
     MedicationPresets.all.foreach(preset => assert(PromptCopy.presetName(preset.id) != preset.id, preset.id))
 

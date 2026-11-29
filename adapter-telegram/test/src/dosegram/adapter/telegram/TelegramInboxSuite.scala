@@ -52,7 +52,8 @@ class TelegramInboxSuite extends munit.FunSuite:
   private def receive(rig: TelegramRig, fixture: String): Boolean =
     rig.adapter.receive(TelegramRig.decoded(BotApiFixtures.update(fixture)))
 
-  private def pass(rig: TelegramRig): Int = rig.adapter.inboxProcessor.getOrElse(fail("no inbox processor")).processOnce()
+  private def pass(rig: TelegramRig): Int =
+    rig.adapter.inboxProcessor.getOrElse(fail("no inbox processor")).processOnce()
 
   test("an update is stored before receipt answers true, and reaches the mediator only when processed"):
     val (rig, inbox) = withInbox()

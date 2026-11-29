@@ -57,8 +57,8 @@ final case class Reply(status: Int, headers: Map[String, List[String]], body: St
   def code: String = json("code").str
   def fieldErrors: List[(String, String)] = json("errors").arr.toList.map(e => e("field").str -> e("code").str)
 
-  /** The body without the random request id of a problem document, for a check that a value is absent: a request id
-    * can contain any digits.
+  /** The body without the random request id of a problem document, for a check that a value is absent: a request id can
+    * contain any digits.
     */
   def bodyWithoutRequestId: String = body.replaceAll("\"requestId\":\"[^\"]*\"", "")
 
@@ -139,8 +139,8 @@ trait ApiSuite extends PgSuite:
 
   protected def sweep(): Int = module.sweep()
 
-  /** Moves the clock to 05:00 UTC of the next day: a suite shares one clock, and a test about a day's doses needs
-    * the morning slots still ahead.
+  /** Moves the clock to 05:00 UTC of the next day: a suite shares one clock, and a test about a day's doses needs the
+    * morning slots still ahead.
     */
   protected def startNewDay(): Unit =
     clock.at = clock.now().atZone(ZoneOffset.UTC).toLocalDate.plusDays(1).atTime(5, 0).toInstant(ZoneOffset.UTC)
@@ -238,7 +238,9 @@ object ApiSuite:
   val BotToken = "7000000001:AAFakeTokenForTestsOnly_0123456789abcde"
 
   /** The signing key of the buttons the export routes put into the chat. */
-  val Codec: CallbackCodec = CallbackCodec(CallbackKeys(CallbackKey(1, Array.tabulate[Byte](16)(i => (i + 3).toByte)), None))
+  val Codec: CallbackCodec = CallbackCodec(
+    CallbackKeys(CallbackKey(1, Array.tabulate[Byte](16)(i => (i + 3).toByte)), None)
+  )
 
   /** A stand-in for the renderer's asset, which the composition root converts: the route only serves it. */
   val BlobStates: MoodBlobStates = MoodBlobStates(
@@ -265,6 +267,14 @@ object ApiSuite:
     override def sleep(view: SleepRegularityFigures, look: CardLook): Option[CardPage] = None
     override def food(view: FoodCardView, look: CardLook): Option[CardPage] = None
     override def share(view: ShareCardView, look: CardLook): Option[CardPage] =
-      Some(CardPage("share", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>", ShareFacts.label(view), "card.png", hasSpoiler = false))
+      Some(
+        CardPage(
+          "share",
+          "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+          ShareFacts.label(view),
+          "card.png",
+          hasSpoiler = false
+        )
+      )
 
   final case class TelegramAccount(accountId: UUID, telegramUserId: Long)

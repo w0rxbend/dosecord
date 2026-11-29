@@ -21,16 +21,16 @@ import scala.language.implicitConversions
 import org.scalacheck.Gen
 import org.scalacheck.Prop.forAll
 
-/** DESIGN.md section 7.5's restated loop-equivalence property, on Testcontainers Postgres 18 (ROADMAP M1.8
-  * acceptance): for every row, the final status under continuous ticking equals the status under one jump, except
-  * that `missed` with no delivery evidence becomes `unknown`; the count of `reminder_sent` actions under the jump is
-  * <= the count under ticking; outbox contents are compared only by the set of occurrence ids covered. The ticking
-  * scenario optionally marks the occurrence's outbox rows sent after every tick, simulating a healthy dispatcher.
+/** DESIGN.md section 7.5's restated loop-equivalence property, on Testcontainers Postgres 18 (ROADMAP M1.8 acceptance):
+  * for every row, the final status under continuous ticking equals the status under one jump, except that `missed` with
+  * no delivery evidence becomes `unknown`; the count of `reminder_sent` actions under the jump is <= the count under
+  * ticking; outbox contents are compared only by the set of occurrence ids covered. The ticking scenario optionally
+  * marks the occurrence's outbox rows sent after every tick, simulating a healthy dispatcher.
   */
 class LoopEquivalencePgSuite extends PgSuite, munit.ScalaCheckSuite:
 
   private val monday = Instant.parse("2026-09-21T08:00:00Z") // a Monday
-  private val due = monday.plus(Duration.ofHours(1))         // today's 09:00 slot
+  private val due = monday.plus(Duration.ofHours(1)) // today's 09:00 slot
   private val utc = ZoneId.of("UTC")
 
   override def scalaCheckTestParameters: org.scalacheck.Test.Parameters =
@@ -104,13 +104,15 @@ class LoopEquivalencePgSuite extends PgSuite, munit.ScalaCheckSuite:
           .getOrElse(0)
       val direct =
         sql"SELECT occurrence_id FROM outbox_messages WHERE occurrence_id IS NOT NULL".query[UUID]().toSet
-      val folded = OutboxPayloads.open(
-        sql"SELECT id, account_id, payload, payload_enc FROM outbox_messages WHERE kind = 'digest'"
-      ).flatMap { payload =>
-        LoopDispatch.fromJson(payload) match
-          case d: LoopDispatch.Digest => d.items.map(_.occurrenceId)
-          case _                      => Nil
-      }
+      val folded = OutboxPayloads
+        .open(
+          sql"SELECT id, account_id, payload, payload_enc FROM outbox_messages WHERE kind = 'digest'"
+        )
+        .flatMap { payload =>
+          LoopDispatch.fromJson(payload) match
+            case d: LoopDispatch.Digest => d.items.map(_.occurrenceId)
+            case _                      => Nil
+        }
       // DESIGN.md section 7.5 compares outbox contents only by the set of occurrence ids covered; each scenario
       // seeds one occurrence, so the set comparison reduces to "both covered it, or neither did".
       Outcome(status, sent, (direct ++ folded).contains(occurrenceId))
@@ -119,9 +121,9 @@ class LoopEquivalencePgSuite extends PgSuite, munit.ScalaCheckSuite:
   private val genPolicy: Gen[ReminderPolicy] =
     for
       initialOffset <- Gen.oneOf(0, 5)
-      repeatEvery   <- Gen.oneOf(5, 10, 15)
-      maxReminders  <- Gen.oneOf(1, 2, 3)
-      missAfter     <- Gen.oneOf(30, 60, 120)
+      repeatEvery <- Gen.oneOf(5, 10, 15)
+      maxReminders <- Gen.oneOf(1, 2, 3)
+      missAfter <- Gen.oneOf(30, 60, 120)
     yield ReminderPolicy.Default.copy(
       initialOffsetMinutes = initialOffset,
       repeatEveryMinutes = repeatEvery,
@@ -131,8 +133,8 @@ class LoopEquivalencePgSuite extends PgSuite, munit.ScalaCheckSuite:
 
   property("loop equivalence on Postgres: one jump equals continuous ticking, modulo the unknown exception"):
     val gen = for
-      policy  <- genPolicy
-      jump    <- Gen.choose(30, 180)
+      policy <- genPolicy
+      jump <- Gen.choose(30, 180)
       deliver <- Gen.oneOf(true, false)
     yield (policy, jump, deliver)
     forAll(gen) { (policy, jump, deliver) =>

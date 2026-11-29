@@ -138,8 +138,14 @@ class StatsQueryServiceSuite extends munit.ScalaCheckSuite:
   test("a dose outside the window is not counted"):
     val rig = Rig()
     rig.dose(9, OccurrenceStatus.Taken)
-    assertEquals(rig.stats.medication(rig.tx, account, StatsPeriod.Last7Days).toOption.get.period.total.buckets.isEmpty, true)
-    assertEquals(rig.stats.medication(rig.tx, account, StatsPeriod.Last30Days).toOption.get.period.total.buckets.takenOnTime, 1)
+    assertEquals(
+      rig.stats.medication(rig.tx, account, StatsPeriod.Last7Days).toOption.get.period.total.buckets.isEmpty,
+      true
+    )
+    assertEquals(
+      rig.stats.medication(rig.tx, account, StatsPeriod.Last30Days).toOption.get.period.total.buckets.takenOnTime,
+      1
+    )
 
   test("water and mood print their figures with coverage from the minimum on, and the data gate below it"):
     val rig = Rig()
@@ -217,7 +223,10 @@ class StatsQueryServiceSuite extends munit.ScalaCheckSuite:
     rig.drink(500, "w1")
     rig.feel(3, "m1")
     consent.withdraw(account, ConsentPurpose.Mood)
-    assertEquals(rig.stats.mood(rig.tx, account, StatsPeriod.Last7Days), Left(StatsRefusal.ConsentMissing(ConsentPurpose.Mood)))
+    assertEquals(
+      rig.stats.mood(rig.tx, account, StatsPeriod.Last7Days),
+      Left(StatsRefusal.ConsentMissing(ConsentPurpose.Mood))
+    )
     assert(rig.stats.hydration(rig.tx, account, StatsPeriod.Last7Days).isRight)
     val lines = rig.stats.summary(rig.tx, account, StatsPeriod.Today).toOption.get.lines
     assertEquals(lines, List("Today · Europe/Kyiv", "Water today: 0.5 l", "Days with records: water 1 of 7."))
@@ -344,9 +353,14 @@ class StatsQueryServiceSuite extends munit.ScalaCheckSuite:
   private val genHistory: Gen[List[DoseRecord]] =
     Gen
       .choose(0, 40)
-      .flatMap(Gen.listOfN(_, Gen.choose(0L, 40L * 86400L).flatMap { secondsAgo =>
-        InsightGens.genInputAt(now.minusSeconds(secondsAgo)).map(DoseRecord(medication, _))
-      }))
+      .flatMap(
+        Gen.listOfN(
+          _,
+          Gen.choose(0L, 40L * 86400L).flatMap { secondsAgo =>
+            InsightGens.genInputAt(now.minusSeconds(secondsAgo)).map(DoseRecord(medication, _))
+          }
+        )
+      )
 
   property("adherence from rollups equals the inherited Adherence oracle over the same rows"):
     forAll(genHistory, Gen.oneOf(StatsPeriod.values.toList)) { (history, period) =>
@@ -356,11 +370,16 @@ class StatsQueryServiceSuite extends munit.ScalaCheckSuite:
       val inWindow = history.map(_.input).filter(MedicationStats.dayOf(_, kyiv).exists(window.contains))
       val view = rig.stats.medication(rig.tx, account, period).toOption.get.period
       assertEquals(view.total.buckets.resolved, Adherence.counts(inWindow))
-      assertEquals(view.total.adherence.shown.map(_.fraction), Adherence.adherence(inWindow).filter(_ => inWindow.nonEmpty && Adherence.counts(inWindow).resolved >= 5))
+      assertEquals(
+        view.total.adherence.shown.map(_.fraction),
+        Adherence.adherence(inWindow).filter(_ => inWindow.nonEmpty && Adherence.counts(inWindow).resolved >= 5)
+      )
       assertEquals(view.delay.shown, Adherence.delayStats(inWindow).filter(_.samples >= 5))
     }
 
-  property("a rollup maintained write by write equals one rebuilt from scratch, in the old zone and after a zone change"):
+  property(
+    "a rollup maintained write by write equals one rebuilt from scratch, in the old zone and after a zone change"
+  ):
     forAll(genHistory, Gen.listOf(Gen.choose(1, 5)), Gen.oneOf("Asia/Tokyo", "America/New_York", "UTC")) {
       (history, drains, otherZone) =>
         val rig = Rig()
@@ -436,7 +455,10 @@ class StatsQueryServiceSuite extends munit.ScalaCheckSuite:
     val view = rig.stats.month(rig.tx, account, june).toOption.get
     assertEquals(view.figures.food.map(_.recordedDays), Some(14))
     assert(view.figures.isReportable)
-    assert(MonthCopy.lines(view.figures, kyiv).exists(_.startsWith("Food: 14 meals logged")), MonthCopy.lines(view.figures, kyiv))
+    assert(
+      MonthCopy.lines(view.figures, kyiv).exists(_.startsWith("Food: 14 meals logged")),
+      MonthCopy.lines(view.figures, kyiv)
+    )
     consent.withdraw(account, ConsentPurpose.Nutrition)
     assertEquals(rig.stats.month(rig.tx, account, june).toOption.get.figures.food, None)
 

@@ -20,7 +20,7 @@ class HealthSuite extends munit.FunSuite:
 
   test("/healthz answers 200 ok"):
     supervised {
-      val port    = freePort()
+      val port = freePort()
       val binding = Health.start("127.0.0.1", port, ready)
       try
         val (status, _, body) = get(port, "/healthz")
@@ -32,7 +32,7 @@ class HealthSuite extends munit.FunSuite:
   test("/readyz answers 200 with the report when ready and 503 when not"):
     supervised {
       @volatile var report = Readiness.Report(ready = true, """{"status":"ready"}""")
-      val port    = freePort()
+      val port = freePort()
       val binding = Health.start("127.0.0.1", port, () => report)
       try
         assertEquals(get(port, "/readyz"), (200, "application/json", """{"status":"ready"}"""))
@@ -44,7 +44,7 @@ class HealthSuite extends munit.FunSuite:
   test("/metrics serves the Prometheus exposition of the registry"):
     supervised {
       dosegram.infra.Metrics.outboxSent("telegram", "reminder")
-      val port    = freePort()
+      val port = freePort()
       val binding = Health.start("127.0.0.1", port, ready)
       try
         val (status, contentType, body) = get(port, "/metrics")

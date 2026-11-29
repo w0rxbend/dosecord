@@ -21,9 +21,9 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 import scala.language.implicitConversions
 
-/** ROADMAP G3.10 on Testcontainers Postgres 18: the archive of a fixture account holds every record of every domain,
-  * as JSON that matches its schema and as CSV; the export registry knows every table; a job lives 15 minutes after
-  * ready; a download ticket is bound to one export, one address prefix and five requests.
+/** ROADMAP G3.10 on Testcontainers Postgres 18: the archive of a fixture account holds every record of every domain, as
+  * JSON that matches its schema and as CSV; the export registry knows every table; a job lives 15 minutes after ready;
+  * a download ticket is bound to one export, one address prefix and five requests.
   */
 class ExportPgSuite extends PgSuite:
 
@@ -35,7 +35,12 @@ class ExportPgSuite extends PgSuite:
 
   private def unzip(bytes: Array[Byte]): Map[String, String] =
     val in = ZipInputStream(ByteArrayInputStream(bytes))
-    try Iterator.continually(in.getNextEntry).takeWhile(_ != null).map(e => e.getName -> String(in.readAllBytes(), UTF_8)).toMap
+    try
+      Iterator
+        .continually(in.getNextEntry)
+        .takeWhile(_ != null)
+        .map(e => e.getName -> String(in.readAllBytes(), UTF_8))
+        .toMap
     finally in.close()
 
   /** The rows of a covered table that belong to the account, counted straight from the table. */
@@ -77,8 +82,15 @@ class ExportPgSuite extends PgSuite:
       assertEquals(rows.size, ownedRows(fixture.account, table), s"rows of $table")
       val csvLines = entries(s"csv/$table.csv").split("\r\n").length
       assertEquals(csvLines, rows.size + 1, s"csv/$table.csv has a header and one line per row")
-    List("medications", "dose_occurrences", "hydration_entries", "mood_checkins", "sleep_episodes", "meals",
-      "consent_events").foreach(table => assert(exported(table).arr.nonEmpty, s"the fixture has $table"))
+    List(
+      "medications",
+      "dose_occurrences",
+      "hydration_entries",
+      "mood_checkins",
+      "sleep_episodes",
+      "meals",
+      "consent_events"
+    ).foreach(table => assert(exported(table).arr.nonEmpty, s"the fixture has $table"))
     assert(covered.toSet("meals"), "meals are declared in ExportCoverage")
     assert(entries("export.json").contains(fixture.mealWords), "meal words are included: the export is for the owner")
     assert(entries("export.json").contains(fixture.medicationName), "names are included: the export is for the owner")
@@ -90,16 +102,21 @@ class ExportPgSuite extends PgSuite:
     val entries = unzip(uow(now).transaction(_.exports.archive(fixture.account, now)).bytes)
     val schema = ujson.read(entries("schema.json"))
     val tables = schema("properties")("tables")("properties").obj
-    ujson.read(entries("export.json"))("tables").obj.foreach: (table, rows) =>
-      val item = tables(table)("items")
-      val declared = item("properties").obj
-      rows.arr.foreach: row =>
-        assertEquals(row.obj.keySet, declared.keySet, s"columns of $table")
-        row.obj.foreach: (column, value) =>
-          val allowed = declared(column).obj.get("type").map(_.arr.map(_.str).toSet)
-          val actual = jsonType(value)
-          // JSON Schema: an integer is a number.
-          allowed.foreach(types => assert(types(actual) || (actual == "integer" && types("number")), s"$table.$column"))
+    ujson
+      .read(entries("export.json"))("tables")
+      .obj
+      .foreach: (table, rows) =>
+        val item = tables(table)("items")
+        val declared = item("properties").obj
+        rows.arr.foreach: row =>
+          assertEquals(row.obj.keySet, declared.keySet, s"columns of $table")
+          row.obj.foreach: (column, value) =>
+            val allowed = declared(column).obj.get("type").map(_.arr.map(_.str).toSet)
+            val actual = jsonType(value)
+            // JSON Schema: an integer is a number.
+            allowed.foreach(types =>
+              assert(types(actual) || (actual == "integer" && types("number")), s"$table.$column")
+            )
 
   test("instants carry the offset of the account zone"):
     val fixture = ExportFixture(dataSource, now, zone).seed()
@@ -131,7 +148,9 @@ class ExportPgSuite extends PgSuite:
     val confirmed = UUID.randomUUID()
     uow(now).transaction: tx =>
       List(waiting, confirmed).foreach: id =>
-        tx.exports.create(NewExportJob(id, account, ExportKind.FullArchive, None, ExportStatus.AwaitingConfirmation, now))
+        tx.exports.create(
+          NewExportJob(id, account, ExportKind.FullArchive, None, ExportStatus.AwaitingConfirmation, now)
+        )
       assert(tx.exports.confirm(account, confirmed, now))
       assert(!tx.exports.confirm(account, confirmed, now), "a second confirmation does nothing")
     val later = now.plus(Duration.ofMinutes(10))
@@ -147,7 +166,12 @@ class ExportPgSuite extends PgSuite:
     uow(now).transaction: tx =>
       tx.exports.create(NewExportJob(id, account, ExportKind.FullArchive, None, ExportStatus.Queued, now))
       tx.exports.claimQueued()
-      tx.exports.complete(id, ExportFile("x.zip", "application/zip", Array[Byte](9)), now, now.plus(Duration.ofMinutes(15)))
+      tx.exports.complete(
+        id,
+        ExportFile("x.zip", "application/zip", Array[Byte](9)),
+        now,
+        now.plus(Duration.ofMinutes(15))
+      )
       tx.exports.issueTicket(account, id, hash, now, now.plus(ExportRepository.TicketLifetime))
     def redeem(prefix: String, at: Instant = now): Either[TicketRefusal, List[Byte]] =
       uow(at).transaction(_.exports.redeem(TicketRedemption(hash, prefix), at)).map(_.bytes.toList)
@@ -168,7 +192,12 @@ class ExportPgSuite extends PgSuite:
     uow(now).transaction: tx =>
       tx.exports.create(NewExportJob(id, account, ExportKind.FullArchive, None, ExportStatus.Queued, now))
       tx.exports.claimQueued()
-      tx.exports.complete(id, ExportFile("x.zip", "application/zip", Array[Byte](9)), now, now.plus(Duration.ofMinutes(15)))
+      tx.exports.complete(
+        id,
+        ExportFile("x.zip", "application/zip", Array[Byte](9)),
+        now,
+        now.plus(Duration.ofMinutes(15))
+      )
       tx.exports.issueTicket(account, id, hash, now, now.plus(ExportRepository.TicketLifetime))
     val expiry = now.plus(ExportRepository.TicketLifetime)
     assertEquals(
@@ -193,7 +222,9 @@ class ExportPgSuite extends PgSuite:
     val account = fixtures.account()
     uow(now).transaction: tx =>
       List(now.minus(Duration.ofHours(25)), now.minus(Duration.ofHours(2)), now).foreach: at =>
-        tx.exports.create(NewExportJob(UUID.randomUUID(), account, ExportKind.FullArchive, None, ExportStatus.Queued, at))
+        tx.exports.create(
+          NewExportJob(UUID.randomUUID(), account, ExportKind.FullArchive, None, ExportStatus.Queued, at)
+        )
       assertEquals(tx.exports.requestedSince(account, now.minus(Duration.ofHours(24))).size, 2)
 
   private def jsonType(value: ujson.Value): String = value match

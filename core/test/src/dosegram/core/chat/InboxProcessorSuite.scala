@@ -51,12 +51,13 @@ class InboxProcessorSuite extends munit.FunSuite:
         throw SQLException("injected: the process died before the mark")
       rows(entry.vendorEventId) = rows(entry.vendorEventId).copy(_2 = "processed")
 
-    override def recordFailure(entry: InboxEntry, maxAttempts: Int, at: Instant, reason: String): Boolean = synchronized:
-      reasons(entry.vendorEventId) = reason
-      val (stored, _, attempts) = rows(entry.vendorEventId)
-      val quarantined = attempts + 1 >= maxAttempts
-      rows(entry.vendorEventId) = (stored, if quarantined then "quarantined" else "pending", attempts + 1)
-      quarantined
+    override def recordFailure(entry: InboxEntry, maxAttempts: Int, at: Instant, reason: String): Boolean =
+      synchronized:
+        reasons(entry.vendorEventId) = reason
+        val (stored, _, attempts) = rows(entry.vendorEventId)
+        val quarantined = attempts + 1 >= maxAttempts
+        rows(entry.vendorEventId) = (stored, if quarantined then "quarantined" else "pending", attempts + 1)
+        quarantined
 
     override def forget(entry: InboxEntry): Unit = synchronized(rows.remove(entry.vendorEventId)).discard
 

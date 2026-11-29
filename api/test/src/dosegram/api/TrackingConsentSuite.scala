@@ -15,7 +15,9 @@ final class TrackingConsentSuite extends ApiSuite:
 
   private val hydrationRoutes: List[(String, String => Reply)] = List(
     "listHydrationEntries" -> (token => get("/api/v1/hydration/entries", token)),
-    "createHydrationEntry" -> (token => post("/api/v1/hydration/entries", ujson.Obj("amountMl" -> 250), token, newKey())),
+    "createHydrationEntry" -> (token =>
+      post("/api/v1/hydration/entries", ujson.Obj("amountMl" -> 250), token, newKey())
+    ),
     "deleteHydrationEntry" -> (token => delete(s"/api/v1/hydration/entries/$id", token)),
     "getHydrationSettings" -> (token => get("/api/v1/hydration/settings", token)),
     "updateHydrationSettings" -> (token =>
@@ -33,7 +35,8 @@ final class TrackingConsentSuite extends ApiSuite:
     "getMoodSummary" -> (token => get("/api/v1/mood/summary", token))
   )
 
-  private val night = ujson.Obj("kind" -> "night", "onsetAt" -> "2026-11-12T21:30:00Z", "wakeAt" -> "2026-11-13T05:00:00Z")
+  private val night =
+    ujson.Obj("kind" -> "night", "onsetAt" -> "2026-11-12T21:30:00Z", "wakeAt" -> "2026-11-13T05:00:00Z")
 
   private val sleepRoutes: List[(String, String => Reply)] = List(
     "listSleepEpisodes" -> (token => get("/api/v1/sleep/episodes", token)),

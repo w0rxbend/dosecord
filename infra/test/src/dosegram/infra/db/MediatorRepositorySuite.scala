@@ -85,7 +85,8 @@ class MediatorRepositorySuite extends PgSuite:
     withConnection { conn =>
       given Connection = conn
       val row =
-        sql"""SELECT type, source, account_id, correlation_id FROM domain_events""".queryOne[(String, String, UUID, String)]()
+        sql"""SELECT type, source, account_id, correlation_id FROM domain_events"""
+          .queryOne[(String, String, UUID, String)]()
       assert(row.isDefined)
       assertEquals(row.get, ("dosegram.mood.checkin_recorded.v1", "dosegram.mood", accountId, "fake:evt-1"))
     }

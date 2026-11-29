@@ -103,7 +103,10 @@ class TrackingSchemaSuite extends PgSuite:
       given Connection = conn
       val columns = sql"""SELECT column_name FROM information_schema.columns
                           WHERE table_schema = 'public' AND table_name = 'mood_checkins'""".query[String]().toSet
-      assertEquals(columns.filter(c => c.contains("score") || c.contains("level") || c.contains("interpret")), Set.empty)
+      assertEquals(
+        columns.filter(c => c.contains("score") || c.contains("level") || c.contains("interpret")),
+        Set.empty
+      )
     }
 
   test("a stored entry cannot be changed, only voided once"):
@@ -112,7 +115,9 @@ class TrackingSchemaSuite extends PgSuite:
       given Connection = conn
       val id = hydrationRow(account, 300)
       rejected("only a void is allowed")(sql"UPDATE hydration_entries SET amount_ml = 900 WHERE id = $id".execute())
-      rejected("only a void is allowed")(sql"UPDATE hydration_entries SET local_date = $day + 1 WHERE id = $id".execute())
+      rejected("only a void is allowed")(
+        sql"UPDATE hydration_entries SET local_date = $day + 1 WHERE id = $id".execute()
+      )
       assertEquals(PgHydrationRepository(conn).void(account, id, VoidReason.Undone, at), true)
       rejected("already voided"):
         sql"UPDATE hydration_entries SET voided_at = NULL, void_reason = NULL WHERE id = $id".execute()

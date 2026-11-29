@@ -39,7 +39,7 @@ class FormRunnerSuite extends munit.FunSuite:
     assertEquals(outcomes.head, FormRunner.AnswerOutcome.Advanced(1))
     val completed = outcomes(1) match
       case FormRunner.AnswerOutcome.Completed(submitted) => submitted
-      case other => fail(s"expected completion, got $other")
+      case other                                         => fail(s"expected completion, got $other")
     assertEquals(completed, modal, "the FormRunner's FormSubmitted equals the modal path's")
     assertEquals(uow.formRuns.all, Nil, "the run is deleted on completion")
 

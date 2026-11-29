@@ -10,8 +10,8 @@ import dosegram.infra.db.openText
 
 import java.util.UUID
 
-/** `POST /occurrences/{id}/actions` (ROADMAP G3.7, MINI_APP MA-TODAY-2 and MA-TODAY-3): the chat's use case behind
-  * the medication consent, once per idempotency key, with the state the server holds as the answer.
+/** `POST /occurrences/{id}/actions` (ROADMAP G3.7, MINI_APP MA-TODAY-2 and MA-TODAY-3): the chat's use case behind the
+  * medication consent, once per idempotency key, with the state the server holds as the answer.
   */
 final class DoseActionApiSuite extends ApiSuite:
 
@@ -21,7 +21,12 @@ final class DoseActionApiSuite extends ApiSuite:
   private def doseOfToday(): (String, String) =
     startNewDay()
     val token = login(telegramAccount())
-    val medication = post("/api/v1/medications", ujson.Obj("name" -> "Iron", "doseAmount" -> "1", "doseUnit" -> "tablet"), token, newKey())
+    val medication = post(
+      "/api/v1/medications",
+      ujson.Obj("name" -> "Iron", "doseAmount" -> "1", "doseUnit" -> "tablet"),
+      token,
+      newKey()
+    )
     assertEquals(medication.status, 201, medication.body)
     val schedule = post(s"/api/v1/medications/${medication.json("id").str}/schedules", dailyAtNine, token, newKey())
     assertEquals(schedule.status, 201, schedule.body)
@@ -46,7 +51,8 @@ final class DoseActionApiSuite extends ApiSuite:
         .continually(rows.next())
         .takeWhile(identity)
         .map: _ =>
-          val field = SealedColumns.EventData.forRow(Option(rows.getObject(1, classOf[UUID])), rows.getObject(2, classOf[UUID]))
+          val field =
+            SealedColumns.EventData.forRow(Option(rows.getObject(1, classOf[UUID])), rows.getObject(2, classOf[UUID]))
           opener.openText(field, rows.getBytes(3))
         .toList
       envelopes.count(_.contains(id))
@@ -106,7 +112,10 @@ final class DoseActionApiSuite extends ApiSuite:
 
   test("an answer needs an idempotency key"):
     val (token, id) = doseOfToday()
-    assertEquals(act(token, id, ujson.Obj("kind" -> "taken"), Map.empty).fieldErrors, List("Idempotency-Key" -> "required"))
+    assertEquals(
+      act(token, id, ujson.Obj("kind" -> "taken"), Map.empty).fieldErrors,
+      List("Idempotency-Key" -> "required")
+    )
     assertEquals(actions(id), Nil)
 
   test("without the medication consent nothing is recorded"):

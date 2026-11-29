@@ -108,19 +108,21 @@ class DecideProperties extends munit.ScalaCheckSuite:
         resolution <- Gen.oneOf(OccurrenceEvent.Taken, OccurrenceEvent.Skipped(None))
       yield (policy, scheduledFor, seq, takenDeltaSeconds, undoDeltaMinutes, resolution)
     forAll(genInput) { (policy, scheduledFor, seq, takenDeltaSeconds, undoDeltaMinutes, resolution) =>
-      val occ = Occurrence.scheduled(scheduledFor, policy).copy(
-        status = OccurrenceStatus.Due,
-        reminderSeq = seq,
-        lastRemindedAt = Some(scheduledFor),
-        nextActionAt = Some(scheduledFor)
-      )
+      val occ = Occurrence
+        .scheduled(scheduledFor, policy)
+        .copy(
+          status = OccurrenceStatus.Due,
+          reminderSeq = seq,
+          lastRemindedAt = Some(scheduledFor),
+          nextActionAt = Some(scheduledFor)
+        )
       val resolvedAt = scheduledFor.plusSeconds(takenDeltaSeconds)
       val resolved = Decide.decide(occ, policy, noQuiet, resolvedAt, DecideContext(resolution))
       val kind =
         resolution match
           case OccurrenceEvent.Taken      => copy.DoseActionKind.Taken
           case OccurrenceEvent.Skipped(_) => copy.DoseActionKind.Skipped
-          case _                          => copy.DoseActionKind.Taken // unreachable: the generator only emits the two above
+          case _ => copy.DoseActionKind.Taken // unreachable: the generator only emits the two above
       val undoAt = resolvedAt.plusSeconds(undoDeltaMinutes.toLong * 60L)
       val undone = Decide.decide(
         resolved.row,

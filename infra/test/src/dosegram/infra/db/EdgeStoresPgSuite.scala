@@ -19,7 +19,8 @@ class EdgeStoresPgSuite extends PgSuite:
 
   override def beforeEach(context: BeforeEach): Unit =
     val conn = dataSource.getConnection
-    try conn.createStatement().execute("TRUNCATE render_assets, telegram_file_cache, miniapp_sessions, idempotency_keys")
+    try
+      conn.createStatement().execute("TRUNCATE render_assets, telegram_file_cache, miniapp_sessions, idempotency_keys")
     finally conn.close()
 
   private def count(table: String): Int =
@@ -77,7 +78,11 @@ class EdgeStoresPgSuite extends PgSuite:
     val afterRestart = PgTelegramFileCache(dataSource, botId = 7000000001L, DataKeys.development)
     assertEquals(afterRestart.get("mood.4", "photo", t0.plusSeconds(60)), Some("file-1"))
     assertEquals(afterRestart.get("mood.4", "document", t0), None, "another media kind")
-    assertEquals(PgTelegramFileCache(dataSource, botId = 7000000002L, DataKeys.development).get("mood.4", "photo", t0), None, "another bot")
+    assertEquals(
+      PgTelegramFileCache(dataSource, botId = 7000000002L, DataKeys.development).get("mood.4", "photo", t0),
+      None,
+      "another bot"
+    )
     afterRestart.put("mood.4", "photo", "file-2", t0.plusSeconds(120))
     assertEquals(afterRestart.get("mood.4", "photo", t0.plusSeconds(180)), Some("file-2"), "a new upload replaces it")
     afterRestart.remove("mood.4", "photo")
@@ -130,7 +135,10 @@ class EdgeStoresPgSuite extends PgSuite:
     val now = t0.plus(Duration.ofMinutes(15))
     sessions.touch("hash-of-old", now)
     sessions.touch("hash-of-live", now)
-    val ended = sessions.deleteEnded(idleBefore = now.minus(Duration.ofMinutes(15)), createdBefore = now.minus(Duration.ofHours(12)))
+    val ended = sessions.deleteEnded(
+      idleBefore = now.minus(Duration.ofMinutes(15)),
+      createdBefore = now.minus(Duration.ofHours(12))
+    )
     assertEquals(ended, 2)
     assertEquals(sessions.listForAccount(account).map(_.tokenHash), List("hash-of-live"))
 

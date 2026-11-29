@@ -81,8 +81,8 @@ class CatchUpDigestPgSuite extends PgSuite:
 
   private def occurrenceRows(scheduleId: UUID): List[OccRow] = withConnection { conn =>
     given Connection = conn
-    given RowMapper[OccRow] = rs =>
-      OccRow(rs.instant("scheduled_for"), rs.getString("status"), rs.optString("unknown_reason"))
+    given RowMapper[OccRow] =
+      rs => OccRow(rs.instant("scheduled_for"), rs.getString("status"), rs.optString("unknown_reason"))
     sql"""SELECT scheduled_for, status::text AS status, unknown_reason FROM dose_occurrences
           WHERE schedule_id = $scheduleId ORDER BY scheduled_for"""
       .query[OccRow]()
@@ -94,7 +94,8 @@ class CatchUpDigestPgSuite extends PgSuite:
     given Connection = conn
     val keys = DataKeys.development.on(conn)
     given RowMapper[OutboxRow] = rs =>
-      val payload = PgOutboxRepository.payloadOf(keys, rs, rs.uuid("id"), Option(rs.getObject("account_id", classOf[UUID])))
+      val payload =
+        PgOutboxRepository.payloadOf(keys, rs, rs.uuid("id"), Option(rs.getObject("account_id", classOf[UUID])))
       OutboxRow(rs.getString("send_key"), rs.getString("kind"), rs.getString("status"), payload)
     sql"""SELECT id, account_id, send_key, kind, status::text AS status, payload, payload_enc FROM outbox_messages
           ORDER BY created_at, send_key""".query[OutboxRow]()
@@ -108,7 +109,9 @@ class CatchUpDigestPgSuite extends PgSuite:
       case other                  => fail(s"digest row carries ${other.getClass.getSimpleName}")
 
   private def unknownCount(reason: String): Double =
-    Metrics.scrape().linesIterator
+    Metrics
+      .scrape()
+      .linesIterator
       .find(_.startsWith(s"""dosegram_unknown_total{reason="$reason"}"""))
       .map(_.split(" +")(1).toDouble)
       .getOrElse(0.0)

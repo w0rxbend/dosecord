@@ -33,24 +33,36 @@ class TextSuite extends munit.ScalaCheckSuite:
   test("a name too wide when condensed takes a second line, then an ellipsis"):
     val twoLines = fitter.twoLines("Metformin hydrochloride extended release", TextStyle.BodyMedium, 520)
     assertEquals(twoLines.lines, Vector("Metformin hydrochloride", "extended release"))
-    val cut = fitter.twoLines("Metformin hydrochloride extended release tablets for the evening", TextStyle.BodyMedium, 520)
+    val cut =
+      fitter.twoLines("Metformin hydrochloride extended release tablets for the evening", TextStyle.BodyMedium, 520)
     assertEquals(cut.lines.size, 2)
     assert(cut.lines(1).endsWith("…"), cut.lines(1))
 
   test("the font size is never reduced to make text fit"):
-    val fitted = fitter.twoLines("A very long medication name that cannot fit anywhere at all", TextStyle.BodyMedium, 200)
+    val fitted =
+      fitter.twoLines("A very long medication name that cannot fit anywhere at all", TextStyle.BodyMedium, 200)
     assertEquals(fitted.style.sizePx, TextStyle.BodyMedium.sizePx)
 
   private val hostileText: Gen[String] =
-    Gen.listOf(Gen.oneOf(Gen.alphaNumStr, Gen.asciiPrintableStr, Gen.oneOf(" ", "🚀", "שלום", "‮", "WWWWWWWWWWWWWWWWWWWW", "Їжак"))).map(_.mkString)
+    Gen
+      .listOf(
+        Gen.oneOf(
+          Gen.alphaNumStr,
+          Gen.asciiPrintableStr,
+          Gen.oneOf(" ", "🚀", "שלום", "‮", "WWWWWWWWWWWWWWWWWWWW", "Їжак")
+        )
+      )
+      .map(_.mkString)
 
   property("fitted text never overflows its slot, whatever the input (VA-LA-01)"):
     forAll(hostileText, Gen.choose(60.0, 900.0)) { (text, slot) =>
       val one = fitter.line(text, TextStyle.Body, slot)
       val two = fitter.twoLines(text, TextStyle.BodyMedium, slot)
-      (one.lines ++ two.lines).zip(Vector.fill(one.lines.size)(one.style) ++ Vector.fill(two.lines.size)(two.style)).forall {
-        (line, style) => fitter.width(line, style) <= slot
-      }
+      (one.lines ++ two.lines)
+        .zip(Vector.fill(one.lines.size)(one.style) ++ Vector.fill(two.lines.size)(two.style))
+        .forall { (line, style) =>
+          fitter.width(line, style) <= slot
+        }
     }
 
   test("the committed metrics table equals the one derived from the pinned font files"):

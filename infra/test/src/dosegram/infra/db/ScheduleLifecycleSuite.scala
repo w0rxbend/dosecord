@@ -21,9 +21,9 @@ import java.time.ZoneId
 import java.util.UUID
 import scala.language.implicitConversions
 
-/** ROADMAP M1.5, repositories-and-revisions half: the schedule lifecycle against Testcontainers Postgres 18 —
-  * revision reconciliation (acceptance 1), pause/resume (2), the `schedule_created.v1` event (5), eastward-move
-  * kept rows, `tz_follows_user`, MVP rule validation, and the Fixtures builder itself (7).
+/** ROADMAP M1.5, repositories-and-revisions half: the schedule lifecycle against Testcontainers Postgres 18 — revision
+  * reconciliation (acceptance 1), pause/resume (2), the `schedule_created.v1` event (5), eastward-move kept rows,
+  * `tz_follows_user`, MVP rule validation, and the Fixtures builder itself (7).
   */
 class ScheduleLifecycleSuite extends PgSuite:
 
@@ -221,8 +221,13 @@ class ScheduleLifecycleSuite extends PgSuite:
     val clock = MutableClock(monday)
     val accountId = fixtures.account("Europe/Kyiv")
     val medicationId =
-      fixtures.medication(accountId, "  Magnesium 400 mg", monday, doseAmount = Some(BigDecimal(400)),
-        doseUnit = Some("mg"))
+      fixtures.medication(
+        accountId,
+        "  Magnesium 400 mg",
+        monday,
+        doseAmount = Some(BigDecimal(400)),
+        doseUnit = Some("mg")
+      )
     val stored = fixtures.uow.transaction(_.medications.get(medicationId)).get
     assertEquals(stored.nameNorm, "magnesium 400 mg")
     assertEquals(stored.doseUnit, Some("mg"))

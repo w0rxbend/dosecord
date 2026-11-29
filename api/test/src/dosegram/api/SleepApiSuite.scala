@@ -69,7 +69,11 @@ final class SleepApiSuite extends ApiSuite:
     val saved = patch("/api/v1/sleep/settings", ujson.Obj("goalMinutes" -> 450), token, ifMatch(read))
     assertEquals(saved.status, 200, saved.body)
     assertEquals(saved.json("goalMinutes").num.toInt, 450)
-    assertProblem(patch("/api/v1/sleep/settings", ujson.Obj("goalMinutes" -> 420), token, ifMatch(read)), 412, "version_conflict")
+    assertProblem(
+      patch("/api/v1/sleep/settings", ujson.Obj("goalMinutes" -> 420), token, ifMatch(read)),
+      412,
+      "version_conflict"
+    )
     val refused = patch("/api/v1/sleep/settings", ujson.Obj("goalMinutes" -> 20), token, ifMatch(saved))
     assertEquals(refused.fieldErrors, List("goalMinutes" -> "out_of_range"))
     assertEquals(get("/api/v1/sleep/summary", token).json("status")("goalText").str, "Your goal: 7 h 30 min")

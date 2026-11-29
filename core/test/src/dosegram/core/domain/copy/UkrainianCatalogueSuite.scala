@@ -67,18 +67,29 @@ class UkrainianCatalogueSuite extends munit.FunSuite:
 
   test("a Ukrainian count takes the form of its number"):
     val days = UkNouns.Days
-    assertEquals(List(1L, 2L, 5L, 21L, 22L, 11L).map(days.count), List("1 день", "2 дні", "5 днів", "21 день", "22 дні", "11 днів"))
+    assertEquals(
+      List(1L, 2L, 5L, 21L, 22L, 11L).map(days.count),
+      List("1 день", "2 дні", "5 днів", "21 день", "22 дні", "11 днів")
+    )
     assertEquals(days.of(PluralCategory.Other), "дня")
 
   test("a count after \"раз на\" and after \"з\" takes the case of its number"):
     Lang.within(Lang.Uk):
       val from = java.time.LocalDate.of(2026, 11, 16)
-      assert(MedicationDepthCopy.everyNDays(3, from).startsWith("раз на 3 дні,"), MedicationDepthCopy.everyNDays(3, from))
+      assert(
+        MedicationDepthCopy.everyNDays(3, from).startsWith("раз на 3 дні,"),
+        MedicationDepthCopy.everyNDays(3, from)
+      )
       assert(MedicationDepthCopy.everyNDays(5, from).startsWith("раз на 5 днів,"))
       assert(MedicationDepthCopy.everyNDays(21, from).startsWith("раз на 21 день,"))
       val end = java.time.LocalDate.parse("2026-11-07")
-      val days = List.tabulate(21)(back => end.minusDays(back.toLong) -> dosegram.core.domain.insights.HydrationDay(1500, 3, Some(1000))).toMap
-      val water = dosegram.core.domain.insights.HydrationStats.period(days, dosegram.core.domain.insights.DateRange.endingOn(end, 30))
+      val days = List
+        .tabulate(21)(back =>
+          end.minusDays(back.toLong) -> dosegram.core.domain.insights.HydrationDay(1500, 3, Some(1000))
+        )
+        .toMap
+      val water = dosegram.core.domain.insights.HydrationStats
+        .period(days, dosegram.core.domain.insights.DateRange.endingOn(end, 30))
       val line = TrendCopy.water(30, water)
       assert(line.contains("з 21 дня із записами"), line)
 
@@ -160,8 +171,12 @@ class UkrainianCatalogueSuite extends munit.FunSuite:
         ) ++ MenuCopy.topLevel.map("menu.main" -> _) ++
         // The withdraw buttons of /privacy and the plans of the water offer and /reminders (walk-through of
         // 2026-11-27: a withdraw label was 35 and a plan 33, and each failed its card).
-        dosegram.core.ports.ConsentPurpose.values.toList.map(p => s"privacy.${p.id}.withdraw" -> ConsentCopy.withdrawLabel(p)) ++
-        dosegram.core.domain.reminders.PromptPresets.all.map(p => s"prompt.preset.${p.id}" -> PromptCopy.presetName(p.id)) ++
+        dosegram.core.ports.ConsentPurpose.values.toList.map(p =>
+          s"privacy.${p.id}.withdraw" -> ConsentCopy.withdrawLabel(p)
+        ) ++
+        dosegram.core.domain.reminders.PromptPresets.all.map(p =>
+          s"prompt.preset.${p.id}" -> PromptCopy.presetName(p.id)
+        ) ++
         dosegram.core.domain.nutrition.MealType.values.toList.map(meal => "food.button" -> FoodCopy.label(meal))
     val tooLong = labels.collect { case (id, label) if label.length > 24 => s"$id: '$label' (${label.length})" }
     assertEquals(tooLong, Nil)

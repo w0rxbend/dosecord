@@ -11,8 +11,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 
 /** The suite-A scenarios applicable to the text-only console profile (ROADMAP M0.12c; M0.13 formalises the runner):
-  * event mapping with stable vendor_event_ids, duplicate determinism, capability honesty, text split and numbered
-  * reply parsing.
+  * event mapping with stable vendor_event_ids, duplicate determinism, capability honesty, text split and numbered reply
+  * parsing.
   */
 class ConsoleAdapterSuite extends munit.FunSuite:
 
@@ -93,8 +93,7 @@ class ConsoleAdapterSuite extends munit.FunSuite:
           )
         )
       ),
-      attachment =
-        Some(AttachmentRef(MediaKind.Photo, "asset-week-45", "image/png", "Week 45: 12 of 14 doses taken.")),
+      attachment = Some(AttachmentRef(MediaKind.Photo, "asset-week-45", "image/png", "Week 45: 12 of 14 doses taken.")),
       dedupeKey = "d",
       correlationId = "c"
     )

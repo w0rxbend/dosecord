@@ -20,11 +20,27 @@ class InboxCodecSuite extends munit.FunSuite:
         TgMessage(5L, chat, None, None, MessageContent.Document("doc-1", Some("caption")), Some(MessageRef(4L, true)))
       ),
       UpdateBody.EditedMessage(
-        TgMessage(6L, chat, Some(TgUser(7001L)), Some(Instant.ofEpochSecond(1_700_000_000L)), MessageContent.Other, None)
+        TgMessage(
+          6L,
+          chat,
+          Some(TgUser(7001L)),
+          Some(Instant.ofEpochSecond(1_700_000_000L)),
+          MessageContent.Other,
+          None
+        )
       ),
-      UpdateBody.NewMessage(TgMessage(7L, TgChat(-100L, isPrivate = false), None, None, MessageContent.WebAppData, None)),
       UpdateBody.NewMessage(
-        TgMessage(8L, chat, None, None, MessageContent.Photo(List(TgPhotoSize("p", 90, 60)), None), Some(MessageRef(2L, false)))
+        TgMessage(7L, TgChat(-100L, isPrivate = false), None, None, MessageContent.WebAppData, None)
+      ),
+      UpdateBody.NewMessage(
+        TgMessage(
+          8L,
+          chat,
+          None,
+          None,
+          MessageContent.Photo(List(TgPhotoSize("p", 90, 60)), None),
+          Some(MessageRef(2L, false))
+        )
       ),
       UpdateBody.ChatMemberChanged(chat, "kicked"),
       UpdateBody.Unknown("message"),

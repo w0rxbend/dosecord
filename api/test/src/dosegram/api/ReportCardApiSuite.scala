@@ -32,7 +32,8 @@ final class ReportCardApiSuite extends ApiSuite:
     assertEquals(post("/api/v1/mood/checkins", ujson.Obj("valence" -> 4), token, newKey()).status, 201)
     (token, account.accountId)
 
-  private def queued(accountId: UUID): Int = uow.transaction(_.reports.requestedSince(accountId, clock.now().minusSeconds(3600))).size
+  private def queued(accountId: UUID): Int =
+    uow.transaction(_.reports.requestedSince(accountId, clock.now().minusSeconds(3600))).size
 
   test("the cards on offer are named by the sentence each card states"):
     val (token, _) = account()
@@ -57,12 +58,20 @@ final class ReportCardApiSuite extends ApiSuite:
     val cards = get("/api/v1/report-cards", token)
     assert(!cards.json("available").bool)
     assertEquals(cards.json("cards").arr.toList, Nil)
-    assertProblem(post("/api/v1/report-cards/share-week-mood/deliveries", ujson.Obj(), token, newKey()), 403, "consent_required")
+    assertProblem(
+      post("/api/v1/report-cards/share-week-mood/deliveries", ujson.Obj(), token, newKey()),
+      403,
+      "consent_required"
+    )
     assertEquals(queued(accountId), 0)
 
   test("a card that is not on offer is not found"):
     val (token, accountId) = account()
-    assertProblem(post("/api/v1/report-cards/share-water-goal/deliveries", ujson.Obj(), token, newKey()), 404, "not_found")
+    assertProblem(
+      post("/api/v1/report-cards/share-water-goal/deliveries", ujson.Obj(), token, newKey()),
+      404,
+      "not_found"
+    )
     assertEquals(queued(accountId), 0)
 
   test("in discreet mode a delivery needs the person's confirmation"):

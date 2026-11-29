@@ -11,19 +11,19 @@ import java.time.LocalDate
 import java.util.UUID
 import scala.language.implicitConversions
 
-/** The WAL half of the dump test of ROADMAP G2.4b on Testcontainers Postgres 18 (supervisor decision, 2026-11-15).
-  * What it shows, on a database the V19 release wrote plaintext file ids and export parameters into:
+/** The WAL half of the dump test of ROADMAP G2.4b on Testcontainers Postgres 18 (supervisor decision, 2026-11-15). What
+  * it shows, on a database the V19 release wrote plaintext file ids and export parameters into:
   *
   *   - the WAL the start-up sealing writes holds the plaintext: each sealing UPDATE is the first change of its page
   *     after a checkpoint, so the record carries a full-page image, which still holds the old row version;
   *   - after the sealing, its VACUUM and a checkpoint, the WAL written from then on holds no sealed value, even the
   *     full-page images of the very pages that held them, because VACUUM pruned the old row versions;
-  *   - the older WAL stays in `pg_wal` until a checkpoint after a segment switch removes it, and with `wal_recycle`
-  *     on (the default) a recycled segment keeps its bytes under a new name until it is written over. With
-  *     `wal_recycle` off, as here, the switch and the checkpoint leave no sealed value in any file of `pg_wal`.
+  *   - the older WAL stays in `pg_wal` until a checkpoint after a segment switch removes it, and with `wal_recycle` on
+  *     (the default) a recycled segment keeps its bytes under a new name until it is written over. With `wal_recycle`
+  *     off, as here, the switch and the checkpoint leave no sealed value in any file of `pg_wal`.
   *
-  * Archived WAL and base backups are outside the server and keep what they hold for their retention (OPERATIONS
-  * section 4, 35 days), as SEC-06 states for the data keys.
+  * Archived WAL and base backups are outside the server and keep what they hold for their retention (OPERATIONS section
+  * 4, 35 days), as SEC-06 states for the data keys.
   */
 class WalSealingPgSuite extends PgSuite:
 
@@ -92,8 +92,11 @@ class WalSealingPgSuite extends PgSuite:
         assert(tx.exports.confirm(account, summary, t0.plusSeconds(60)), "the export is confirmed")
       val later = withConnectionOf(ds)(conn => WalScan.between(conn, afterCheckpoint, WalScan.flushed(conn), canaries))
       assertEquals(later, Nil, "the WAL written after the sealing and a checkpoint holds a sealed value")
-      assertEquals(withConnectionOf(ds)(WalScan.directory(_, canaries)), canaries,
-        "until a segment switch, the current segment of pg_wal still holds the older records")
+      assertEquals(
+        withConnectionOf(ds)(WalScan.directory(_, canaries)),
+        canaries,
+        "until a segment switch, the current segment of pg_wal still holds the older records"
+      )
 
       val leftInDirectory = withConnectionOf(ds): conn =>
         execute(conn, "SELECT pg_switch_wal()")
@@ -106,8 +109,10 @@ class WalSealingPgSuite extends PgSuite:
     withConnection: conn =>
       val start = WalScan.flushed(conn)
       execute(conn, "SELECT pg_logical_emit_message(true, 'dosegram-test', 'canary-wal-control')")
-      assertEquals(WalScan.between(conn, start, WalScan.flushed(conn), List("canary-wal-control", "absent")),
-        List("canary-wal-control"))
+      assertEquals(
+        WalScan.between(conn, start, WalScan.flushed(conn), List("canary-wal-control", "absent")),
+        List("canary-wal-control")
+      )
 
   private def withConnectionOf[A](ds: HikariDataSource)(f: Connection => A): A =
     val conn = ds.getConnection

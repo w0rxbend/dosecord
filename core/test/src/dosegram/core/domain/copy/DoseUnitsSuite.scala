@@ -1,7 +1,7 @@
 package dosegram.core.domain.copy
 
-/** The dose unit catalogue (supervisor decision, 2026-11-14): every stored unit code is shown in the account's language,
-  * with the plural form of its count, in the chat, on cards, in API sentences and in the Mini App picker.
+/** The dose unit catalogue (supervisor decision, 2026-11-14): every stored unit code is shown in the account's
+  * language, with the plural form of its count, in the chat, on cards, in API sentences and in the Mini App picker.
   */
 class DoseUnitsSuite extends munit.FunSuite:
 
@@ -10,7 +10,10 @@ class DoseUnitsSuite extends munit.FunSuite:
   /** Each code with its words after 1, 2, 5, 21 and 1.5, in English and in Ukrainian. */
   private val Expected: Map[String, (List[String], List[String])] = Map(
     "mg" -> (List("1 mg", "2 mg", "5 mg", "21 mg", "1.5 mg"), List("1 мг", "2 мг", "5 мг", "21 мг", "1,5 мг")),
-    "mcg" -> (List("1 mcg", "2 mcg", "5 mcg", "21 mcg", "1.5 mcg"), List("1 мкг", "2 мкг", "5 мкг", "21 мкг", "1,5 мкг")),
+    "mcg" -> (
+      List("1 mcg", "2 mcg", "5 mcg", "21 mcg", "1.5 mcg"),
+      List("1 мкг", "2 мкг", "5 мкг", "21 мкг", "1,5 мкг")
+    ),
     "g" -> (List("1 g", "2 g", "5 g", "21 g", "1.5 g"), List("1 г", "2 г", "5 г", "21 г", "1,5 г")),
     "ml" -> (List("1 ml", "2 ml", "5 ml", "21 ml", "1.5 ml"), List("1 мл", "2 мл", "5 мл", "21 мл", "1,5 мл")),
     "IU" -> (List("1 IU", "2 IU", "5 IU", "21 IU", "1.5 IU"), List("1 МО", "2 МО", "5 МО", "21 МО", "1,5 МО")),
@@ -89,8 +92,14 @@ class DoseUnitsSuite extends munit.FunSuite:
     assertEquals(DoseUnits.doseText(None, None), None)
 
   test("the picker offers every stored code with its name in the account's language"):
-    assertEquals(DoseUnits.picker.map(_.code), List("mg", "mcg", "g", "ml", "IU", "tablet", "capsule", "drop", "puff", "unit"))
-    assertEquals(Lang.within(Lang.Uk)(DoseUnits.picker.map(_.label)).take(6), List("мг", "мкг", "г", "мл", "МО", "таблетка"))
+    assertEquals(
+      DoseUnits.picker.map(_.code),
+      List("mg", "mcg", "g", "ml", "IU", "tablet", "capsule", "drop", "puff", "unit")
+    )
+    assertEquals(
+      Lang.within(Lang.Uk)(DoseUnits.picker.map(_.label)).take(6),
+      List("мг", "мкг", "г", "мл", "МО", "таблетка")
+    )
     assertEquals(DoseUnits.picker.map(_.label).drop(5), List("tablet", "capsule", "drop", "puff", "unit"))
 
   test("a count of an inventory takes the countable unit, else units in the account's language"):

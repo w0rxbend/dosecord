@@ -94,7 +94,16 @@ class NutritionServiceSuite extends munit.FunSuite:
     val original = rig.log(MealType.Lunch, "k1", Some("soup"))
     rig.clock.advance(Duration.ofHours(2))
     val changed = rig.service
-      .change(rig.tx, ChangeMeal(account, original.entry.id, MealInput(MealType.Dinner, words("pasta"), None), EntrySource.MiniApp, "k2"))
+      .change(
+        rig.tx,
+        ChangeMeal(
+          account,
+          original.entry.id,
+          MealInput(MealType.Dinner, words("pasta"), None),
+          EntrySource.MiniApp,
+          "k2"
+        )
+      )
       .fold(refusal => fail(s"refused: $refusal"), identity)
     assertEquals(changed.entry.supersedesId, Some(original.entry.id))
     assertEquals(changed.entry.occurredAt, original.entry.occurredAt)
@@ -115,7 +124,10 @@ class NutritionServiceSuite extends munit.FunSuite:
   test("a meal time in the future is refused"):
     val rig = Rig()
     val later = noon.plus(Duration.ofHours(1))
-    assertEquals(rig.service.log(rig.tx, rig.command(MealType.Dinner, "k1", at = Some(later))), Left(MealRefusal.InFuture))
+    assertEquals(
+      rig.service.log(rig.tx, rig.command(MealType.Dinner, "k1", at = Some(later))),
+      Left(MealRefusal.InFuture)
+    )
 
   test("delete removes a meal of any age; a second delete changes nothing"):
     val rig = Rig()

@@ -32,4 +32,7 @@ class CardRendererSuite extends munit.FunSuite:
     assertEquals(stub.calls.get, 0)
 
   test("a rasteriser failure reaches the caller as a value, so the text equivalent can be sent instead (VA-FB-01)"):
-    assertEquals(CardRenderer(StubRasteriser(Left(RasterFailure.TimedOut))).render(card).left.toOption, Some(RasterFailure.TimedOut))
+    assertEquals(
+      CardRenderer(StubRasteriser(Left(RasterFailure.TimedOut))).render(card).left.toOption,
+      Some(RasterFailure.TimedOut)
+    )

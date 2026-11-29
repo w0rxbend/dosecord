@@ -76,12 +76,18 @@ class MiniAppSettingsSuite extends munit.FunSuite:
         "TELEGRAM_BOT_ID" -> "bot"
       )
     )
-    List("ENVIRONMENT must be", "HTTP_PORT must be", "MINIAPP_ENABLED must be", "MINIAPP_HMAC_FALLBACK must be",
-      "TELEGRAM_BOT_ID must be").foreach: prefix =>
+    List(
+      "ENVIRONMENT must be",
+      "HTTP_PORT must be",
+      "MINIAPP_ENABLED must be",
+      "MINIAPP_HMAC_FALLBACK must be",
+      "TELEGRAM_BOT_ID must be"
+    ).foreach: prefix =>
       assert(errors.exists(_.startsWith(prefix)), s"$prefix missing in $errors")
 
   test("with the switch off the other Mini App variables are parsed and ignored"):
-    val Right(settings) = parse(base ++ Map("TELEGRAM_BOT_ID" -> "7000000001", "MINIAPP_STATIC_DIR" -> "dist")): @unchecked
+    val Right(settings) =
+      parse(base ++ Map("TELEGRAM_BOT_ID" -> "7000000001", "MINIAPP_STATIC_DIR" -> "dist")): @unchecked
     assertEquals(settings.miniApp, None)
 
   // ---------- production from checkpoint CP3-a (ADR-016 addendum, 2026-11-13) ----------

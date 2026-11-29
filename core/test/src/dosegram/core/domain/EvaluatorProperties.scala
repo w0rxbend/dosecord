@@ -49,7 +49,8 @@ class EvaluatorProperties extends munit.ScalaCheckSuite:
   /** The dates a periodic rule reminds, computed independently of the evaluator by stepping day by day. */
   private def remindedOn(rule: Rule, date: LocalDate): Boolean = rule match
     case Rule.EveryNDays(n, _, anchor) =>
-      Iterator.iterate(anchor)(d => if date.isBefore(anchor) then d.minusDays(n.toLong) else d.plusDays(n.toLong))
+      Iterator
+        .iterate(anchor)(d => if date.isBefore(anchor) then d.minusDays(n.toLong) else d.plusDays(n.toLong))
         .takeWhile(d => if date.isBefore(anchor) then !d.isBefore(date) else !d.isAfter(date))
         .contains(date)
     case Rule.Cycle(on, off, _, anchor) =>
@@ -68,7 +69,7 @@ class EvaluatorProperties extends munit.ScalaCheckSuite:
     case _ => throw IllegalArgumentException("not a periodic rule")
 
   private def timesOf(rule: Rule): List[dosegram.contracts.HhMm] = rule match
-    case Rule.EveryNDays(_, times, _) => times
+    case Rule.EveryNDays(_, times, _)     => times
     case Rule.Cycle(_, _, times, _)       => times
     case Rule.EveryNWeeks(_, _, times, _) => times
     case _                                => Nil
@@ -135,7 +136,9 @@ class EvaluatorProperties extends munit.ScalaCheckSuite:
       }
     }
 
-  property("G9.8: an interval day starts at its resolved anchor, steps by the interval and stops before the next anchor"):
+  property(
+    "G9.8: an interval day starts at its resolved anchor, steps by the interval and stops before the next anchor"
+  ):
     forAll(genInterval, Gen.choose(0L, 20000L)) { (revision, epochDay) =>
       val rule = revision.rule.asInstanceOf[Rule.IntervalFixedStart]
       val date = LocalDate.ofEpochDay(epochDay).plusDays(2)
@@ -166,7 +169,11 @@ class EvaluatorProperties extends munit.ScalaCheckSuite:
       def wallTimes(zone: ZoneId): Map[String, dosegram.contracts.HhMm] =
         val moved = revision.copy(zone = zone)
         Evaluator
-          .occurrences(moved, date.minusDays(1).atStartOfDay(zone).toInstant, date.plusDays(2).atStartOfDay(zone).toInstant)
+          .occurrences(
+            moved,
+            date.minusDays(1).atStartOfDay(zone).toInstant,
+            date.plusDays(2).atStartOfDay(zone).toInstant
+          )
           .filter(c => c.localDate == date && c.dstKind == DstKind.None && !c.slotKey.startsWith("int:"))
           .map(c => c.slotKey -> c.localTime)
           .toMap

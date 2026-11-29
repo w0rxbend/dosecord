@@ -76,9 +76,14 @@ object SimulationRunner:
     val rows = withConnection(dataSource): conn =>
       given Connection = conn
       given RowMapper[OccRow] = rs =>
-        OccRow(UUID.fromString(rs.getString("id")), UUID.fromString(rs.getString("account_id")),
-          rs.localDate("local_date"), rs.getString("slot_key"), rs.instant("scheduled_for"),
-          rs.getString("origin"))
+        OccRow(
+          UUID.fromString(rs.getString("id")),
+          UUID.fromString(rs.getString("account_id")),
+          rs.localDate("local_date"),
+          rs.getString("slot_key"),
+          rs.instant("scheduled_for"),
+          rs.getString("origin")
+        )
       sql"""SELECT id, account_id, local_date, slot_key, scheduled_for, origin FROM dose_occurrences
             ORDER BY account_id, local_date, scheduled_for, slot_key""".query[OccRow]()
     val counts = scala.collection.mutable.HashMap.empty[String, Int]
@@ -123,8 +128,8 @@ object SimulationRunner:
     // occurrences by persona and status, restricted to the 30-day window
     val byPersonaStatus = withConnection(dataSource): conn =>
       given Connection = conn
-      given RowMapper[(UUID, String, Long)] = rs =>
-        (UUID.fromString(rs.getString("account_id")), rs.getString("status"), rs.getLong("c"))
+      given RowMapper[(UUID, String, Long)] =
+        rs => (UUID.fromString(rs.getString("account_id")), rs.getString("status"), rs.getLong("c"))
       sql"""SELECT account_id, status::text AS status, count(*) AS c FROM dose_occurrences
             WHERE scheduled_for < ${Scenario.End} GROUP BY account_id, status ORDER BY account_id, status"""
         .query[(UUID, String, Long)]()
@@ -136,8 +141,8 @@ object SimulationRunner:
 
     val cancelled = withConnection(dataSource): conn =>
       given Connection = conn
-      given RowMapper[(UUID, String, Long)] = rs =>
-        (UUID.fromString(rs.getString("account_id")), rs.getString("cancel_reason"), rs.getLong("c"))
+      given RowMapper[(UUID, String, Long)] =
+        rs => (UUID.fromString(rs.getString("account_id")), rs.getString("cancel_reason"), rs.getLong("c"))
       sql"""SELECT account_id, cancel_reason, count(*) AS c FROM dose_occurrences
             WHERE status = 'cancelled' GROUP BY account_id, cancel_reason ORDER BY account_id, cancel_reason"""
         .query[(UUID, String, Long)]()
@@ -146,22 +151,29 @@ object SimulationRunner:
       val mine = cancelled.filter(_._1 == accountOf(p)).map((_, r, c) => s"$r=$c").sorted.mkString(" ")
       b ++= s"  $p: $mine\n"
 
-    val unknowns = counts("unknown by reason",
-      "SELECT unknown_reason, count(*) FROM dose_occurrences WHERE status = 'unknown' GROUP BY unknown_reason ORDER BY unknown_reason")
-    val outbox = counts("outbox by kind and status",
-      "SELECT kind || '/' || status, count(*) FROM outbox_messages GROUP BY kind, status ORDER BY kind, status")
-    counts("dose_actions by action and actor",
-      "SELECT action::text || '/' || actor_type, count(*) FROM dose_actions GROUP BY action, actor_type ORDER BY action, actor_type")
-    counts("domain_events by type",
-      "SELECT type, count(*) FROM domain_events GROUP BY type ORDER BY type")
-    counts("manual occurrences",
-      "SELECT origin, count(*) FROM dose_occurrences WHERE origin = 'manual' GROUP BY origin")
+    val unknowns = counts(
+      "unknown by reason",
+      "SELECT unknown_reason, count(*) FROM dose_occurrences WHERE status = 'unknown' GROUP BY unknown_reason ORDER BY unknown_reason"
+    )
+    val outbox = counts(
+      "outbox by kind and status",
+      "SELECT kind || '/' || status, count(*) FROM outbox_messages GROUP BY kind, status ORDER BY kind, status"
+    )
+    counts(
+      "dose_actions by action and actor",
+      "SELECT action::text || '/' || actor_type, count(*) FROM dose_actions GROUP BY action, actor_type ORDER BY action, actor_type"
+    )
+    counts("domain_events by type", "SELECT type, count(*) FROM domain_events GROUP BY type ORDER BY type")
+    counts(
+      "manual occurrences",
+      "SELECT origin, count(*) FROM dose_occurrences WHERE origin = 'manual' GROUP BY origin"
+    )
 
     val dead = scalar(dataSource, "SELECT count(*) FROM outbox_messages WHERE status = 'dead'")
     val failedPermanent = scalar(dataSource, "SELECT count(*) FROM outbox_messages WHERE status = 'failed_permanent'")
     val quarantined = scalar(dataSource, "SELECT count(*) FROM dose_occurrences WHERE error_count > 0")
-    val noKey = scalar(dataSource,
-      "SELECT count(*) FROM dose_actions WHERE actor_type = 'user' AND idempotency_key IS NULL")
+    val noKey =
+      scalar(dataSource, "SELECT count(*) FROM dose_actions WHERE actor_type = 'user' AND idempotency_key IS NULL")
     val manualLogs = scalar(dataSource, "SELECT count(*) FROM dose_occurrences WHERE origin = 'manual'")
     val markedUnknown = scalar(dataSource, "SELECT count(*) FROM dose_actions WHERE action = 'marked_unknown'")
     val unknownRemaining = scalar(dataSource, "SELECT count(*) FROM dose_occurrences WHERE status = 'unknown'")
@@ -219,9 +231,11 @@ object SimulationRunner:
   * `./mill tests.simulation.test.runMain dosegram.simulation.simulationGoldenGenerate`.
   */
 @main def simulationGoldenGenerate(): Unit =
-  val container = com.dimafeng.testcontainers.PostgreSQLContainer.Def(
-    dockerImageName = org.testcontainers.utility.DockerImageName.parse("postgres:18-alpine")
-  ).start()
+  val container = com.dimafeng.testcontainers.PostgreSQLContainer
+    .Def(
+      dockerImageName = org.testcontainers.utility.DockerImageName.parse("postgres:18-alpine")
+    )
+    .start()
   try
     val dataSource = Database.pooled(container.jdbcUrl, container.username, container.password)
     try

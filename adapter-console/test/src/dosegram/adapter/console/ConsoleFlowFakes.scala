@@ -9,13 +9,12 @@ import java.util.UUID
 import scala.collection.mutable.ListBuffer
 
 /** Working in-memory port fakes for the console first-flows golden (M0.12d): the wizard needs real sessions, slots and
-  * form runs, and the flows need accounts. Mirrors core's `MediatorFakes` (test sources are not
-  * shared across modules).
+  * form runs, and the flows need accounts. Mirrors core's `MediatorFakes` (test sources are not shared across modules).
   */
 private object ConsoleFlowFakes:
 
-  /** Message identity is the (vendor, chat, message) triple; `revision` is the rendered-message edit counter, not
-    * part of the identity.
+  /** Message identity is the (vendor, chat, message) triple; `revision` is the rendered-message edit counter, not part
+    * of the identity.
     */
   private def sameMessage(a: MessageHandle, b: MessageHandle): Boolean =
     a.vendor == b.vendor && a.chatId == b.chatId && a.messageId == b.messageId
@@ -59,8 +58,10 @@ private object ConsoleFlowFakes:
   final class InMemoryIdentities extends IdentityRepository:
     private val principals = scala.collection.mutable.Map.empty[(String, String), Principal]
     def linkIdentity(identityId: IdentityId, accountId: UUID): Unit = this.synchronized:
-      principals.collectFirst { case (key, p) if p.identityId == identityId => key }.foreach: key =>
-        principals.update(key, principals(key).copy(accountId = Some(AccountId(accountId)), linked = true))
+      principals
+        .collectFirst { case (key, p) if p.identityId == identityId => key }
+        .foreach: key =>
+          principals.update(key, principals(key).copy(accountId = Some(AccountId(accountId)), linked = true))
     override def resolve(actor: PlatformIdentity, now: Instant): Principal = this.synchronized:
       principals.getOrElseUpdate(
         (actor.vendor, actor.vendorUserId),
@@ -123,8 +124,9 @@ private object ConsoleFlowFakes:
             else (h, map, removed, st, sid)
           )
     override def choiceMapFor(handle: MessageHandle): Option[RenderedChoiceMap] = this.synchronized:
-      rows.collectFirst { case (h, map, removed, _, _) if sameMessage(h, handle) =>
-        RenderedChoiceMap(h, h.revision, map, removed)
+      rows.collectFirst {
+        case (h, map, removed, _, _) if sameMessage(h, handle) =>
+          RenderedChoiceMap(h, h.revision, map, removed)
       }
     override def latestPendingPrompt(vendor: String, chatId: String): Option[RenderedChoiceMap] = this.synchronized:
       rows.toList.reverse.collectFirst {
@@ -192,8 +194,11 @@ private object ConsoleFlowFakes:
         )
     override def retry(id: UUID, at: Instant, possibleDuplicate: Boolean, error: String): Unit =
       this.synchronized:
-        states(id) = states(id).copy(status = OutboxStatus.FailedRetry, nextAttemptAt = Some(at),
-          possibleDuplicate = possibleDuplicate)
+        states(id) = states(id).copy(
+          status = OutboxStatus.FailedRetry,
+          nextAttemptAt = Some(at),
+          possibleDuplicate = possibleDuplicate
+        )
     override def dead(id: UUID, error: String): Unit = this.synchronized:
       states(id) = states(id).copy(status = OutboxStatus.Dead)
     override def failPermanently(id: UUID, error: String): Unit = this.synchronized:
@@ -249,9 +254,9 @@ private object ConsoleFlowFakes:
     private val rows = scala.collection.mutable.LinkedHashMap.empty[UUID, ConversationSession]
     def all: List[ConversationSession] = this.synchronized(rows.values.toList)
     override def loadForUpdate(principalKey: String, vendor: String, chatId: String): Option[ConversationSession] =
-      this.synchronized(rows.values.find(s =>
-        s.principalKey == principalKey && s.vendor == vendor && s.chatId == chatId
-      ))
+      this.synchronized(
+        rows.values.find(s => s.principalKey == principalKey && s.vendor == vendor && s.chatId == chatId)
+      )
     override def insert(session: ConversationSession): Unit = this.synchronized(rows += session.id -> session)
     override def save(session: ConversationSession): Unit = this.synchronized:
       rows.get(session.id) match
@@ -289,8 +294,18 @@ private object ConsoleFlowFakes:
     private val rows = ListBuffer.empty[StoredMedication]
     def all: List[StoredMedication] = this.synchronized(rows.toList)
     override def insert(row: NewMedication, now: Instant): Unit = this.synchronized:
-      rows += StoredMedication(row.id, row.accountId, row.name, row.name.trim.toLowerCase, row.doseAmount,
-        row.doseUnit, row.instructions, MedicationStatus.Active, now, now)
+      rows += StoredMedication(
+        row.id,
+        row.accountId,
+        row.name,
+        row.name.trim.toLowerCase,
+        row.doseAmount,
+        row.doseUnit,
+        row.instructions,
+        MedicationStatus.Active,
+        now,
+        now
+      )
     override def get(id: UUID): Option[StoredMedication] = this.synchronized(rows.find(_.id == id))
     override def findByNameNorm(accountId: UUID, nameNorm: String): Option[StoredMedication] =
       this.synchronized(
@@ -303,9 +318,8 @@ private object ConsoleFlowFakes:
     override def listAllForAccount(accountId: UUID): List[StoredMedication] =
       this.synchronized(rows.filter(_.accountId == accountId).toList)
     override def replace(edit: MedicationEdit, now: Instant): Option[StoredMedication] = this.synchronized:
-      val index = rows.indexWhere(r =>
-        r.id == edit.id && r.accountId == edit.accountId && r.updatedAt == edit.expectedUpdatedAt
-      )
+      val index =
+        rows.indexWhere(r => r.id == edit.id && r.accountId == edit.accountId && r.updatedAt == edit.expectedUpdatedAt)
       Option.when(index >= 0):
         val written = rows(index).copy(
           name = edit.name,
@@ -333,8 +347,19 @@ private object ConsoleFlowFakes:
     private val rows = ListBuffer.empty[StoredSchedule]
     def all: List[StoredSchedule] = this.synchronized(rows.toList)
     override def insert(row: NewSchedule, now: Instant): Unit = this.synchronized:
-      rows += StoredSchedule(row.id, row.medicationId, row.accountId, row.kind, ScheduleStatus.Active, 1, row.tz,
-        row.tzFollowsUser, row.startDate, row.endDate, None)
+      rows += StoredSchedule(
+        row.id,
+        row.medicationId,
+        row.accountId,
+        row.kind,
+        ScheduleStatus.Active,
+        1,
+        row.tz,
+        row.tzFollowsUser,
+        row.startDate,
+        row.endDate,
+        None
+      )
     override def get(id: UUID): Option[StoredSchedule] = this.synchronized(rows.find(_.id == id))
     override def getForUpdate(id: UUID): Option[StoredSchedule] = get(id)
     override def setStatus(id: UUID, status: ScheduleStatus, now: Instant): Unit = update(id)(_.copy(status = status))
@@ -366,8 +391,19 @@ private object ConsoleFlowFakes:
     private val rows = ListBuffer.empty[StoredScheduleRevision]
     def all: List[StoredScheduleRevision] = this.synchronized(rows.toList)
     override def append(row: NewScheduleRevision, now: Instant): Unit = this.synchronized:
-      rows += StoredScheduleRevision(row.id, row.scheduleId, row.revision, row.effectiveFrom, row.tz, row.rule,
-        row.policy, row.doseSnapshot, row.createdBy, row.reason, now)
+      rows += StoredScheduleRevision(
+        row.id,
+        row.scheduleId,
+        row.revision,
+        row.effectiveFrom,
+        row.tz,
+        row.rule,
+        row.policy,
+        row.doseSnapshot,
+        row.createdBy,
+        row.reason,
+        now
+      )
     override def latest(scheduleId: UUID): Option[StoredScheduleRevision] =
       this.synchronized(rows.filter(_.scheduleId == scheduleId).maxByOption(_.revision))
     override def get(scheduleId: UUID, revision: Int): Option[StoredScheduleRevision] =
@@ -386,16 +422,33 @@ private object ConsoleFlowFakes:
             (r.revision == row.revision || r.status != dosegram.core.domain.OccurrenceStatus.Cancelled)
         )
         if !duplicate then
-          rows += StoredOccurrence(row.id, row.accountId, row.medicationId, row.scheduleId, row.revision, row.origin,
-            row.localDate, row.localTime.map(t => java.time.LocalTime.of(t.hour, t.minute)), row.slotKey, row.tz,
-            row.dstKind, None, version = 1, row.state, Some(row.doseSnapshot))
+          rows += StoredOccurrence(
+            row.id,
+            row.accountId,
+            row.medicationId,
+            row.scheduleId,
+            row.revision,
+            row.origin,
+            row.localDate,
+            row.localTime.map(t => java.time.LocalTime.of(t.hour, t.minute)),
+            row.slotKey,
+            row.tz,
+            row.dstKind,
+            None,
+            version = 1,
+            row.state,
+            Some(row.doseSnapshot)
+          )
           inserted += 1
       }
       inserted
     override def get(id: UUID): Option[StoredOccurrence] = this.synchronized(rows.find(_.id == id))
     override def lockById(id: UUID): Option[StoredOccurrence] = get(id)
-    override def latestOpenForAccount(accountId: UUID, medicationId: Option[UUID], now: Instant)
-        : Option[StoredOccurrence] =
+    override def latestOpenForAccount(
+        accountId: UUID,
+        medicationId: Option[UUID],
+        now: Instant
+    ): Option[StoredOccurrence] =
       this.synchronized:
         rows
           .filter(r =>
@@ -421,8 +474,11 @@ private object ConsoleFlowFakes:
             r.copy(
               cancelReason = Some(reason),
               version = r.version + 1,
-              state = r.state.copy(status = dosegram.core.domain.OccurrenceStatus.Cancelled,
-                nextActionAt = None, epoch = r.state.epoch + 1)
+              state = r.state.copy(
+                status = dosegram.core.domain.OccurrenceStatus.Cancelled,
+                nextActionAt = None,
+                epoch = r.state.epoch + 1
+              )
             )
           else r
         }
@@ -460,9 +516,7 @@ private object ConsoleFlowFakes:
         case _ => false
     override def quarantine(id: UUID, retryAt: Instant, now: Instant): Unit = this.synchronized:
       errorCounts(id) = errorCounts(id) + 1
-      rows.mapInPlace(r =>
-        if r.id == id then r.copy(state = r.state.copy(nextActionAt = Some(retryAt))) else r
-      )
+      rows.mapInPlace(r => if r.id == id then r.copy(state = r.state.copy(nextActionAt = Some(retryAt))) else r)
     override def nextScheduledAfter(scheduleId: UUID, after: Instant): Option[Instant] =
       this.synchronized(
         rows
@@ -473,8 +527,11 @@ private object ConsoleFlowFakes:
       )
     override def epochIsStale(occurrenceId: UUID, epoch: Int): Boolean =
       this.synchronized(rows.find(_.id == occurrenceId).forall(_.state.epoch > epoch))
-    override def listForAccountBetween(accountId: UUID, from: java.time.LocalDate, to: java.time.LocalDate)
-        : List[StoredOccurrence] =
+    override def listForAccountBetween(
+        accountId: UUID,
+        from: java.time.LocalDate,
+        to: java.time.LocalDate
+    ): List[StoredOccurrence] =
       this.synchronized(
         rows
           .filter(r => r.accountId == accountId && !r.localDate.isBefore(from) && !r.localDate.isAfter(to))
@@ -488,18 +545,38 @@ private object ConsoleFlowFakes:
     def all: List[StoredDoseAction] = this.synchronized(rows.toList)
     override def append(row: NewDoseAction): Unit = this.synchronized:
       val seq = rows.count(_.occurrenceId == row.occurrenceId) + 1
-      rows += StoredDoseAction(row.id, row.occurrenceId, row.accountId, seq, row.action, row.actor, row.occurredAt,
-        row.occurredAt, row.priorStatus, row.newStatus, row.effectiveAt, row.reasonCode, row.note, row.undoesSeq,
-        row.catchUp, row.correlationId, row.idempotencyKey, row.metadata, row.vendor, row.platformIdentityId,
-        row.platformMessageId)
+      rows += StoredDoseAction(
+        row.id,
+        row.occurrenceId,
+        row.accountId,
+        seq,
+        row.action,
+        row.actor,
+        row.occurredAt,
+        row.occurredAt,
+        row.priorStatus,
+        row.newStatus,
+        row.effectiveAt,
+        row.reasonCode,
+        row.note,
+        row.undoesSeq,
+        row.catchUp,
+        row.correlationId,
+        row.idempotencyKey,
+        row.metadata,
+        row.vendor,
+        row.platformIdentityId,
+        row.platformMessageId
+      )
     override def listForOccurrence(occurrenceId: UUID): List[StoredDoseAction] =
       this.synchronized(rows.filter(_.occurrenceId == occurrenceId).sortBy(_.seq).toList)
 
   /** Policies from the in-memory revisions; a scheduled row with a missing revision throws (the poison-row path). */
   final class InMemoryPolicies(revisions: InMemoryRevisions) extends PolicyRepository:
     @volatile var quiet: Option[dosegram.core.domain.QuietHours] = None
-    override def forOccurrence(occ: StoredOccurrence)
-        : (dosegram.core.domain.ReminderPolicy, dosegram.core.domain.QuietHoursContext) =
+    override def forOccurrence(
+        occ: StoredOccurrence
+    ): (dosegram.core.domain.ReminderPolicy, dosegram.core.domain.QuietHoursContext) =
       val policy = (occ.scheduleId, occ.revision) match
         case (Some(scheduleId), Some(revision)) =>
           revisions

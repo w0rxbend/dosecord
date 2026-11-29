@@ -9,13 +9,15 @@ class SvgProfileSuite extends munit.FunSuite:
     assertEquals(SvgProfile.violations(svg), Vector.empty)
 
   test("elements that open a file or network path are violations"):
-    List("image", "foreignObject", "script", "style", "use", "clipPath", "mask", "pattern", "filter", "textPath").foreach { name =>
-      val found = SvgProfile.violations(document(s"<$name/>"))
-      assertEquals(found, Vector(s"element <$name> is outside the profile"))
-    }
+    List("image", "foreignObject", "script", "style", "use", "clipPath", "mask", "pattern", "filter", "textPath")
+      .foreach { name =>
+        val found = SvgProfile.violations(document(s"<$name/>"))
+        assertEquals(found, Vector(s"element <$name> is outside the profile"))
+      }
 
   test("an attribute outside the whitelist is a violation"):
-    val found = SvgProfile.violations(document("""<rect x="0" y="0" width="1" height="1" href="http://example.org/a.png"/>"""))
+    val found =
+      SvgProfile.violations(document("""<rect x="0" y="0" width="1" height="1" href="http://example.org/a.png"/>"""))
     assertEquals(found, Vector("attribute href is outside the profile"))
 
   test("a font family outside the pinned pack is a violation, including generic families"):
@@ -23,6 +25,10 @@ class SvgProfileSuite extends munit.FunSuite:
     assertEquals(found, Vector("font family 'sans-serif' is not in the font pack"))
 
   test("a paint server reference that is not a local gradient is a violation"):
-    val found = SvgProfile.violations(document("""<rect x="0" y="0" width="1" height="1" fill="url(http://example.org/#g1)"/>"""))
+    val found =
+      SvgProfile.violations(document("""<rect x="0" y="0" width="1" height="1" fill="url(http://example.org/#g1)"/>"""))
     assertEquals(found, Vector("fill refers outside the document"))
-    assertEquals(SvgProfile.violations(document("""<rect x="0" y="0" width="1" height="1" fill="url(#g1)"/>""")), Vector.empty)
+    assertEquals(
+      SvgProfile.violations(document("""<rect x="0" y="0" width="1" height="1" fill="url(#g1)"/>""")),
+      Vector.empty
+    )

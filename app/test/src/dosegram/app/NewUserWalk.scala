@@ -145,25 +145,39 @@ final class NewUserWalk(
         s"$at bot changes the buttons of #$id${if rows.isEmpty then " (none left)" else ":"}" :: rows
       case "sendPhoto" =>
         val id = call.sentMessageId.getOrElse(-1L)
-        val spoiler = if call.request.params.obj.get("has_spoiler").exists(_.boolOpt.contains(true)) then " (spoiler)" else ""
-        s"$at bot #$id [image$spoiler], caption:" :: body(call.text("caption").getOrElse("(no caption)")) ++ keyboard(id)
+        val spoiler =
+          if call.request.params.obj.get("has_spoiler").exists(_.boolOpt.contains(true)) then " (spoiler)" else ""
+        s"$at bot #$id [image$spoiler], caption:" :: body(call.text("caption").getOrElse("(no caption)")) ++ keyboard(
+          id
+        )
       case "sendDocument" =>
         val id = call.sentMessageId.getOrElse(-1L)
         s"$at bot #$id [document], caption:" :: body(call.text("caption").getOrElse("(no caption)"))
       case "sendMediaGroup" =>
-        val captions = call.request.params.obj.get("media").flatMap(_.arrOpt).toList.flatten
+        val captions = call.request.params.obj
+          .get("media")
+          .flatMap(_.arrOpt)
+          .toList
+          .flatten
           .map(item => item.obj.get("caption").flatMap(_.strOpt).getOrElse("(no caption)"))
-        s"$at bot [album of ${captions.size} images]" :: captions.zipWithIndex.flatMap((c, i) => s"      image ${i + 1}:" :: body(c))
+        s"$at bot [album of ${captions.size} images]" :: captions.zipWithIndex.flatMap((c, i) =>
+          s"      image ${i + 1}:" :: body(c)
+        )
       case "answerCallbackQuery" =>
         call.text("text") match
           case Some(text) =>
-            val kind = if call.request.params.obj.get("show_alert").exists(_.boolOpt.contains(true)) then "alert" else "toast"
+            val kind =
+              if call.request.params.obj.get("show_alert").exists(_.boolOpt.contains(true)) then "alert" else "toast"
             List(s"$at bot $kind: $text")
           case None => Nil
-      case "deleteMessage"     => List(s"$at bot deletes #${call.number("message_id").getOrElse(-1L)}")
-      case "setChatMenuButton" => List(s"$at bot sets the menu button")
+      case "deleteMessage"      => List(s"$at bot deletes #${call.number("message_id").getOrElse(-1L)}")
+      case "setChatMenuButton"  => List(s"$at bot sets the menu button")
       case "setMessageReaction" =>
-        val emoji = call.request.params.obj.get("reaction").flatMap(_.arrOpt).toList.flatten
+        val emoji = call.request.params.obj
+          .get("reaction")
+          .flatMap(_.arrOpt)
+          .toList
+          .flatten
           .flatMap(_.obj.get("emoji").flatMap(_.strOpt))
         List(s"$at bot reacts ${emoji.mkString(" ")} to #${call.number("message_id").getOrElse(-1L)}")
       case silent if Silent(silent) => Nil
@@ -216,8 +230,19 @@ object NewUserWalk:
 
   /** The calls of the bot's own upkeep, which the user never sees. */
   private val Silent = Set(
-    "getUpdates", "getMe", "setMyCommands", "getMyCommands", "deleteWebhook", "sendChatAction", "setMyDescription",
-    "setMyShortDescription", "setMyName", "getMyDescription", "getMyShortDescription", "getMyName", "getChatMenuButton"
+    "getUpdates",
+    "getMe",
+    "setMyCommands",
+    "getMyCommands",
+    "deleteWebhook",
+    "sendChatAction",
+    "setMyDescription",
+    "setMyShortDescription",
+    "setMyName",
+    "getMyDescription",
+    "getMyShortDescription",
+    "getMyName",
+    "getChatMenuButton"
   )
 
   private val QuietNanos = Duration.ofMillis(400).toNanos
@@ -232,7 +257,9 @@ object NewUserWalk:
       case _         => s"[$label]"
 
   private def rowsOf(call: RecordedCall): List[List[Button]] =
-    call.request.params.obj.get("reply_markup").toList
+    call.request.params.obj
+      .get("reply_markup")
+      .toList
       .flatMap(_.obj.get("inline_keyboard").flatMap(_.arrOpt).toList.flatten)
       .map(_.arr.toList.map { b =>
         val kind = List("callback_data", "url", "web_app").find(b.obj.contains).getOrElse("other")

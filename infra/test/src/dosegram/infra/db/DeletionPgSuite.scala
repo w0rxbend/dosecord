@@ -74,7 +74,9 @@ class DeletionPgSuite extends PgSuite:
   private def identityOf(user: String): UUID =
     withConnection: conn =>
       given Connection = conn
-      sql"SELECT id FROM platform_identities WHERE vendor_user_id = $user".queryOne[UUID]().getOrElse(fail("no identity"))
+      sql"SELECT id FROM platform_identities WHERE vendor_user_id = $user"
+        .queryOne[UUID]()
+        .getOrElse(fail("no identity"))
 
   private def count(query: String): Int =
     withConnection: conn =>
@@ -170,7 +172,9 @@ class DeletionPgSuite extends PgSuite:
       // once it is sent (ARCHITECTURE SEC-16, verification of cycle 9).
       assertEquals(tablesHolding(identity.toString), Nil, "no row of any table names the identity")
       assert(
-        count("SELECT count(*) FROM outbox_messages WHERE account_id IS NULL AND chat_key IS NULL AND status = 'sent'") >= 1,
+        count(
+          "SELECT count(*) FROM outbox_messages WHERE account_id IS NULL AND chat_key IS NULL AND status = 'sent'"
+        ) >= 1,
         "the goodbye was sent"
       )
       assertEquals(tablesHolding(rig.chat.chatId), Nil, s"a row names the chat: ${rowsHolding(rig.chat.chatId)}")
@@ -221,9 +225,15 @@ class DeletionPgSuite extends PgSuite:
       // An export made before the deletion holds the water records.
       rig.line("/export")
       rig.tap("Export all your records", "Export my data")
-      val worker = ExportWorker(rig.uow, rig.clock, IdSource.uuidV7(SecureRandom()),
-        RecordSummaries(RollupService(rig.uow, rig.clock)), (_ => Right("%PDF".getBytes)): RecordSummaryRenderer,
-        ExportMessages(rig.codec), _ => ())
+      val worker = ExportWorker(
+        rig.uow,
+        rig.clock,
+        IdSource.uuidV7(SecureRandom()),
+        RecordSummaries(RollupService(rig.uow, rig.clock)),
+        (_ => Right("%PDF".getBytes)): RecordSummaryRenderer,
+        ExportMessages(rig.codec),
+        _ => ()
+      )
       assert(worker.runOnce(), "the export is made")
       val exportKey = withConnection: conn =>
         given Connection = conn

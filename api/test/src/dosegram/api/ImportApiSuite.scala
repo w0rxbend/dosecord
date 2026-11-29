@@ -62,8 +62,10 @@ class ImportApiSuite extends ApiSuite:
     assertEquals(domain("domain").str, "hydration")
     assertEquals((domain("fresh").num, domain("duplicates").num, domain("imported").num), (2.0, 1.0, 0.0))
     assertEquals(preview.json("invalid").num, 1.0)
-    assertEquals(preview.json("errors").arr.map(e => (e("line").num, e("field").str, e("code").str)).toList,
-      List((5.0, "amount_ml", "out_of_range")))
+    assertEquals(
+      preview.json("errors").arr.map(e => (e("line").num, e("field").str, e("code").str)).toList,
+      List((5.0, "amount_ml", "out_of_range"))
+    )
     assert(!preview.body.contains("99999"), "a preview never echoes a value of the file")
     assertEquals(entries(account), 0, "a preview stores no entry")
 
@@ -95,11 +97,16 @@ class ImportApiSuite extends ApiSuite:
     val preview = batch(token, id, ujson.Obj("records" -> records, "ignored" -> 12, "firstIndex" -> 1))
     assertEquals(preview.status, 200, preview.body)
     assertEquals(preview.json("ignored").num, 12.0)
-    assertEquals(preview.json("domains").arr.map(d => d("domain").str -> d("fresh").num).toMap,
-      Map("hydration" -> 1.0, "sleep" -> 2.0))
+    assertEquals(
+      preview.json("domains").arr.map(d => d("domain").str -> d("fresh").num).toMap,
+      Map("hydration" -> 1.0, "sleep" -> 2.0)
+    )
     assertProblem(batch(token, id, ujson.Obj("csv" -> water)), 422, "validation_failed")
-    assertProblem(batch(token, id, ujson.Obj("records" -> ujson.Arr(ujson.Obj("type" -> "water")))), 422,
-      "validation_failed")
+    assertProblem(
+      batch(token, id, ujson.Obj("records" -> ujson.Arr(ujson.Obj("type" -> "water")))),
+      422,
+      "validation_failed"
+    )
     post(s"/api/v1/imports/$id/commit", ujson.Obj(), token, newKey())
     val tiers = withConnection: conn =>
       given Connection = conn
@@ -128,7 +135,8 @@ class ImportApiSuite extends ApiSuite:
   test("a batch may be up to 2 MB, where every other route stops at 64 kB; beyond it is 413"):
     val (_, token) = importer()
     val id = start(token, "dosegram_csv")
-    val rows = (0 until 4000).map(i => f"2026-11-1${i % 2}T${i % 24}%02d:${i % 60}%02d:00Z,${100 + i % 400}").mkString("\n")
+    val rows =
+      (0 until 4000).map(i => f"2026-11-1${i % 2}T${i % 24}%02d:${i % 60}%02d:00Z,${100 + i % 400}").mkString("\n")
     val large = ujson.Obj("csv" -> s"occurred_at,amount_ml\n$rows\n")
     assert(ujson.write(large).length > Endpoints.MaxBodyBytes)
     assertEquals(batch(token, id, large).status, 200)

@@ -36,9 +36,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** A new user's first day in the chat, walked through the production assembly on the fake wire, once in Ukrainian and
-  * once in English (docs/verification/new-user-review-2026-11-27.md). Nothing is seeded: `/start`, the medications,
-  * the reminders and every tracking domain go through the chat, the images through the report worker. The transcript
-  * is written to `$WALK_OUT` (or a temporary directory) for the review; the test holds the walk's invariants.
+  * once in English (docs/verification/new-user-review-2026-11-27.md). Nothing is seeded: `/start`, the medications, the
+  * reminders and every tracking domain go through the chat, the images through the report worker. The transcript is
+  * written to `$WALK_OUT` (or a temporary directory) for the review; the test holds the walk's invariants.
   */
 class NewUserWalkSuite extends PgSuite:
 
@@ -128,14 +128,25 @@ class NewUserWalkSuite extends PgSuite:
     val images = StatusImages.over(AnyBytes, StatusImages.Stores.inMemory, _ => ())
     supervised:
       val config = settings
-      val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(images, Some(PgInboundInbox(dataSource, DataKeys.development)))
+      val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(
+        images,
+        Some(PgInboundInbox(dataSource, DataKeys.development))
+      )
       Launch.start(config, dataSource, Launch.Parts(clock, Map("telegram" -> adapter), fast, images), log = _ => ())
       val chat = NewUserWalk(clock, wire, user, () => zone, () => inFlight(clock))
       try script(chat)
       catch
         case failure: AssertionError =>
-          println("inbox: " + strings("SELECT status || ':' || coalesce(failure_reason, '') FROM inbound_inbox ORDER BY sequence DESC LIMIT 5"))
-          println("outbox: " + strings("SELECT kind || ':' || status || ':' || next_attempt_at FROM outbox_messages ORDER BY created_at DESC LIMIT 5"))
+          println(
+            "inbox: " + strings(
+              "SELECT status || ':' || coalesce(failure_reason, '') FROM inbound_inbox ORDER BY sequence DESC LIMIT 5"
+            )
+          )
+          println(
+            "outbox: " + strings(
+              "SELECT kind || ':' || status || ':' || next_attempt_at FROM outbox_messages ORDER BY created_at DESC LIMIT 5"
+            )
+          )
           throw failure
       finally write(user, chat.transcript)
       (chat.transcript, chat.labels)

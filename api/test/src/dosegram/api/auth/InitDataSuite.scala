@@ -73,7 +73,10 @@ final class InitDataSuite extends munit.FunSuite:
     assertEquals(hmacVerifier().verify(raw, KnownAuthDate), Left(InitDataRejection.TooLarge))
 
   test("a broken percent escape and a pair without '=' are malformed"):
-    assertEquals(hmacVerifier().verify("auth_date=1&user=%zz&hash=00", KnownAuthDate), Left(InitDataRejection.Malformed))
+    assertEquals(
+      hmacVerifier().verify("auth_date=1&user=%zz&hash=00", KnownAuthDate),
+      Left(InitDataRejection.Malformed)
+    )
     assertEquals(hmacVerifier().verify("auth_date&hash=00", KnownAuthDate), Left(InitDataRejection.Malformed))
     assertEquals(hmacVerifier().verify("", KnownAuthDate), Left(InitDataRejection.Malformed))
 

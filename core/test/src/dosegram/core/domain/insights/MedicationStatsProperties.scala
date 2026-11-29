@@ -111,13 +111,14 @@ class MedicationStatsProperties extends munit.ScalaCheckSuite:
     }
 
   property("a daylight-saving day has 23 or 25 hours and keeps every dose taken inside it"):
-    forAll(InsightGens.genDstDay.flatMap(day => Gen.listOfN(12, InsightGens.genInstantOn(day._2, day._1)).map(day -> _))) {
-      case ((zone, date, hours), takenAt) =>
-        val length = Duration.between(LocalDays.startOf(date, zone), LocalDays.endOf(date, zone))
-        assertEquals(length, Duration.ofHours(hours.toLong))
-        val days = MedicationStats.byDay(takenAt.map(takenOnTimeAt), zone)
-        assertEquals(days.keySet, Set(date))
-        assertEquals(days(date).total.takenOnTime, 12)
+    forAll(
+      InsightGens.genDstDay.flatMap(day => Gen.listOfN(12, InsightGens.genInstantOn(day._2, day._1)).map(day -> _))
+    ) { case ((zone, date, hours), takenAt) =>
+      val length = Duration.between(LocalDays.startOf(date, zone), LocalDays.endOf(date, zone))
+      assertEquals(length, Duration.ofHours(hours.toLong))
+      val days = MedicationStats.byDay(takenAt.map(takenOnTimeAt), zone)
+      assertEquals(days.keySet, Set(date))
+      assertEquals(days(date).total.takenOnTime, 12)
     }
 
   property("the instants around a daylight-saving day belong to its neighbours"):

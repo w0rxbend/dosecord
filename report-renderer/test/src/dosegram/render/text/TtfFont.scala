@@ -5,8 +5,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 
-/** A minimal TrueType reader for the font-pack tests and the metrics generator: units per em, the Unicode character
-  * map (cmap formats 4 and 12) and horizontal advances (hmtx). It reads the pinned files only, never untrusted input.
+/** A minimal TrueType reader for the font-pack tests and the metrics generator: units per em, the Unicode character map
+  * (cmap formats 4 and 12) and horizontal advances (hmtx). It reads the pinned files only, never untrusted input.
   */
 final class TtfFont private (bytes: Array[Byte]):
   private val data = ByteBuffer.wrap(bytes)

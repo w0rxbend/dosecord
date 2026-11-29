@@ -3,8 +3,7 @@ package dosegram.core.chat
 import dosegram.contracts.*
 
 /** Stable textual rendering of renderer output for golden files. Everything the dispatcher would act on is visible: ops
-  * in order, chunks with lengths, controls with rows and styles, choice_map rows, and the report's
-  * rungs.
+  * in order, chunks with lengths, controls with rows and styles, choice_map rows, and the report's rungs.
   */
 object GoldenFormat:
 

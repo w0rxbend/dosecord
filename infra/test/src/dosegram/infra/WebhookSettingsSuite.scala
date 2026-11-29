@@ -33,9 +33,18 @@ class WebhookSettingsSuite extends munit.FunSuite:
     val Left(errors) = parse(
       webhook - "TELEGRAM_WEBHOOK_PATH_SECRET" - "TELEGRAM_WEBHOOK_SECRET_TOKEN" + ("PUBLIC_BASE_URL" -> "http://x")
     ): @unchecked
-    assert(errors.contains("TELEGRAM_WEBHOOK_PATH_SECRET is required when TELEGRAM_UPDATES_MODE=webhook"), errors.toString)
-    assert(errors.contains("TELEGRAM_WEBHOOK_SECRET_TOKEN is required when TELEGRAM_UPDATES_MODE=webhook"), errors.toString)
-    assert(errors.contains("PUBLIC_BASE_URL must be an https address when TELEGRAM_UPDATES_MODE=webhook"), errors.toString)
+    assert(
+      errors.contains("TELEGRAM_WEBHOOK_PATH_SECRET is required when TELEGRAM_UPDATES_MODE=webhook"),
+      errors.toString
+    )
+    assert(
+      errors.contains("TELEGRAM_WEBHOOK_SECRET_TOKEN is required when TELEGRAM_UPDATES_MODE=webhook"),
+      errors.toString
+    )
+    assert(
+      errors.contains("PUBLIC_BASE_URL must be an https address when TELEGRAM_UPDATES_MODE=webhook"),
+      errors.toString
+    )
 
   test("a PUBLIC_BASE_URL without a host is refused in webhook mode: setWebhook would get a URL Telegram rejects"):
     for base <- List("https://", "https:///path", "https:x") do
@@ -44,7 +53,10 @@ class WebhookSettingsSuite extends munit.FunSuite:
 
   test("a secret shorter than 16 characters or with characters Telegram refuses is rejected, and never quoted"):
     val Left(errors) = parse(
-      webhook ++ Map("TELEGRAM_WEBHOOK_PATH_SECRET" -> "CANARY-short", "TELEGRAM_WEBHOOK_SECRET_TOKEN" -> "CANARY secret/with space")
+      webhook ++ Map(
+        "TELEGRAM_WEBHOOK_PATH_SECRET" -> "CANARY-short",
+        "TELEGRAM_WEBHOOK_SECRET_TOKEN" -> "CANARY secret/with space"
+      )
     ): @unchecked
     val rule = "must be 16 to 256 characters of A-Z, a-z, 0-9, _ and -"
     assert(errors.contains(s"TELEGRAM_WEBHOOK_PATH_SECRET $rule"), errors.toString)

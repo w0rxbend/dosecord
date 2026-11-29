@@ -20,7 +20,9 @@ class ConsentNoticeVersionSuite extends munit.FunSuite:
   private def bothStages: String =
     Lang.values.toList
       .flatMap: lang =>
-        Lang.within(lang)(ConsentPurpose.values.toList.flatMap(p => List(ConsentCopy.statement(p), ConsentCopy.confirmation(p))))
+        Lang.within(lang)(
+          ConsentPurpose.values.toList.flatMap(p => List(ConsentCopy.statement(p), ConsentCopy.confirmation(p)))
+        )
       .mkString("\n")
 
   private def sha256(text: String): String =

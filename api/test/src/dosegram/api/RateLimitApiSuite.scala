@@ -2,9 +2,9 @@ package dosegram.api
 
 import java.time.Duration
 
-/** ARCHITECTURE API-18 (research brief 06 section 12.3), required by checkpoint CP3-a: 120 reads per minute per
-  * session and 60 writes per minute per account; a breach answers 429 with `Retry-After`. Every request that is not a
-  * `GET` counts as a write.
+/** ARCHITECTURE API-18 (research brief 06 section 12.3), required by checkpoint CP3-a: 120 reads per minute per session
+  * and 60 writes per minute per account; a breach answers 429 with `Retry-After`. Every request that is not a `GET`
+  * counts as a write.
   */
 final class RateLimitApiSuite extends ApiSuite:
 

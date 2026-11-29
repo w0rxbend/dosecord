@@ -14,8 +14,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** ROADMAP G8.2 over HTTP: the meal routes of ARCHITECTURE section 9.5 and MINI_APP section 7.8. A meal logged in the
-  * app is the same record as one logged in chat; a description is returned only to its owner; no answer carries
-  * energy, a nutrient or a target.
+  * app is the same record as one logged in chat; a description is returned only to its owner; no answer carries energy,
+  * a nutrient or a target.
   */
 final class NutritionApiSuite extends ApiSuite:
 
@@ -116,7 +116,10 @@ final class NutritionApiSuite extends ApiSuite:
     assertEquals(past.json("meal")("date").str, today.minusDays(1).toString)
     val future = meal(token, "mealType" -> "breakfast", "occurredAt" -> clock.now().plus(Duration.ofHours(2)).toString)
     assertEquals(future.fieldErrors, List("occurredAt" -> "in_future"))
-    assertEquals(meal(token, "mealType" -> "lunch", "description" -> "a" * 301).fieldErrors, List("description" -> "text_too_long"))
+    assertEquals(
+      meal(token, "mealType" -> "lunch", "description" -> "a" * 301).fieldErrors,
+      List("description" -> "text_too_long")
+    )
     assertEquals(meal(token, "mealType" -> "brunch").status, 400)
 
   test("recent descriptions are per meal type, distinct and newest first"):
@@ -137,8 +140,10 @@ final class NutritionApiSuite extends ApiSuite:
     val summary = get("/api/v1/nutrition/summary", token)
     assertEquals(summary.status, 200, summary.body)
     assertEquals(summary.json("days").arr.size, 7)
-    assertEquals(summary.json("perMeal").arr.map(m => m("mealType").str -> m("days").num.toInt).toList,
-      List("breakfast" -> 1, "lunch" -> 0, "dinner" -> 0))
+    assertEquals(
+      summary.json("perMeal").arr.map(m => m("mealType").str -> m("days").num.toInt).toList,
+      List("breakfast" -> 1, "lunch" -> 0, "dinner" -> 0)
+    )
     assertEquals(summary.json("text").str, "Breakfast 1, Lunch 0, Dinner 0 of 7 days")
     assert(!summary.body.contains("%"), summary.body)
     assert(summary.json("today")("text").str.endsWith("1 of 3 planned meals logged, 1 snack"), summary.body)
@@ -146,7 +151,11 @@ final class NutritionApiSuite extends ApiSuite:
     assertEquals(settings.json("planned").arr.map(_.str).toList, List("breakfast", "lunch", "dinner"))
     val none = patch("/api/v1/nutrition/settings", ujson.Obj("planned" -> ujson.Arr()), token, ifMatch(settings))
     assertEquals(none.status, 200, none.body)
-    assertProblem(patch("/api/v1/nutrition/settings", ujson.Obj("planned" -> ujson.Arr()), token, ifMatch(settings)), 412, "version_conflict")
+    assertProblem(
+      patch("/api/v1/nutrition/settings", ujson.Obj("planned" -> ujson.Arr()), token, ifMatch(settings)),
+      412,
+      "version_conflict"
+    )
     val snack = patch("/api/v1/nutrition/settings", ujson.Obj("planned" -> ujson.Arr("snack")), token, ifMatch(none))
     assertEquals(snack.fieldErrors, List("planned" -> "snack_not_planned"))
     val today = get("/api/v1/nutrition/summary", token).json("today")

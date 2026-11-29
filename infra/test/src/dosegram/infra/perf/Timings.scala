@@ -1,7 +1,7 @@
 package dosegram.infra.perf
 
-/** Wall-clock samples of one probe of docs/PERFORMANCE.md, in milliseconds, and their summary. A probe is a tool run
-  * by hand (`runMain`), not a test: its numbers depend on the host, so nothing asserts on them.
+/** Wall-clock samples of one probe of docs/PERFORMANCE.md, in milliseconds, and their summary. A probe is a tool run by
+  * hand (`runMain`), not a test: its numbers depend on the host, so nothing asserts on them.
   */
 final case class Timings(label: String, millis: Vector[Double]):
   private lazy val sorted = millis.sorted

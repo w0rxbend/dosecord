@@ -9,8 +9,8 @@ import org.testcontainers.utility.DockerImageName
 /** ROADMAP M1.11 acceptance on Testcontainers Postgres 18: the 30-day scenario simulation's dispatch transcript and
   * final stats match the committed goldens, and the run's invariants hold — zero dead letters, zero quarantined rows,
   * exactly one digest per outage-affected account with `unknown(outage)` rows, every user action idempotent. A `decide`
-  * or loop change that alters any dispatched message, timing or count fails here unless the goldens are regenerated
-  * and reviewed (`./mill tests.simulation.test.runMain dosegram.simulation.simulationGoldenGenerate`).
+  * or loop change that alters any dispatched message, timing or count fails here unless the goldens are regenerated and
+  * reviewed (`./mill tests.simulation.test.runMain dosegram.simulation.simulationGoldenGenerate`).
   */
 class SimulationSuite extends munit.FunSuite, TestContainerForAll:
 

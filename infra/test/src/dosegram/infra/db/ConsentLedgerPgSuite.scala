@@ -23,7 +23,8 @@ class ConsentLedgerPgSuite extends PgSuite:
 
   /** The ledger of the unit of work, one transaction per call. */
   private object ledger:
-    def isGranted(account: UUID, purpose: ConsentPurpose): Boolean = uow.transaction(_.consents.isGranted(account, purpose))
+    def isGranted(account: UUID, purpose: ConsentPurpose): Boolean =
+      uow.transaction(_.consents.isGranted(account, purpose))
     def grant(account: UUID, purpose: ConsentPurpose, notice: ConsentNotice, at: Instant): Boolean =
       uow.transaction(_.consents.grant(account, purpose, notice, ConsentTaps(at.minusSeconds(7), at)))
     def withdraw(account: UUID, purpose: ConsentPurpose, at: Instant): Boolean =

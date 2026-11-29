@@ -92,7 +92,8 @@ class MonthStatsSuite extends munit.FunSuite:
     assertEquals(figures.medication.get.figures.total.adherence.shown, Some(Ratio(8, 12)))
 
   test("a medication day with only cancelled doses is not a recorded day"):
-    val figures = month(medicationDays = Some(days(1 to 20)(day => if day <= 15 then doses(1, 0) else MedicationDay(Map.empty))))
+    val figures =
+      month(medicationDays = Some(days(1 to 20)(day => if day <= 15 then doses(1, 0) else MedicationDay(Map.empty))))
     assertEquals(figures.medication.get.recordedDays, 15)
 
   test("records outside the month are left out"):

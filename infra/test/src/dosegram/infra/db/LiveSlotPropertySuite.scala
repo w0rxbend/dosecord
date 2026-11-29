@@ -21,8 +21,8 @@ import org.scalacheck.Prop.forAll
 /** ROADMAP M1.5 property (acceptance 3): one live slot per `(schedule, local_date, slot_key)` across any sequence of
   * edits, pauses and zone moves, on Testcontainers Postgres 18. Additionally pins that the live rows of the latest
   * revision never leave the pure evaluator's window, and that every candidate of the latest revision is covered by
-  * exactly one live row — the latest revision's own, or an older kept row that owns the slot through the
-  * cross-revision live-slot index (ADR-004 arbitration suppresses the duplicate candidate).
+  * exactly one live row — the latest revision's own, or an older kept row that owns the slot through the cross-revision
+  * live-slot index (ADR-004 arbitration suppresses the duplicate candidate).
   */
 class LiveSlotPropertySuite extends PgSuite, munit.ScalaCheckSuite:
 
@@ -115,7 +115,8 @@ class LiveSlotPropertySuite extends PgSuite, munit.ScalaCheckSuite:
         now.plus(Evaluator.MaterialisationHorizon)
       )
       val expectedKeys = expected.map(candidate => (candidate.localDate, candidate.slotKey)).toSet
-      val expectedExact = expected.map(candidate => (candidate.localDate, candidate.slotKey, candidate.scheduledFor)).toSet
+      val expectedExact =
+        expected.map(candidate => (candidate.localDate, candidate.slotKey, candidate.scheduledFor)).toSet
       val live = fixtures.uow
         .transaction(_.occurrences.listBySchedule(created.scheduleId))
         .filter(_.status != OccurrenceStatus.Cancelled)

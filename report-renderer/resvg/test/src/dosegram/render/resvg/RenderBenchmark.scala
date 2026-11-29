@@ -7,8 +7,8 @@ import dosegram.render.card.Privacy
 import dosegram.render.svg.SvgEmitter
 import dosegram.render.tokens.Theme
 
-/** The measurement behind `docs/spikes/render-pipeline.md`: the cold first render of a fresh JVM, then per template
-  * the time to build the scene and emit SVG and the time to rasterise, over a number of warm samples. Run it with
+/** The measurement behind `docs/spikes/render-pipeline.md`: the cold first render of a fresh JVM, then per template the
+  * time to build the scene and emit SVG and the time to rasterise, over a number of warm samples. Run it with
   * `./mill report-renderer.resvg.test.runMain dosegram.render.resvg.measureRenders 100`.
   */
 object RenderBenchmark:
@@ -33,7 +33,13 @@ object RenderBenchmark:
     "refill/typical"
   )
 
-  final case class Timing(name: String, sceneMillis: Vector[Double], rasterMillis: Vector[Double], svgBytes: Int, pngBytes: Int)
+  final case class Timing(
+      name: String,
+      sceneMillis: Vector[Double],
+      rasterMillis: Vector[Double],
+      svgBytes: Int,
+      pngBytes: Int
+  )
 
   def percentile(samples: Vector[Double], share: Double): Double =
     val sorted = samples.sorted
@@ -56,7 +62,8 @@ object RenderBenchmark:
     Timing(name, samples.map(_._1), samples.map(_._2), samples.last._3, samples.last._4)
 
 @main def measureRenders(sampleCount: Int): Unit =
-  val binary = ResvgBinary.locate.getOrElse(throw IllegalStateException("resvg is not on the PATH and DOSEGRAM_RESVG is not set"))
+  val binary =
+    ResvgBinary.locate.getOrElse(throw IllegalStateException("resvg is not on the PATH and DOSEGRAM_RESVG is not set"))
   val renderer = CardRenderer(ResvgRasteriser(ResvgBinary.config(binary)))
   val (_, coldMillis) = RenderBenchmark.millisOf(RenderBenchmark.measure("day/partial", 1, renderer))
   println(f"cold first render (scene + SVG + rasterise, fresh JVM): $coldMillis%.0f ms")
@@ -70,7 +77,11 @@ object RenderBenchmark:
     )
   }
   val all = timings.flatMap(_.rasterMillis)
-  println(f"all templates, ${all.size} samples: raster p50 ${RenderBenchmark.percentile(all, 0.5)}%.1f ms, p95 ${RenderBenchmark.percentile(all, 0.95)}%.1f ms")
+  println(
+    f"all templates, ${all.size} samples: raster p50 ${RenderBenchmark.percentile(all, 0.5)}%.1f ms, p95 ${RenderBenchmark.percentile(all, 0.95)}%.1f ms"
+  )
   val runtime = Runtime.getRuntime
   System.gc()
-  println(f"JVM heap in use after the run: ${(runtime.totalMemory - runtime.freeMemory) / 1e6}%.1f MB (max ${runtime.maxMemory / 1e6}%.0f MB)")
+  println(
+    f"JVM heap in use after the run: ${(runtime.totalMemory - runtime.freeMemory) / 1e6}%.1f MB (max ${runtime.maxMemory / 1e6}%.0f MB)"
+  )

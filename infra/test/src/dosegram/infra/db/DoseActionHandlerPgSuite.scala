@@ -26,8 +26,8 @@ import scala.language.implicitConversions
 
 /** M1.10 acceptance on Testcontainers Postgres 18: the one-tap handler's `SELECT ... FOR UPDATE` against an in-flight
   * tick (the tap waits and applies on the fresh row, DESIGN.md section 7.4), the `dose_actions` idempotency key and
-  * vendor attribution, exactly one `intake_taken.v1` per taken, the second-Taken no-op, and `/log`'s manual
-  * occurrence — all through the real mediator and the M1.10 [[Application]] composition.
+  * vendor attribution, exactly one `intake_taken.v1` per taken, the second-Taken no-op, and `/log`'s manual occurrence
+  * — all through the real mediator and the M1.10 [[Application]] composition.
   */
 class DoseActionHandlerPgSuite extends PgSuite:
 
@@ -53,8 +53,8 @@ class DoseActionHandlerPgSuite extends PgSuite:
   private def dailyAt(times: String*): Rule.FixedTimes =
     Rule.FixedTimes(List(SlotGroup(Weekday.values.toList, times.toList.map(HhMm.unsafe))))
 
-  /** A linked identity with a known vendor user id plus its healthy primary channel (Fixtures.deliveryChannel mints
-    * its own vendor user id; the mediator's actor must match it).
+  /** A linked identity with a known vendor user id plus its healthy primary channel (Fixtures.deliveryChannel mints its
+    * own vendor user id; the mediator's actor must match it).
     */
   private def seedLinkedAccount(chatId: String): UUID =
     val accountId = UUID.randomUUID()
@@ -121,7 +121,14 @@ class DoseActionHandlerPgSuite extends PgSuite:
   private def mediator(clock: MutableClock, adapter: SyncAdapter)(using ox.Ox): ChatMediator =
     val uow = PgUnitOfWork(dataSource, clock, DataKeys.development)
     val adapters: Map[String, ChatAdapter] = Map("fake" -> adapter)
-    ChatMediator(uow, adapters, codec, Application.handler(uow, adapters, codec, clock)(textOnlyParts(uow, clock)), clock, CommandRegistry.byName)
+    ChatMediator(
+      uow,
+      adapters,
+      codec,
+      Application.handler(uow, adapters, codec, clock)(textOnlyParts(uow, clock)),
+      clock,
+      CommandRegistry.byName
+    )
 
   private def textOnlyParts(uow: dosegram.core.ports.UnitOfWork, clock: dosegram.core.ports.Clock): CaptureParts =
     CaptureParts.over(uow, clock, IdSource.uuidV7(java.util.random.RandomGenerator.getDefault), StatusCards.textOnly)
@@ -130,8 +137,15 @@ class DoseActionHandlerPgSuite extends PgSuite:
     ox.supervised:
       val account = seedLinkedAccount("chat-1")
       val clock = MutableClock(t0)
-      val created = fixtures.schedule(clock, account, "Vitamin D", dailyAt("09:00"), kyiv,
-        doseAmount = Some(BigDecimal(1000)), doseUnit = Some("IU"))
+      val created = fixtures.schedule(
+        clock,
+        account,
+        "Vitamin D",
+        dailyAt("09:00"),
+        kyiv,
+        doseAmount = Some(BigDecimal(1000)),
+        doseUnit = Some("IU")
+      )
       clock.advance(Duration.ofMinutes(365)) // 06:05Z: the 09:00 Kyiv dose is due
       val occurrenceId = fixtures.uow
         .transaction(_.occurrences.listBySchedule(created.scheduleId))
@@ -143,39 +157,52 @@ class DoseActionHandlerPgSuite extends PgSuite:
       // The in-flight tick: claims the row FOR UPDATE and holds the lock across the latch.
       val locked = CountDownLatch(1)
       val release = CountDownLatch(1)
-      val tick = Thread.ofVirtual().start(() =>
-        fixtures.uow.transaction: tx =>
-          val rows = tx.occurrences.claimDue(clock.now(), 50)
-          assert(rows.size == 1, s"one claimed row, got ${rows.size}")
-          locked.countDown()
-          release.await()
-          val occ = rows.head
-          val dueState = occ.state.copy(
-            status = OccurrenceStatus.Due,
-            reminderSeq = 1,
-            lastRemindedAt = Some(clock.now()),
-            nextActionAt = Some(clock.now().plusSeconds(600)),
-            epoch = occ.state.epoch + 1
-          )
-          assert(tx.occurrences.applyTransition(occ.id, occ.version, occ.state.epoch, dueState, clock.now()))
-          tx.doseActions.append(
-            NewDoseAction.from(
-              ActionRowIntent(DoseActionKind.ReminderSent, DomainActor.System, clock.now(),
-                OccurrenceStatus.Pending, OccurrenceStatus.Due),
-              occ.id,
-              occ.accountId,
-              "tick"
+      val tick = Thread
+        .ofVirtual()
+        .start(() =>
+          fixtures.uow.transaction: tx =>
+            val rows = tx.occurrences.claimDue(clock.now(), 50)
+            assert(rows.size == 1, s"one claimed row, got ${rows.size}")
+            locked.countDown()
+            release.await()
+            val occ = rows.head
+            val dueState = occ.state.copy(
+              status = OccurrenceStatus.Due,
+              reminderSeq = 1,
+              lastRemindedAt = Some(clock.now()),
+              nextActionAt = Some(clock.now().plusSeconds(600)),
+              epoch = occ.state.epoch + 1
             )
-          )
-          ()
-      )
+            assert(tx.occurrences.applyTransition(occ.id, occ.version, occ.state.epoch, dueState, clock.now()))
+            tx.doseActions.append(
+              NewDoseAction.from(
+                ActionRowIntent(
+                  DoseActionKind.ReminderSent,
+                  DomainActor.System,
+                  clock.now(),
+                  OccurrenceStatus.Pending,
+                  OccurrenceStatus.Due
+                ),
+                occ.id,
+                occ.accountId,
+                "tick"
+              )
+            )
+            ()
+        )
       locked.await()
 
       // The tap: its transaction blocks on the row lock until the tick commits, then decides on the fresh row.
-      Thread.ofVirtual().start(() => m.push(event(
-        Inbound.InteractionSubmitted(callbackRef(token("dose.taken", occurrenceId)), None),
-        "evt-tap-1"
-      )))
+      Thread
+        .ofVirtual()
+        .start(() =>
+          m.push(
+            event(
+              Inbound.InteractionSubmitted(callbackRef(token("dose.taken", occurrenceId)), None),
+              "evt-tap-1"
+            )
+          )
+        )
       Thread.sleep(300)
       assert(sendsOf(adapter).isEmpty, "the tap is still waiting on the row the tick holds")
       release.countDown()
@@ -199,16 +226,22 @@ class DoseActionHandlerPgSuite extends PgSuite:
       val clock = MutableClock(t0)
       val created = fixtures.schedule(clock, account, "Vitamin D", dailyAt("09:00"), kyiv)
       clock.advance(Duration.ofMinutes(365))
-      val occurrenceId = fixtures.occurrenceAt(created.scheduleId, Instant.parse("2026-09-21T06:00:00Z"), "tx900",
-        status = OccurrenceStatus.Due)
+      val occurrenceId = fixtures.occurrenceAt(
+        created.scheduleId,
+        Instant.parse("2026-09-21T06:00:00Z"),
+        "tx900",
+        status = OccurrenceStatus.Due
+      )
       val adapter = SyncAdapter(FakeAdapter(CapabilityProfiles.Console))
       val m = mediator(clock, adapter)
       val source = MessageHandle("fake", "chat-1", "m1")
 
-      m.push(event(
-        Inbound.InteractionSubmitted(callbackRef(token("dose.taken", occurrenceId)), Some(source)),
-        "evt-taken-1"
-      ))
+      m.push(
+        event(
+          Inbound.InteractionSubmitted(callbackRef(token("dose.taken", occurrenceId)), Some(source)),
+          "evt-taken-1"
+        )
+      )
       await(sendsOf(adapter).size == 1, "the recorded toast")
 
       val actions = fixtures.uow.transaction(_.doseActions.listForOccurrence(occurrenceId))
@@ -223,10 +256,12 @@ class DoseActionHandlerPgSuite extends PgSuite:
       )
 
       // A second Taken on the same control: "Already recorded", no new action row, no new domain event.
-      m.push(event(
-        Inbound.InteractionSubmitted(callbackRef(token("dose.taken", occurrenceId)), Some(source)),
-        "evt-taken-2"
-      ))
+      m.push(
+        event(
+          Inbound.InteractionSubmitted(callbackRef(token("dose.taken", occurrenceId)), Some(source)),
+          "evt-taken-2"
+        )
+      )
       await(sendsOf(adapter).size == 2, "the already-recorded answer")
       assert(sendsOf(adapter)(1).message.chunks.exists(_.contains("Already recorded at")), s"$sendsOf(adapter)")
       assertEquals(fixtures.uow.transaction(_.doseActions.listForOccurrence(occurrenceId)).size, 1)
@@ -254,7 +289,8 @@ class DoseActionHandlerPgSuite extends PgSuite:
             s"SELECT id, origin, status, slot_key FROM dose_occurrences WHERE account_id = '$account'"
           )
           val out = List.newBuilder[(UUID, String, String, String)]
-          while rs.next() do out += ((UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3), rs.getString(4)))
+          while rs.next() do
+            out += ((UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3), rs.getString(4)))
           out.result()
         finally st.close()
       }
@@ -284,11 +320,15 @@ class DoseActionHandlerPgSuite extends PgSuite:
 
       // Two processes take two updates of the same picker at once; the picker's primary key admits one occurrence.
       val start = CountDownLatch(1)
-      val racers = List("evt-log-a", "evt-log-b").zip(mediators).map: (id, m) =>
-        Thread.ofVirtual().start(() =>
-          start.await()
-          m.push(event(tap, id))
-        )
+      val racers = List("evt-log-a", "evt-log-b")
+        .zip(mediators)
+        .map: (id, m) =>
+          Thread
+            .ofVirtual()
+            .start(() =>
+              start.await()
+              m.push(event(tap, id))
+            )
       start.countDown()
       racers.foreach(_.join(15_000))
       await(toasts.size == 2, s"both taps answered: $toasts")
@@ -319,10 +359,14 @@ class DoseActionHandlerPgSuite extends PgSuite:
 
       m.push(event(Inbound.InteractionSubmitted(callbackRef(token("dose.log", medication)), Some(picker)), "evt-log"))
       await(toasts.size == 1, s"the log answered: $toasts")
-      val occurrenceId = fixtures.uow.transaction(_.occurrences.listForAccountBetween(account, java.time.LocalDate.MIN,
-        java.time.LocalDate.MAX)).head.id
+      val occurrenceId = fixtures.uow
+        .transaction(_.occurrences.listForAccountBetween(account, java.time.LocalDate.MIN, java.time.LocalDate.MAX))
+        .head
+        .id
       clock.advance(Duration.ofMinutes(5))
-      m.push(event(Inbound.InteractionSubmitted(callbackRef(token("dose.undo", occurrenceId)), Some(picker)), "evt-undo"))
+      m.push(
+        event(Inbound.InteractionSubmitted(callbackRef(token("dose.undo", occurrenceId)), Some(picker)), "evt-undo")
+      )
       await(
         fixtures.uow.transaction(_.occurrences.get(occurrenceId)).exists(_.status == OccurrenceStatus.Cancelled),
         "the undo cancelled the manual row"

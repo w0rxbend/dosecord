@@ -80,9 +80,15 @@ class TransportSealingPgSuite extends PgSuite:
       assert(rig.line("/meds").exists(_.contains(name)), "the /meds reply names the medication")
       rig.line("/export")
       rig.tap("Export all your records", "Export my data")
-      val worker = ExportWorker(rig.uow, rig.clock, IdSource.uuidV7(SecureRandom()),
-        RecordSummaries(RollupService(rig.uow, rig.clock)), (_ => Right("%PDF".getBytes)): RecordSummaryRenderer,
-        ExportMessages(rig.codec), _ => ())
+      val worker = ExportWorker(
+        rig.uow,
+        rig.clock,
+        IdSource.uuidV7(SecureRandom()),
+        RecordSummaries(RollupService(rig.uow, rig.clock)),
+        (_ => Right("%PDF".getBytes)): RecordSummaryRenderer,
+        ExportMessages(rig.codec),
+        _ => ()
+      )
       assert(worker.runOnce(), "the export is made")
 
       assertEquals(columnsHolding(name), Nil, "columns that hold the medication name")

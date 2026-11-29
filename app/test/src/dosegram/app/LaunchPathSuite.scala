@@ -274,10 +274,13 @@ class LaunchPathSuite extends PgSuite:
     )
     assertEquals(child.exitCode(within = 60.seconds), Some(0), s"output:\n${child.output}")
     assert(child.output.contains("purge: replayed 1 deletion(s) of the purge list"), child.output)
-    assertEquals(withConnection { conn =>
-      given java.sql.Connection = conn
-      sql"SELECT count(*) FROM users WHERE id = $account".queryOne[Int]()
-    }, Some(0))
+    assertEquals(
+      withConnection { conn =>
+        given java.sql.Connection = conn
+        sql"SELECT count(*) FROM users WHERE id = $account".queryOne[Int]()
+      },
+      Some(0)
+    )
 
   // The console's per-chat token bucket holds 5 sends and refills 1 per second (TokenBuckets.Default), so one batch
   // of 14 due reminders stays in flight for about 9 s after the fifth is printed. SIGTERM lands in the middle of it,

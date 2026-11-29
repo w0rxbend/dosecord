@@ -69,7 +69,10 @@ final class ReminderApiSuite extends ApiSuite:
     assertEquals(on.status, 200, on.body)
     val water = kind(on.json, "water")
     assertEquals(water("presetName").str, "Work hours, every 30 min")
-    assertEquals(Instant.parse(water("nextAt").str).atZone(java.time.ZoneId.of("Europe/Kyiv")).toLocalTime.toString, "09:30")
+    assertEquals(
+      Instant.parse(water("nextAt").str).atZone(java.time.ZoneId.of("Europe/Kyiv")).toLocalTime.toString,
+      "09:30"
+    )
     assertEquals(turnOn(token, "water.work_hours_30", key).body, on.body, "a repeat answers the same")
     assertProblem(turnOn(token, "water.hourly", key), 422, "idempotency_key_reuse")
     assertEquals(turnOn(token, "nope").fieldErrors, List("presetId" -> "unknown"))
@@ -122,7 +125,10 @@ final class ReminderApiSuite extends ApiSuite:
     val paused = post("/api/v1/reminders/pause", ujson.Obj("hours" -> 3), token, newKey())
     assertEquals(paused.status, 200, paused.body)
     assert(paused.json.obj.contains("pausedUntil"))
-    assertEquals(post("/api/v1/reminders/pause", ujson.Obj("hours" -> 30), token, newKey()).fieldErrors, List("hours" -> "out_of_range"))
+    assertEquals(
+      post("/api/v1/reminders/pause", ujson.Obj("hours" -> 30), token, newKey()).fieldErrors,
+      List("hours" -> "out_of_range")
+    )
     assert(!post("/api/v1/reminders/pause", ujson.Obj("hours" -> 0), token, newKey()).json.obj.contains("pausedUntil"))
     val timeline = get("/api/v1/reminders/timeline", token)
     assertEquals(timeline.status, 200, timeline.body)

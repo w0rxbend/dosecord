@@ -13,8 +13,8 @@ import scala.language.implicitConversions
 
 /** Finding 2 of the verification of 2026-11-27 and BOT_UX BUX-CONS-04 on Testcontainers Postgres 18, from the
   * production code path: a night typed before the `sleep` consent is recorded once the consent is confirmed, so the
-  * user does not type it again. While the consent is open the night is held sealed, "Not now" forgets it, and after
-  * 30 minutes "Confirm" opens the sleep card instead.
+  * user does not type it again. While the consent is open the night is held sealed, "Not now" forgets it, and after 30
+  * minutes "Confirm" opens the sleep card instead.
   */
 class SleepConsentPgSuite extends PgSuite:
 
@@ -33,7 +33,10 @@ class SleepConsentPgSuite extends PgSuite:
     rig.uow.transaction(_.tracking.sleep.latestLiveEpisode(account))
 
   private def clockTimes(episode: SleepEpisode): (String, String) =
-    (episode.interval.onset.at.atZone(Kyiv).toLocalTime.toString, episode.interval.wake.at.atZone(Kyiv).toLocalTime.toString)
+    (
+      episode.interval.onset.at.atZone(Kyiv).toLocalTime.toString,
+      episode.interval.wake.at.atZone(Kyiv).toLocalTime.toString
+    )
 
   test("a night typed before the consent is recorded after the confirming tap, as of the typed message"):
     withRig("sleep-1"): rig =>

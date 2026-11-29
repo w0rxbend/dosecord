@@ -5,9 +5,9 @@ import dosegram.core.domain.copy.DoseActionKind
 import java.time.Instant
 
 /** Named pins for `Projection.fold` (ROADMAP M1.4b), complementing the random-sequence property with scenarios that
-    * must keep meaning what they mean: the empty log, the snooze-wake reminder not counted in `reminder_seq`, undo
-    * clearing the resolution, and `note_added` leaving the lifecycle untouched.
-    */
+  * must keep meaning what they mean: the empty log, the snooze-wake reminder not counted in `reminder_seq`, undo
+  * clearing the resolution, and `note_added` leaving the lifecycle untouched.
+  */
 class ProjectionSuite extends munit.FunSuite:
 
   private val policy: ReminderPolicy = ReminderPolicy()

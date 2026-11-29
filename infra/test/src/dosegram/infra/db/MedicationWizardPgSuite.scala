@@ -25,8 +25,8 @@ import scala.language.implicitConversions
 /** M1.9 acceptance on Testcontainers Postgres 18 (the in-memory half is `MedicationWizardSuite` and `MenuSuite`): the
   * add-medication wizard's rows (medication, schedule, revision, the 48 h occurrences, `schedule_created.v1`, NULL
   * instructions), restart survival at every step through a fresh engine over the same database, `/cancel` leaving no
-  * row, pause -> resume from the menu firing the next slot, Account -> Timezone moving the following schedule only,
-  * and `/history` matching `dose_occurrences` for the seeded 7 days.
+  * row, pause -> resume from the menu firing the next slot, Account -> Timezone moving the following schedule only, and
+  * `/history` matching `dose_occurrences` for the seeded 7 days.
   */
 class MedicationWizardPgSuite extends PgSuite:
 
@@ -114,8 +114,7 @@ class MedicationWizardPgSuite extends PgSuite:
 
     def choiceWire(containing: String, label: String): String =
       adapter.inner.synchronized:
-        adapter.inner.sent
-          .reverse
+        adapter.inner.sent.reverse
           .collectFirst:
             case (_, rendered) if rendered.chunks.exists(_.contains(containing)) =>
               rendered.choiceMap.collectFirst { case e if e.label == label => e.callback }
@@ -132,7 +131,9 @@ class MedicationWizardPgSuite extends PgSuite:
         t0,
         actor = actor,
         chat = ChatRef("fake", "dm:user-1"),
-        body = Inbound.InteractionSubmitted(CallbackRef(payload.action.id, payload.subject, payload.value, payload.mode == CallbackMode.Slot, wire), None
+        body = Inbound.InteractionSubmitted(
+          CallbackRef(payload.action.id, payload.subject, payload.value, payload.mode == CallbackMode.Slot, wire),
+          None
         )
       )
       val before = sends.size
@@ -173,8 +174,17 @@ class MedicationWizardPgSuite extends PgSuite:
         instructions: Option[String] = None,
         tzFollowsUser: Boolean = true
     ) =
-      fixtures.schedule(clock, accountId, name, rule, zone, doseAmount = doseAmount, doseUnit = doseUnit,
-        instructions = instructions, tzFollowsUser = tzFollowsUser)
+      fixtures.schedule(
+        clock,
+        accountId,
+        name,
+        rule,
+        zone,
+        doseAmount = doseAmount,
+        doseUnit = doseUnit,
+        instructions = instructions,
+        tzFollowsUser = tzFollowsUser
+      )
 
     /** The console-grammar wizard drive: /menu -> Medications -> Add medication -> the four answers. */
     def driveWizardToForm(instructions: String): Unit =
@@ -260,8 +270,7 @@ class MedicationWizardPgSuite extends PgSuite:
       assertEquals(medications.head.doseUnit, Some("IU"))
       assertEquals(medications.head.instructions, Some("with breakfast"))
 
-      val schedule = fixtures.uow.transaction(_.schedules.listForMedication(
-        medicationIdOf("Vitamin D")).head)
+      val schedule = fixtures.uow.transaction(_.schedules.listForMedication(medicationIdOf("Vitamin D")).head)
       assertEquals(schedule.kind, "fixed_times")
       assertEquals(schedule.tz.getId, "Europe/Kyiv")
       assert(schedule.tzFollowsUser)
@@ -340,7 +349,10 @@ class MedicationWizardPgSuite extends PgSuite:
 
       val restarted = rig.restartEngine()
       assertEquals(restarted.resumePending(), 1)
-      assert(rig.sends.last.message.chunks.exists(_.contains(WizardCopy.daysPrompt)), "the re-sent prompt is the days step's")
+      assert(
+        rig.sends.last.message.chunks.exists(_.contains(WizardCopy.daysPrompt)),
+        "the re-sent prompt is the days step's"
+      )
 
       rig.tapLabel(WizardCopy.daysPrompt, WizardCopy.everyDay)
       rig.tapLabel("every day 09:00", Labels.Create)
@@ -360,15 +372,20 @@ class MedicationWizardPgSuite extends PgSuite:
       assert(rig.sends.last.message.chunks.exists(_.contains("1) Mon")), "the re-sent prompt is the picker's")
 
       rig.line("1 3 5")
-      assert(rig.sends.last.message.chunks.exists(_.contains("on Mon, Wed, Fri")), s"the card: ${rig.sends.last.message.chunks}")
+      assert(
+        rig.sends.last.message.chunks.exists(_.contains("on Mon, Wed, Fri")),
+        s"the card: ${rig.sends.last.message.chunks}"
+      )
       rig.tapLabel("on Mon, Wed, Fri", Labels.Create)
       assertEquals(medicationRows().size, 1)
       val revision = withConnection { conn =>
         given Connection = conn
         sql"SELECT rule FROM schedule_revisions WHERE revision = 1".queryOne[String]()
       }
-      assert(revision.get.contains("\"Mon\"") && revision.get.contains("\"Wed\"") && revision.get.contains("\"Fri\""),
-        s"the custom days: $revision")
+      assert(
+        revision.get.contains("\"Mon\"") && revision.get.contains("\"Wed\"") && revision.get.contains("\"Fri\""),
+        s"the custom days: $revision"
+      )
 
   test("restart at the confirm step: the card is re-sent and Create completes"):
     ox.supervised:
@@ -380,7 +397,10 @@ class MedicationWizardPgSuite extends PgSuite:
 
       val restarted = rig.restartEngine()
       assertEquals(restarted.resumePending(), 1)
-      assert(rig.sends.last.message.chunks.exists(_.contains("every day 09:00 Europe/Kyiv")), "the re-sent prompt is the card's")
+      assert(
+        rig.sends.last.message.chunks.exists(_.contains("every day 09:00 Europe/Kyiv")),
+        "the re-sent prompt is the card's"
+      )
 
       rig.tapLabel("every day 09:00 Europe/Kyiv", Labels.Create)
       assertEquals(medicationRows().size, 1)
@@ -397,7 +417,10 @@ class MedicationWizardPgSuite extends PgSuite:
       rig.line("/menu")
       rig.tapLabel("What would you like to do?", "Medications")
       rig.tapLabel("Medications", "Pause")
-      assert(rig.sends.last.message.chunks.exists(_.contains("Paused since Mon")), s"paused: ${rig.sends.last.message.chunks}")
+      assert(
+        rig.sends.last.message.chunks.exists(_.contains("Paused since Mon")),
+        s"paused: ${rig.sends.last.message.chunks}"
+      )
       assertEquals(
         occurrenceRows(created.scheduleId).map(_.status).distinct,
         List("cancelled"),
@@ -458,8 +481,14 @@ class MedicationWizardPgSuite extends PgSuite:
     ox.supervised:
       val rig = Rig()
       val accountId = rig.seedAccount()
-      val created = rig.seedSchedule(accountId, "Vitamin D", dailyAt("09:00"), kyiv,
-        doseAmount = Some(BigDecimal(1000)), doseUnit = Some("IU"))
+      val created = rig.seedSchedule(
+        accountId,
+        "Vitamin D",
+        dailyAt("09:00"),
+        kyiv,
+        doseAmount = Some(BigDecimal(1000)),
+        doseUnit = Some("IU")
+      )
       // Six seeded days with resolved statuses (Tue 15 .. Sun 20).
       val days = List(
         ("2026-09-15T06:00:00Z", "taken_on_time"),
@@ -476,13 +505,19 @@ class MedicationWizardPgSuite extends PgSuite:
       withConnection { conn =>
         given Connection = conn
         sql"""UPDATE dose_occurrences
-              SET effective_at = ${Instant.parse("2026-09-15T06:10:00Z")}, taken_at = ${Instant.parse("2026-09-15T06:10:00Z")}
+              SET effective_at = ${Instant.parse("2026-09-15T06:10:00Z")}, taken_at = ${Instant.parse(
+            "2026-09-15T06:10:00Z"
+          )}
               WHERE slot_key = 'taken_on_time'""".execute()
         sql"""UPDATE dose_occurrences
-              SET effective_at = ${Instant.parse("2026-09-20T06:10:00Z")}, taken_at = ${Instant.parse("2026-09-20T06:10:00Z")}
+              SET effective_at = ${Instant.parse("2026-09-20T06:10:00Z")}, taken_at = ${Instant.parse(
+            "2026-09-20T06:10:00Z"
+          )}
               WHERE slot_key = 'taken_on_time2'""".execute()
         sql"""UPDATE dose_occurrences
-              SET effective_at = ${Instant.parse("2026-09-16T08:30:00Z")}, taken_at = ${Instant.parse("2026-09-16T08:30:00Z")}
+              SET effective_at = ${Instant.parse("2026-09-16T08:30:00Z")}, taken_at = ${Instant.parse(
+            "2026-09-16T08:30:00Z"
+          )}
               WHERE slot_key = 'taken_late'""".execute()
         sql"""UPDATE dose_occurrences
               SET status = 'skipped', skipped_at = ${Instant.parse("2026-09-17T07:00:00Z")},
@@ -508,8 +543,11 @@ class MedicationWizardPgSuite extends PgSuite:
       }
       assertEquals(expected, Some(7L), "6 seeded rows + today's materialised dose")
       assert(history.exists(_.contains("Last 7 days")), s"the title: $history")
-      assertEquals(history.flatMap(_.split("\n")).count(_.contains("09:00 Vitamin D 1000 IU —")), 7,
-        s"one line per row: $history")
+      assertEquals(
+        history.flatMap(_.split("\n")).count(_.contains("09:00 Vitamin D 1000 IU —")),
+        7,
+        s"one line per row: $history"
+      )
       assert(history.exists(_.contains("09:00 Vitamin D 1000 IU — taken at 09:10")), s"on-time: $history")
       assert(history.exists(_.contains("09:00 Vitamin D 1000 IU — taken at 11:30 (late)")), s"late: $history")
       assert(history.exists(_.contains("09:00 Vitamin D 1000 IU — skipped at 10:00")), s"skipped: $history")

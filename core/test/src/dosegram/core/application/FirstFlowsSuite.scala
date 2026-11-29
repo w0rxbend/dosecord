@@ -19,9 +19,9 @@ import scala.io.Source
 import scala.util.Using
 
 /** M0.12d acceptance on `FakeAdapter(CapabilityProfiles.Console)` over the in-memory ports: the `/start` create flow
-  * (timezone pick, invalid zone, confirm), `/help` from the registry, the refusal of `/mood`, and the
-  * already-linked refusal — one transcript golden plus row-level assertions on the in-memory stores. The Postgres half
-  * is `infra`'s `FirstFlowsPgSuite`; the real-console half is `adapter-console`'s `ConsoleFirstFlowsSuite`.
+  * (timezone pick, invalid zone, confirm), `/help` from the registry, the refusal of `/mood`, and the already-linked
+  * refusal — one transcript golden plus row-level assertions on the in-memory stores. The Postgres half is `infra`'s
+  * `FirstFlowsPgSuite`; the real-console half is `adapter-console`'s `ConsoleFirstFlowsSuite`.
   */
 class FirstFlowsSuite extends munit.FunSuite:
 

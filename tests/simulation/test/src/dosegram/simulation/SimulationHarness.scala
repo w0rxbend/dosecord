@@ -50,10 +50,10 @@ final case class PersonaRuntime(
 )
 
 /** The M1.11 simulation harness: the REAL ReminderLoop, Materialiser, OutboxDispatcher, ChatMediator and M1.10
-  * Application handler composition, all on the one injected virtual clock, against Testcontainers Postgres. The
-  * harness never decides anything itself: user behaviour arrives as console-style wire events (numbered quoted
-  * replies, `/commands`, plain text) through the real mediator, and the only direct product call is the same-day
-  * schedule edit, whose UI is M3.2 (the M1.5 `ScheduleLifecycle.edit` data side the M1.9 update path already uses).
+  * Application handler composition, all on the one injected virtual clock, against Testcontainers Postgres. The harness
+  * never decides anything itself: user behaviour arrives as console-style wire events (numbered quoted replies,
+  * `/commands`, plain text) through the real mediator, and the only direct product call is the same-day schedule edit,
+  * whose UI is M3.2 (the M1.5 `ScheduleLifecycle.edit` data side the M1.9 update path already uses).
   *
   * Time stepping is event-driven: the clock jumps to the next occurrence `next_action_at` or the next scripted user
   * action, whichever is earlier; the 6 h outage is simply a window with no ticks (the worker is down), which is what
@@ -85,7 +85,7 @@ final class SimulationHarness(dataSource: DataSource, val clock: MutableClock, t
   private lazy val loop =
     ReminderLoop(uow, Materialiser(uow, clock), Wake.polling, clock, instance = "sim-worker")
   private lazy val dispatcher =
-    val rng = new scala.util.Random(0x5EEDL) // seeded: the M1.7 backoff jitter draw is injectable
+    val rng = new scala.util.Random(0x5eedL) // seeded: the M1.7 backoff jitter draw is injectable
     OutboxDispatcher(
       uow,
       Map("console" -> mux),
@@ -138,8 +138,15 @@ final class SimulationHarness(dataSource: DataSource, val clock: MutableClock, t
     )
     val console = PersonaConsole(personaId, personaId, clock)
     val runtime =
-      PersonaRuntime(personaId, accountId, outcome.scheduleId, medicationName, chatId,
-        PlatformIdentity("console", personaId), console)
+      PersonaRuntime(
+        personaId,
+        accountId,
+        outcome.scheduleId,
+        medicationName,
+        chatId,
+        PlatformIdentity("console", personaId),
+        console
+      )
     personas += personaId -> runtime
     runtime
 
@@ -160,7 +167,9 @@ final class SimulationHarness(dataSource: DataSource, val clock: MutableClock, t
         val recent = transcript
           .messages(personaId)
           .takeRight(5)
-          .map(m => s"#${m.handle.messageId} [${m.sendKey.take(60)}] ${m.rendered.chunks.headOption.getOrElse("").take(60)}")
+          .map(m =>
+            s"#${m.handle.messageId} [${m.sendKey.take(60)}] ${m.rendered.chunks.headOption.getOrElse("").take(60)}"
+          )
           .mkString("\n  ")
         throw new NoSuchElementException(s"$personaId: no message matching $selector; recent sends:\n  $recent")
     val entry = message.rendered.choiceMap
@@ -185,8 +194,8 @@ final class SimulationHarness(dataSource: DataSource, val clock: MutableClock, t
     transcript.script(s"""$personaId "$body"""")
     push(persona, Inbound.MessageReceived(body, None, truncated = false))
 
-  /** The same-day schedule edit: the M3.2 edit UI does not exist yet, so the harness calls the M1.5 data side the
-    * M1.9 update path uses (recorded in the transcript as a script line).
+  /** The same-day schedule edit: the M3.2 edit UI does not exist yet, so the harness calls the M1.5 data side the M1.9
+    * update path uses (recorded in the transcript as a script line).
     */
   def editSchedule(personaId: String, rule: Rule, note: String): Unit =
     val persona = personas(personaId)
@@ -265,11 +274,11 @@ final class SimulationHarness(dataSource: DataSource, val clock: MutableClock, t
     finally conn.close()
 
   /** The wake the production poll would raise for the materialiser safety net (DESIGN.md section 7.2): the least
-    * `materialized_through` minus `(SafetyNetLagTicks - 1) * pollInterval` — the claim's strict `< now + lag`
-    * predicate fires one poll step earlier than the lag itself, so an event-driven harness must wake inside that
-    * window (the production 10 s poll wakes at `mt - 30 s` for a 40 s lag). Without it an event-driven harness
-    * deadlocks: the 48 h horizon boundary can fall between two occurrence actions (e.g. overnight) and the next
-    * morning's rows are never materialised.
+    * `materialized_through` minus `(SafetyNetLagTicks - 1) * pollInterval` — the claim's strict `< now + lag` predicate
+    * fires one poll step earlier than the lag itself, so an event-driven harness must wake inside that window (the
+    * production 10 s poll wakes at `mt - 30 s` for a 40 s lag). Without it an event-driven harness deadlocks: the 48 h
+    * horizon boundary can fall between two occurrence actions (e.g. overnight) and the next morning's rows are never
+    * materialised.
     */
   private def nextSafetyNet(): Option[Instant] =
     val conn = dataSource.getConnection
@@ -321,7 +330,7 @@ final class SimulationHarness(dataSource: DataSource, val clock: MutableClock, t
     case Step.WorkerDown                        =>
       ticking = false
       transcript.script("6 h outage begins: the worker is not ticked")
-    case Step.WorkerUp                          =>
+    case Step.WorkerUp =>
       ticking = true
       transcript.script("outage ends: materialiser-first restart, catch-up tick")
 

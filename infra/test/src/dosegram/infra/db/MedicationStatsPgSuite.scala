@@ -68,7 +68,10 @@ class MedicationStatsPgSuite extends PgSuite, munit.ScalaCheckSuite:
     /** The rows as the engine's own repository reads them, in the shape of the adherence maths. */
     def rows: List[DoseRecord] =
       occurrences.map { occ =>
-        DoseRecord(occ.medicationId, AdherenceInput.of(occ.state, occ.origin == OccurrenceOrigin.Manual, corrected = false))
+        DoseRecord(
+          occ.medicationId,
+          AdherenceInput.of(occ.state, occ.origin == OccurrenceOrigin.Manual, corrected = false)
+        )
       }
 
     def settled(): Map[LocalDate, MedicationDay] =
@@ -126,12 +129,19 @@ class MedicationStatsPgSuite extends PgSuite, munit.ScalaCheckSuite:
     def open = rig.occurrences.filter(_.status.isOpen)
     op match
       case Op.Insert(minutes, status) =>
-        fixtures.occurrenceAt(rig.schedule.scheduleId, start.plus(Duration.ofMinutes(minutes.toLong)), s"x$index", status)
+        fixtures.occurrenceAt(
+          rig.schedule.scheduleId,
+          start.plus(Duration.ofMinutes(minutes.toLong)),
+          s"x$index",
+          status
+        )
       case Op.Resolve(pick, status, delay) =>
         if open.nonEmpty then rig.resolve(open(pick % open.size), status, delay)
       case Op.Cancel(pick) =>
         if open.nonEmpty then
-          fixtures.uow.transaction(_.occurrences.cancel(List(open(pick % open.size).id), CancelReason.Paused, rig.clock.now()))
+          fixtures.uow.transaction(
+            _.occurrences.cancel(List(open(pick % open.size).id), CancelReason.Paused, rig.clock.now())
+          )
       case Op.Drain(limit) => rig.rollups.drain(limit)
       case Op.Move(zone)   => fixtures.uow.transaction(_.accounts.setTimezone(rig.account, zone, rig.clock.now()))
 
@@ -169,7 +179,12 @@ class MedicationStatsPgSuite extends PgSuite, munit.ScalaCheckSuite:
   test("a correction keeps its place in adherence and leaves the delay statistics"):
     val rig = Rig()
     val taken = (1 to 6).map { day =>
-      fixtures.occurrenceAt(rig.schedule.scheduleId, start.minus(Duration.ofDays(day.toLong)), s"t$day", OccurrenceStatus.Taken)
+      fixtures.occurrenceAt(
+        rig.schedule.scheduleId,
+        start.minus(Duration.ofDays(day.toLong)),
+        s"t$day",
+        OccurrenceStatus.Taken
+      )
     }
     fixtures.uow.transaction: tx =>
       tx.doseActions.append(
@@ -202,7 +217,9 @@ class MedicationStatsPgSuite extends PgSuite, munit.ScalaCheckSuite:
       dueWindowEnd = occ.state.dueWindowEnd.plusSeconds(600),
       epoch = occ.state.epoch + 1
     )
-    assert(fixtures.uow.transaction(_.occurrences.applyTransition(occ.id, occ.version, occ.state.epoch, reminded, start)))
+    assert(
+      fixtures.uow.transaction(_.occurrences.applyTransition(occ.id, occ.version, occ.state.epoch, reminded, start))
+    )
     withConnection { conn =>
       given Connection = conn
       val queued = sql"SELECT count(*) FROM rollup_dirty WHERE account_id = ${rig.account}".queryOne[Long]()
@@ -265,7 +282,12 @@ class MedicationStatsPgSuite extends PgSuite, munit.ScalaCheckSuite:
     val onlyUnknown = rig.stats.summary(rig.account, StatsPeriod.Last7Days).toOption.get.lines
     assertEquals(onlyUnknown.slice(1, 3), List("Doses: No data", "1 with no record, not counted"))
     (2 to 4).foreach { day =>
-      fixtures.occurrenceAt(rig.schedule.scheduleId, start.minus(Duration.ofDays(day.toLong)), s"t$day", OccurrenceStatus.Taken)
+      fixtures.occurrenceAt(
+        rig.schedule.scheduleId,
+        start.minus(Duration.ofDays(day.toLong)),
+        s"t$day",
+        OccurrenceStatus.Taken
+      )
     }
     val counts = rig.stats.summary(rig.account, StatsPeriod.Last7Days).toOption.get.lines
     assertEquals(counts(1), "Doses: 3 of 3 taken")

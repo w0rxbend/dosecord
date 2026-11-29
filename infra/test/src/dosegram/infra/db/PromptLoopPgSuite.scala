@@ -135,12 +135,15 @@ class PromptLoopPgSuite extends PgSuite:
           .query[LocalDate]()
       if dates.isEmpty then None
       else
-        uow.transaction(tx => dates.flatMap(tx.reminders.prompts.decidedOn(account, _)))
+        uow
+          .transaction(tx => dates.flatMap(tx.reminders.prompts.decidedOn(account, _)))
           .find(p => !p.decidedAt.isBefore(tick) && p.status == PromptStatus.Sent)
 
     def drink(ml: Int, key: String): Unit =
       val amount = WaterAmount.ofMillilitres(ml).toOption.get
-      uow.transaction(tx => assert(hydration.log(tx, LogWater(account, amount, EntryDay.Today, EntrySource.Bot, key)).isRight))
+      uow.transaction(tx =>
+        assert(hydration.log(tx, LogWater(account, amount, EntryDay.Today, EntrySource.Bot, key)).isRight)
+      )
 
     def open: List[(MessageHandle, RenderedMessage)] = adapter.sent
 
@@ -162,9 +165,9 @@ class PromptLoopPgSuite extends PgSuite:
       uow.transaction(handler.handle(event, principal, _))
 
     def labels(message: RenderedMessage): List[String] = message.controls.flatMap:
-      case RenderedControls.Buttons(rows)       => rows.flatten.map(_.label)
+      case RenderedControls.Buttons(rows)        => rows.flatten.map(_.label)
       case RenderedControls.Numbered(_, choices) => choices.map(_.label)
-      case RenderedControls.NoControls          => Nil
+      case RenderedControls.NoControls           => Nil
 
   test("a due water prompt goes out through the outbox, silent, with the amounts and the two close buttons"):
     val rig = Rig()
@@ -185,7 +188,10 @@ class PromptLoopPgSuite extends PgSuite:
     rig.tickAndSend()
     assertEquals(rig.open.size, 1, "the earlier prompt was deleted")
     assert(rig.adapter.ops.contains(VendorOp.Delete(first)), rig.adapter.ops)
-    assertEquals(rig.prompts.map(p => (p.slotKey, p.status)), List("0930" -> PromptStatus.Expired, "1000" -> PromptStatus.Sent))
+    assertEquals(
+      rig.prompts.map(p => (p.slotKey, p.status)),
+      List("0930" -> PromptStatus.Expired, "1000" -> PromptStatus.Sent)
+    )
 
   test("a prompt replaced before it left the queue is cancelled and never sent"):
     val rig = Rig()
@@ -255,7 +261,9 @@ class PromptLoopPgSuite extends PgSuite:
     assertEquals(labels, List("1", "2", "3", "4", "5", "Adjust times", "Undo"))
     assertEquals(rig.prompts.head.status, PromptStatus.Answered)
     rig.clock.at = Instant.parse("2026-11-16T23:00:00+02:00")
-    rig.uow.transaction(tx => assert(sleep.goingToSleep(tx, SleepInput(rig.account, EntrySource.Bot, "night-2")).isRight))
+    rig.uow.transaction(tx =>
+      assert(sleep.goingToSleep(tx, SleepInput(rig.account, EntrySource.Bot, "night-2")).isRight)
+    )
     rig.clock.at = Instant.parse("2026-11-17T06:30:00+02:00")
     rig.uow.transaction(tx => assert(sleep.wakeUp(tx, SleepInput(rig.account, EntrySource.Bot, "up")).isRight))
     rig.clock.at = Instant.parse("2026-11-17T07:00:05+02:00")
@@ -263,7 +271,9 @@ class PromptLoopPgSuite extends PgSuite:
     val tuesdayPrompts = rig.uow.transaction(_.reminders.prompts.decidedOn(rig.account, LocalDate.parse("2026-11-17")))
     assertEquals(tuesdayPrompts.map(_.reason), List(Some(SuppressReason.RecentEntry)))
 
-  test("a tap logs the amount, closes the prompt and turns it into its outcome without buttons; a second tap logs nothing"):
+  test(
+    "a tap logs the amount, closes the prompt and turns it into its outcome without buttons; a second tap logs nothing"
+  ):
     val rig = Rig()
     rig.at("09:30")
     rig.tickAndSend()
@@ -318,7 +328,10 @@ class PromptLoopPgSuite extends PgSuite:
     val rig = Rig(start = sundayAt("18:00"), preset = PromptPresets.WeeklyReport)
     rig.clock.at = mondayAt("09:00").plusSeconds(5)
     rig.tickAndSend()
-    assertEquals(rig.allPrompts.map(p => (p.status, p.reason)), List(PromptStatus.Suppressed -> Some(SuppressReason.NoRecords)))
+    assertEquals(
+      rig.allPrompts.map(p => (p.status, p.reason)),
+      List(PromptStatus.Suppressed -> Some(SuppressReason.NoRecords))
+    )
     assertEquals(rig.open, Nil)
 
   test("a weekly report sends the week's text with Stop these; Stop these turns the plan off in the same message"):
@@ -346,7 +359,9 @@ class PromptLoopPgSuite extends PgSuite:
     assertEquals(edited.replaces, Some(handle))
     assertEquals(edited.blocks, Nil)
     assert(edited.body.toString.contains("Weekly summaries are off."), edited.body)
-    assert(rig.uow.transaction(_.reminders.prompts.schedule(rig.account, PromptPresets.WeeklyReport.kind)).forall(!_.enabled))
+    assert(
+      rig.uow.transaction(_.reminders.prompts.schedule(rig.account, PromptPresets.WeeklyReport.kind)).forall(!_.enabled)
+    )
 
   test("the weekly report covers the seven days before its Monday; today's records wait for the next one (R-INS-4)"):
     val rig = Rig(start = sundayAt("09:00"), preset = PromptPresets.WeeklyReport)
@@ -381,7 +396,9 @@ class PromptLoopPgSuite extends PgSuite:
     assert(!quiet.toString.contains("Days with records"), quiet)
     assert(!quiet.toString.contains("so far"), quiet)
 
-  test("the weekly report is offered once, after the first week with records on three days, and Yes turns it on (X-19)"):
+  test(
+    "the weekly report is offered once, after the first week with records on three days, and Yes turns it on (X-19)"
+  ):
     val rig = Rig(start = sundayAt("08:00").minus(Duration.ofDays(6)))
     List("2026-11-17", "2026-11-19", "2026-11-22").foreach: date =>
       rig.clock.at = Instant.parse(s"${date}T12:00:00+02:00")
@@ -438,13 +455,17 @@ class PromptLoopPgSuite extends PgSuite:
     assertEquals(rig.labels(notice), List("Resume"))
     val parts = CaptureParts.over(rig.uow, rig.clock, ids, StatusCards.textOnly)
     val handler = RemindersHandler(codec, rig.clock, rig.settings, parts, inner = (_, _, _) => Reply.empty)
-    val resumed = rig.tap(handler, handle, notice.choiceMap.head.callback, "resume").replace.getOrElse(fail("no answer"))
+    val resumed =
+      rig.tap(handler, handle, notice.choiceMap.head.callback, "resume").replace.getOrElse(fail("no answer"))
     assert(resumed.body.toString.contains("Weekly summaries are on again."), resumed.body)
     val again = rig.uow.transaction(_.reminders.prompts.schedule(rig.account, PromptKind.WeeklyReport)).get
     assertEquals(again.enabled, true)
     rig.clock.at = mondayAt("09:10", "2026-12-08").plus(Duration.ofHours(1))
     rig.tickAndSend()
-    assert(rig.uow.transaction(_.reminders.prompts.schedule(rig.account, PromptKind.WeeklyReport)).get.enabled, "Resume starts afresh")
+    assert(
+      rig.uow.transaction(_.reminders.prompts.schedule(rig.account, PromptKind.WeeklyReport)).get.enabled,
+      "Resume starts afresh"
+    )
 
   test("a weekly report followed by a use of the bot within a day counts as seen"):
     val rig = Rig(start = sundayAt("08:00"), preset = PromptPresets.WeeklyReport)
@@ -469,7 +490,10 @@ class PromptLoopPgSuite extends PgSuite:
     }
     rig.clock.at = Instant.parse("2026-12-01T10:00:05+02:00")
     rig.tickAndSend()
-    assertEquals(rig.allPrompts.filter(_.planDate == LocalDate.parse("2026-12-01")).map(_.status), List(PromptStatus.Sent))
+    assertEquals(
+      rig.allPrompts.filter(_.planDate == LocalDate.parse("2026-12-01")).map(_.status),
+      List(PromptStatus.Sent)
+    )
     val (_, message) = rig.open.lastOption.getOrElse(fail("no report was sent"))
     assert(message.toString.contains("Your month"), message)
     assert(message.toString.contains("November 2026"), message)
@@ -480,9 +504,11 @@ class PromptLoopPgSuite extends PgSuite:
     val threePages = new StatusCards:
       export pages.{mood, water, day, sleep, food}
       override def month(view: MonthCardView, look: CardLook): List[CardPage] =
-        (1 to 3).toList.map(page => CardPage(s"card.month.p$page", "<svg/>", s"Page $page of the month.", "month.png", false))
-    val drawing: CardDrawing = (page, _) =>
-      Right(AttachmentRef(MediaKind.Photo, s"asset-${page.templateId}", "image/png", page.altText))
+        (1 to 3).toList.map(page =>
+          CardPage(s"card.month.p$page", "<svg/>", s"Page $page of the month.", "month.png", false)
+        )
+    val drawing: CardDrawing =
+      (page, _) => Right(AttachmentRef(MediaKind.Photo, s"asset-${page.templateId}", "image/png", page.altText))
     val first = Instant.parse("2026-12-01T09:00:00+02:00")
     val rig = Rig(start = first, preset = PromptPresets.MonthlyReport, cards = threePages, drawing = drawing)
     fixtures.grant(rig.account, ConsentPurpose.ImagesInChat)
@@ -493,7 +519,10 @@ class PromptLoopPgSuite extends PgSuite:
     rig.clock.at = Instant.parse("2026-12-01T10:00:05+02:00")
     rig.tickAndSend()
     val List((_, album), (_, text)) = chatOf(rig): @unchecked
-    assertEquals(album.album.map(_.altText), List("Page 1 of the month.", "Page 2 of the month.", "Page 3 of the month."))
+    assertEquals(
+      album.album.map(_.altText),
+      List("Page 1 of the month.", "Page 2 of the month.", "Page 3 of the month.")
+    )
     assertEquals((album.attachment, album.controls, album.chunks), (None, Nil, Nil))
     assert(text.toString.contains("Your month"), text)
     assertEquals(rig.labels(text), List("Stop these"))
@@ -522,7 +551,10 @@ class PromptLoopPgSuite extends PgSuite:
       assert(parts.nutrition.log(tx, LogMeal(rig.account, meal, EntrySource.Bot, "breakfast")).isRight)
     rig.at("08:00")
     rig.tickAndSend()
-    assertEquals(rig.prompts.map(p => (p.slotKey, p.status, p.reason)), List(("0800", PromptStatus.Suppressed, Some(SuppressReason.RecentEntry))))
+    assertEquals(
+      rig.prompts.map(p => (p.slotKey, p.status, p.reason)),
+      List(("0800", PromptStatus.Suppressed, Some(SuppressReason.RecentEntry)))
+    )
     assertEquals(rig.open, Nil)
     rig.at("13:00")
     rig.tickAndSend()
@@ -650,15 +682,17 @@ class PromptLoopPgSuite extends PgSuite:
   test("30 days, a user who never answers: the interval widens after three, the day pauses after six"):
     val rig = Rig(start = at(simulationStart, "00:00"))
     val all = simulate(rig, (_, _, _) => ())
-    simulationDays.filter(isWorkDay).foreach: date =>
-      val day = all(date)
-      assertEquals(day.size, 16, s"$date")
-      assertEquals(
-        day.filter(_.status.wasSent).map(_.slotKey),
-        List("0930", "1000", "1030", "1130", "1230", "1330"),
-        s"$date"
-      )
-      assertEquals(day.count(_.reason.contains(SuppressReason.Ignored)), 7, s"$date")
+    simulationDays
+      .filter(isWorkDay)
+      .foreach: date =>
+        val day = all(date)
+        assertEquals(day.size, 16, s"$date")
+        assertEquals(
+          day.filter(_.status.wasSent).map(_.slotKey),
+          List("0930", "1000", "1030", "1130", "1230", "1330"),
+          s"$date"
+        )
+        assertEquals(day.count(_.reason.contains(SuppressReason.Ignored)), 7, s"$date")
     assertEquals(all.keySet.filterNot(isWorkDay), Set.empty[LocalDate])
     assertQuiet(all)
     assertEquals(rig.open.size, 1, "the paused day leaves one message: the pause notice")
@@ -675,11 +709,13 @@ class PromptLoopPgSuite extends PgSuite:
           r.clock.at = now.plus(Duration.ofMinutes(15))
           r.drink(250, s"own-${r.clock.at}")
     )
-    simulationDays.filter(isWorkDay).foreach: date =>
-      val day = all(date)
-      assertEquals(day.size, 16, s"$date")
-      assertEquals(sentOn(day), 8, s"$date")
-      assertEquals(day.last.reason, Some(SuppressReason.GoalReached), s"$date: 2 l reached at 16:45")
+    simulationDays
+      .filter(isWorkDay)
+      .foreach: date =>
+        val day = all(date)
+        assertEquals(day.size, 16, s"$date")
+        assertEquals(sentOn(day), 8, s"$date")
+        assertEquals(day.last.reason, Some(SuppressReason.GoalReached), s"$date: 2 l reached at 16:45")
     assertQuiet(all)
 
   test("30 days of a window across midnight: nothing is sent inside quiet hours"):
@@ -697,8 +733,10 @@ class PromptLoopPgSuite extends PgSuite:
     // The first plan date is the evening before the start, the last one runs past the end: both are partial.
     val whole = (date: LocalDate) => !date.isBefore(simulationStart) && date.isBefore(simulationStart.plusDays(29))
     assertEquals(all.keySet.count(whole), 29)
-    all.filter((date, _) => whole(date)).foreach: (date, day) =>
-      assertEquals(day.size, 19, s"$date: 20:30 to 05:30")
-      assertEquals(day.filter(_.status.wasSent).map(_.slotKey), List("2030", "2130"), s"$date")
-      assertEquals(day.count(_.reason.contains(SuppressReason.QuietHours)), 16, s"$date")
+    all
+      .filter((date, _) => whole(date))
+      .foreach: (date, day) =>
+        assertEquals(day.size, 19, s"$date: 20:30 to 05:30")
+        assertEquals(day.filter(_.status.wasSent).map(_.slotKey), List("2030", "2130"), s"$date")
+        assertEquals(day.count(_.reason.contains(SuppressReason.QuietHours)), 16, s"$date")
     assertQuiet(all)

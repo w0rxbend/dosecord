@@ -23,7 +23,10 @@ class MealTextParserSuite extends munit.FunSuite:
     assertEquals(MealTextParser.free(""), MealLine.NotMeal)
 
   test("the words keep the case and inner spacing they were typed with; the meal word may be in any case"):
-    assertEquals(MealTextParser.free("  DINNER :  Pasta with  Salad  "), logged(MealType.Dinner, Some("Pasta with  Salad")))
+    assertEquals(
+      MealTextParser.free("  DINNER :  Pasta with  Salad  "),
+      logged(MealType.Dinner, Some("Pasta with  Salad"))
+    )
     assertEquals(MealTextParser.free("breakfast：oatmeal"), logged(MealType.Breakfast, Some("oatmeal")))
 
   test("a meal word with nothing after the colon is that meal without words"):

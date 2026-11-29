@@ -51,7 +51,9 @@ class ResvgRasteriserSuite extends munit.FunSuite:
     file
 
   private def withFake(script: String, timeoutMillis: Long, maximumPngBytes: Int): ResvgRasteriser =
-    ResvgRasteriser(ResvgConfig(fakeBinary(script), PinnedFonts.dir, PinnedFonts.dir, timeoutMillis, maximumPngBytes, 2))
+    ResvgRasteriser(
+      ResvgConfig(fakeBinary(script), PinnedFonts.dir, PinnedFonts.dir, timeoutMillis, maximumPngBytes, 2)
+    )
 
   private def waterSvg(theme: Theme): String =
     SvgEmitter.emit(Samples.waters(1).render(Samples.context(theme, Privacy.Named)).head.scene)
@@ -91,7 +93,8 @@ class ResvgRasteriserSuite extends munit.FunSuite:
     assertEquals(chunks.filter(Set("tEXt", "zTXt", "iTXt", "tIME", "eXIf")), Vector.empty)
 
   test("zoom 2 doubles the pixel size for the document path"):
-    val image = rasteriser.rasterise(waterSvg(Theme.Light), 2).map(png => ImageIO.read(ByteArrayInputStream(png.toArray)))
+    val image =
+      rasteriser.rasterise(waterSvg(Theme.Light), 2).map(png => ImageIO.read(ByteArrayInputStream(png.toArray)))
     assertEquals(image.map(i => (i.getWidth, i.getHeight)), Right((2160, 2160)))
 
   test("every fixture renders within the size limit, and its pixels match the pinned hashes"):
@@ -103,7 +106,11 @@ class ResvgRasteriserSuite extends munit.FunSuite:
     }
     assert(rendered.size >= 90, "the fixture set shrank")
     needed(resvgVersion.contains(PinnedVersion), s"pixel goldens are pinned to resvg $PinnedVersion")
-    assertEquals(PixelGoldens.format(rendered), PixelGoldens.load, "pixels drifted; regenerate with pixelGoldenGenerate and review")
+    assertEquals(
+      PixelGoldens.format(rendered),
+      PixelGoldens.load,
+      "pixels drifted; regenerate with pixelGoldenGenerate and review"
+    )
 
   test("the table measurer agrees with the rasteriser's own text extents within two percent"):
     val samples = Vector(
@@ -145,14 +152,20 @@ class ResvgRasteriserSuite extends munit.FunSuite:
     assertEquals(withFake("sleep 30", 400, 1024).rasterise(large, 1).left.toOption, Some(RasterFailure.TimedOut))
 
   test("a crash is reported with its exit code and the JVM stays up"):
-    assertEquals(withFake("cat > /dev/null; exit 3", 2000, 1024).rasterise("<svg/>", 1).left.toOption, Some(RasterFailure.Crashed(3)))
+    assertEquals(
+      withFake("cat > /dev/null; exit 3", 2000, 1024).rasterise("<svg/>", 1).left.toOption,
+      Some(RasterFailure.Crashed(3))
+    )
 
   test("output beyond the size limit is refused"):
     val flood = withFake("cat > /dev/null; head -c 100000 /dev/zero", 2000, 1024)
     assertEquals(flood.rasterise("<svg/>", 1).left.toOption, Some(RasterFailure.TooLarge))
 
   test("output that is not a PNG is refused"):
-    assertEquals(withFake("cat > /dev/null; echo hello", 2000, 1024).rasterise("<svg/>", 1).left.toOption, Some(RasterFailure.NotPng))
+    assertEquals(
+      withFake("cat > /dev/null; echo hello", 2000, 1024).rasterise("<svg/>", 1).left.toOption,
+      Some(RasterFailure.NotPng)
+    )
 
   test("a missing binary is reported as unavailable"):
     val missing = ResvgRasteriser(ResvgBinary.config(Path.of("/nonexistent/resvg")))
@@ -171,7 +184,14 @@ class ResvgRasteriserSuite extends munit.FunSuite:
       s"""font-size="${style.sizePx}">${SvgEmitter.escape(text)}</text></svg>"""
     val file = Files.createTempFile("measure", ".svg")
     Files.writeString(file, svg)
-    val command = List(binary.get.toString, "--skip-system-fonts", "--use-fonts-dir", PinnedFonts.dir.toString, "--query-all", file.toString)
+    val command = List(
+      binary.get.toString,
+      "--skip-system-fonts",
+      "--use-fonts-dir",
+      PinnedFonts.dir.toString,
+      "--query-all",
+      file.toString
+    )
     val process = ProcessBuilder(command*).start()
     val output = Using.resource(Source.fromInputStream(process.getInputStream))(_.mkString.trim)
     Files.delete(file)

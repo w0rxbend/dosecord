@@ -102,7 +102,12 @@ class RendererSuite extends munit.FunSuite:
       id = "picker",
       choices = (1 to ControlLimits.MaxButtonsPerMessage).toList.map(i => Choice.callback(s"Zone $i", s"cb:$i"))
     )
-    val msg = OutboundMessage(body = List(Node.Paragraph(List(Inline.Text("Pick a zone.")))), blocks = List(Block.Choices(cs)), dedupeKey = "d", correlationId = "c")
+    val msg = OutboundMessage(
+      body = List(Node.Paragraph(List(Inline.Text("Pick a zone.")))),
+      blocks = List(Block.Choices(cs)),
+      dedupeKey = "d",
+      correlationId = "c"
+    )
     val (ops, report) = Renderer.render(msg, chat, CapabilityProfiles.Telegram, "k1")
     assertEquals(report.rungs("picker"), Renderer.Rung.Buttons)
     assertEquals(buttonCount(sends(ops).head.message), ControlLimits.MaxButtonsPerMessage)

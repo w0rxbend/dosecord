@@ -21,9 +21,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import scala.collection.mutable.ListBuffer
 import scala.jdk.CollectionConverters.*
 
-/** M0.12c acceptance: `#3 1` typed at the console resolves against message 3's `choice_map` through the real
-  * mediator (in-memory port fakes; the Postgres half of the resolution rules is covered by M0.12a's
-  * infra ChatMediatorPgSuite).
+/** M0.12c acceptance: `#3 1` typed at the console resolves against message 3's `choice_map` through the real mediator
+  * (in-memory port fakes; the Postgres half of the resolution rules is covered by M0.12a's infra ChatMediatorPgSuite).
   */
 class ConsoleMediatorSuite extends munit.FunSuite:
 
@@ -52,8 +51,10 @@ class ConsoleMediatorSuite extends munit.FunSuite:
       val adapter =
         ConsoleAdapter("owner", BufferedReader(StringReader("")), PrintStream(out), "s1", () => t0)
       val uow = ConsoleMediatorFakes.InMemoryUnitOfWork()
-      val tokenOne = codec.encode(CallbackMode.Direct, ActionRegistry.byName("menu.open").get, UUID.randomUUID(), 0).wire
-      val tokenTwo = codec.encode(CallbackMode.Direct, ActionRegistry.byName("menu.open").get, UUID.randomUUID(), 0).wire
+      val tokenOne =
+        codec.encode(CallbackMode.Direct, ActionRegistry.byName("menu.open").get, UUID.randomUUID(), 0).wire
+      val tokenTwo =
+        codec.encode(CallbackMode.Direct, ActionRegistry.byName("menu.open").get, UUID.randomUUID(), 0).wire
       val prompt = OutboundMessage(
         body = List(Node.Paragraph(List(Inline.Text("Pick one:")))),
         blocks = List(
@@ -64,9 +65,9 @@ class ConsoleMediatorSuite extends munit.FunSuite:
       )
       val handler = ConsoleMediatorFakes.ScriptedHandler { event =>
         event.body match
-          case Inbound.MessageReceived("menu", _, _) => Reply(followUps = List(prompt))
+          case Inbound.MessageReceived("menu", _, _)  => Reply(followUps = List(prompt))
           case Inbound.MessageReceived(text, None, _) => Reply(followUps = List(textMessage(s"echo: $text", event)))
-          case _ => Reply.empty
+          case _                                      => Reply.empty
       }
       val mediator =
         ChatMediator(uow, Map("console" -> adapter), codec, handler, ConsoleMediatorFakes.FixedClock(t0))
@@ -107,7 +108,7 @@ class ConsoleMediatorSuite extends munit.FunSuite:
       val handler = ConsoleMediatorFakes.ScriptedHandler { event =>
         event.body match
           case Inbound.MessageReceived(text, None, _) => Reply(followUps = List(textMessage(s"echo: $text", event)))
-          case _ => Reply.empty
+          case _                                      => Reply.empty
       }
       val mediator =
         ChatMediator(uow, Map("console" -> adapter), codec, handler, ConsoleMediatorFakes.FixedClock(t0))
@@ -120,13 +121,13 @@ class ConsoleMediatorSuite extends munit.FunSuite:
         s"nothing resolves against an unknown message: the text reaches the handler, got $body"
       )
 
-/** In-memory port fakes for the mediator integration test (the shared M0.12a harness lives in core's test
-  * sources, which are not on this module's classpath).
+/** In-memory port fakes for the mediator integration test (the shared M0.12a harness lives in core's test sources,
+  * which are not on this module's classpath).
   */
 private object ConsoleMediatorFakes:
 
-  /** Message identity is the (vendor, chat, message) triple; `revision` is the rendered-message edit counter, not
-    * part of the identity.
+  /** Message identity is the (vendor, chat, message) triple; `revision` is the rendered-message edit counter, not part
+    * of the identity.
     */
   private def sameMessage(a: MessageHandle, b: MessageHandle): Boolean =
     a.vendor == b.vendor && a.chatId == b.chatId && a.messageId == b.messageId
@@ -205,8 +206,9 @@ private object ConsoleMediatorFakes:
             else (h, map, removed, st, sid)
           )
     override def choiceMapFor(handle: MessageHandle): Option[RenderedChoiceMap] = this.synchronized:
-      rows.collectFirst { case (h, map, removed, _, _) if sameMessage(h, handle) =>
-        RenderedChoiceMap(h, h.revision, map, removed)
+      rows.collectFirst {
+        case (h, map, removed, _, _) if sameMessage(h, handle) =>
+          RenderedChoiceMap(h, h.revision, map, removed)
       }
     override def latestPendingPrompt(vendor: String, chatId: String): Option[RenderedChoiceMap] = this.synchronized:
       rows.toList.reverse.collectFirst {

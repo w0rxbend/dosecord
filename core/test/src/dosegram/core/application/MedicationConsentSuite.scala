@@ -21,8 +21,8 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 
-/** PRODUCT_SPEC R-IDC-3, R-IDC-8, R-IDC-9 and R-IDC-10 and BOT_UX BUX-CONS-03 for the medication domain in chat, on
-  * the product composition over the in-memory ports: consent is captured at onboarding before the account exists, a
+/** PRODUCT_SPEC R-IDC-3, R-IDC-8, R-IDC-9 and R-IDC-10 and BOT_UX BUX-CONS-03 for the medication domain in chat, on the
+  * product composition over the in-memory ports: consent is captured at onboarding before the account exists, a
   * medication command or button without the consent answers with the consent prompt and records nothing, and a
   * withdrawal stops the reminders at once.
   */
@@ -67,7 +67,10 @@ class MedicationConsentSuite extends munit.FunSuite:
       assertEquals(rig.uow.accounts.all.size, 1)
       val (purpose, recorded, taps) = rig.uow.consents.grants.toList.head
       assertEquals(purpose, ConsentPurpose.Medication)
-      assertEquals((recorded.locale, recorded.policyVersion, recorded.statement), ("en", ConsentCopy.NoticeVersion, statement))
+      assertEquals(
+        (recorded.locale, recorded.policyVersion, recorded.statement),
+        ("en", ConsentCopy.NoticeVersion, statement)
+      )
       assertEquals(Duration.between(taps.agreedAt, taps.confirmedAt), Duration.ofSeconds(5), "both tap times are kept")
 
   test("onboarding asks consent for the chosen domain only; medication then opens with its own consent"):
@@ -80,7 +83,10 @@ class MedicationConsentSuite extends munit.FunSuite:
       rig.tapLabel("I agree that", ConsentCopy.Agree)
       val opened = rig.tapLabel("Please confirm", ConsentCopy.Confirm)
       assert(opened.exists(_.startsWith("Consent recorded on")), s"the receipt: $opened")
-      assert(rig.lastChoiceMap("Medications").exists(_.label == "Add medication"), "the screen that was asked for opens")
+      assert(
+        rig.lastChoiceMap("Medications").exists(_.label == "Add medication"),
+        "the screen that was asked for opens"
+      )
       assertEquals(rig.uow.consents.events.toList, List("hydration:granted", "medication:granted"))
 
   test("an abandoned onboarding leaves no account and no consent"):

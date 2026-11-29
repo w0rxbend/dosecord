@@ -39,7 +39,8 @@ object Samples:
 
   private val Today = LocalDate.of(2026, 11, 12)
 
-  private def reading(valence: Int, energy: Int): MoodReading = MoodReading(MoodState(valence, energy), isEnergyGiven = true)
+  private def reading(valence: Int, energy: Int): MoodReading =
+    MoodReading(MoodState(valence, energy), isEnergyGiven = true)
 
   val moods: Vector[Fixture] = Vector(
     Fixture("mood/very-unpleasant-very-high", context => Vector(MoodCard.render(Some(reading(1, 5)), context))),
@@ -92,7 +93,8 @@ object Samples:
     ),
     Fixture(
       "day/missed-doses-same-mood",
-      context => Vector(DayCard.render(partialDay.copy(medication = Some(Vector(Missed, Missed, Skipped, Unknown))), context))
+      context =>
+        Vector(DayCard.render(partialDay.copy(medication = Some(Vector(Missed, Missed, Skipped, Unknown))), context))
     ),
     Fixture(
       "day/three-domains-estimate",
@@ -107,16 +109,27 @@ object Samples:
         )
         Vector(DayCard.render(day, context))
     ),
-    Fixture("day/mood-only", context => Vector(DayCard.render(DayData(Today, Some(reading(4, 3)), None, None, None, None), context))),
+    Fixture(
+      "day/mood-only",
+      context => Vector(DayCard.render(DayData(Today, Some(reading(4, 3)), None, None, None, None), context))
+    ),
     Fixture(
       "day/two-domains",
       context =>
-        val day = DayData(Today, Some(reading(5, 3)), Some(Vector(TakenOnTime, TakenLate, Skipped)), None, None, Some(SleepEvidence.Recorded(445, 480)))
+        val day = DayData(
+          Today,
+          Some(reading(5, 3)),
+          Some(Vector(TakenOnTime, TakenLate, Skipped)),
+          None,
+          None,
+          Some(SleepEvidence.Recorded(445, 480))
+        )
         Vector(DayCard.render(day, context))
     ),
     Fixture(
       "day/one-domain",
-      context => Vector(DayCard.render(DayData(Today, None, None, Some(WaterProgress(1450, 2000)), None, None), context))
+      context =>
+        Vector(DayCard.render(DayData(Today, None, None, Some(WaterProgress(1450, 2000)), None, None), context))
     )
   )
 
@@ -127,37 +140,50 @@ object Samples:
     Fixture("water/empty", context => Vector(WaterCard.render(water(0, 0, None), context))),
     Fixture("water/partial", context => Vector(WaterCard.render(water(1400, 5, Some(LocalTime.of(15, 20))), context))),
     Fixture("water/first-glass", context => Vector(WaterCard.render(water(150, 1, Some(LocalTime.of(8, 5))), context))),
-    Fixture("water/goal-reached", context => Vector(WaterCard.render(water(2000, 8, Some(LocalTime.of(19, 40))), context))),
+    Fixture(
+      "water/goal-reached",
+      context => Vector(WaterCard.render(water(2000, 8, Some(LocalTime.of(19, 40))), context))
+    ),
     Fixture(
       "water/far-above-goal",
-      context => Vector(WaterCard.render(water(4750, 14, Some(LocalTime.of(22, 10))).copy(usesDrinkFactors = true), context))
+      context =>
+        Vector(WaterCard.render(water(4750, 14, Some(LocalTime.of(22, 10))).copy(usesDrinkFactors = true), context))
     )
   )
 
-  private def resolved(taken: Int, resolved: Int): DayAdherence = DayAdherence.Resolved(taken, resolved, hasMissed = taken < resolved)
+  private def resolved(taken: Int, resolved: Int): DayAdherence =
+    DayAdherence.Resolved(taken, resolved, hasMissed = taken < resolved)
 
   // October 2026: mostly complete days, with one of every other class, and the last days still to come.
   private val octoberDays: Vector[DayAdherence] =
     Vector.tabulate(31) {
-      case 2            => resolved(3, 4)
-      case 6            => resolved(2, 4)
-      case 10           => DayAdherence.Resolved(0, 4, hasMissed = false)
-      case 12           => DayAdherence.NotKnown
-      case 15           => DayAdherence.NothingScheduled
-      case 19           => resolved(1, 4)
-      case 23           => resolved(0, 4)
+      case 2                => resolved(3, 4)
+      case 6                => resolved(2, 4)
+      case 10               => DayAdherence.Resolved(0, 4, hasMissed = false)
+      case 12               => DayAdherence.NotKnown
+      case 15               => DayAdherence.NothingScheduled
+      case 19               => resolved(1, 4)
+      case 23               => resolved(0, 4)
       case day if day >= 28 => DayAdherence.Open
-      case _            => resolved(4, 4)
+      case _                => resolved(4, 4)
     }
 
-  private val october = CalendarData(YearMonth.of(2026, 10), DayOfWeek.MONDAY, Some(LocalDate.of(2026, 10, 28)), None, octoberDays, 2)
+  private val october =
+    CalendarData(YearMonth.of(2026, 10), DayOfWeek.MONDAY, Some(LocalDate.of(2026, 10, 28)), None, octoberDays, 2)
 
   val calendars: Vector[Fixture] = Vector(
     Fixture("calendar/typical", context => Vector(AdherenceCalendarCard.render(october, context))),
     Fixture(
       "calendar/empty",
       context =>
-        val empty = CalendarData(YearMonth.of(2026, 2), DayOfWeek.MONDAY, None, None, Vector.fill(28)(DayAdherence.NothingScheduled), 0)
+        val empty = CalendarData(
+          YearMonth.of(2026, 2),
+          DayOfWeek.MONDAY,
+          None,
+          None,
+          Vector.fill(28)(DayAdherence.NothingScheduled),
+          0
+        )
         Vector(AdherenceCalendarCard.render(empty, context))
     ),
     Fixture(
@@ -168,15 +194,30 @@ object Samples:
     )
   )
 
-  private def everyDay(dayCount: Int, statuses: DoseStatus*): Vector[Vector[DoseStatus]] = Vector.fill(dayCount)(statuses.toVector)
+  private def everyDay(dayCount: Int, statuses: DoseStatus*): Vector[Vector[DoseStatus]] =
+    Vector.fill(dayCount)(statuses.toVector)
 
   private val fortnight = StripData(
     LocalDate.of(2026, 10, 27),
     14,
     Vector(
-      MedicationRow("Metformin 500 mg", isAsNeeded = false, everyDay(14, TakenOnTime, TakenOnTime).updated(8, Vector(TakenOnTime, Skipped)).updated(13, Vector(TakenLate, Open))),
-      MedicationRow("Vitamin D", isAsNeeded = false, Vector.tabulate(14)(day => if day % 2 == 0 then Vector(TakenOnTime) else Vector.empty)),
-      MedicationRow("Ibuprofen", isAsNeeded = true, Vector.tabulate(14)(day => if Set(1, 4, 9)(day) then Vector(AsNeeded) else Vector.empty))
+      MedicationRow(
+        "Metformin 500 mg",
+        isAsNeeded = false,
+        everyDay(14, TakenOnTime, TakenOnTime)
+          .updated(8, Vector(TakenOnTime, Skipped))
+          .updated(13, Vector(TakenLate, Open))
+      ),
+      MedicationRow(
+        "Vitamin D",
+        isAsNeeded = false,
+        Vector.tabulate(14)(day => if day % 2 == 0 then Vector(TakenOnTime) else Vector.empty)
+      ),
+      MedicationRow(
+        "Ibuprofen",
+        isAsNeeded = true,
+        Vector.tabulate(14)(day => if Set(1, 4, 9)(day) then Vector(AsNeeded) else Vector.empty)
+      )
     )
   )
 
@@ -185,24 +226,58 @@ object Samples:
     7,
     Vector(
       MedicationRow(CanaryName, isAsNeeded = false, everyDay(7, TakenOnTime, TakenLate, Missed)),
-      MedicationRow(HostileName, isAsNeeded = false, everyDay(7, TakenOnTime, Skipped, TakenOnTime, Unknown, TakenOnTime, Missed))
-    ) ++ (3 to 9).map(index => MedicationRow(s"Medication number $index", isAsNeeded = index == 9, everyDay(7, if index == 9 then AsNeeded else TakenOnTime)))
+      MedicationRow(
+        HostileName,
+        isAsNeeded = false,
+        everyDay(7, TakenOnTime, Skipped, TakenOnTime, Unknown, TakenOnTime, Missed)
+      )
+    ) ++ (3 to 9).map(index =>
+      MedicationRow(
+        s"Medication number $index",
+        isAsNeeded = index == 9,
+        everyDay(7, if index == 9 then AsNeeded else TakenOnTime)
+      )
+    )
   )
 
   val strips: Vector[Fixture] = Vector(
     Fixture("strip/fortnight", context => MedicationStripCard.render(fortnight, context)),
     Fixture("strip/paginated-hostile", context => MedicationStripCard.render(manyMedications, context)),
-    Fixture("strip/empty", context => MedicationStripCard.render(StripData(LocalDate.of(2026, 11, 2), 7, Vector.empty), context))
+    Fixture(
+      "strip/empty",
+      context => MedicationStripCard.render(StripData(LocalDate.of(2026, 11, 2), 7, Vector.empty), context)
+    )
   )
 
   private val typicalWeek = WeekData(
     LocalDate.of(2026, 11, 2),
-    Some(everyDay(7, TakenOnTime, TakenOnTime, TakenOnTime, TakenOnTime).updated(2, Vector(TakenOnTime, TakenLate, Skipped, TakenOnTime)).updated(5, Vector(TakenOnTime, Missed, TakenOnTime, TakenOnTime))),
-    Some(Vector(2100, 1900, 2400, 0, 2000, 1200, 2050).map(volume => Option.when(volume > 0)(WaterProgress(volume, 2000)))),
-    Some(Vector(MealDay(3, 1), MealDay(3, 0), MealDay(2, 1), MealDay(3, 0), MealDay(3, 2), MealDay(2, 0), MealDay(3, 0)).map(Some(_))),
-    Some(Vector(Some(MoodState(6, 4)), Some(MoodState(4, 3)), Some(MoodState(2, 2)), None, Some(MoodState(6, 3)), Some(MoodState(7, 5)), Some(MoodState(4, 1)))),
+    Some(
+      everyDay(7, TakenOnTime, TakenOnTime, TakenOnTime, TakenOnTime)
+        .updated(2, Vector(TakenOnTime, TakenLate, Skipped, TakenOnTime))
+        .updated(5, Vector(TakenOnTime, Missed, TakenOnTime, TakenOnTime))
+    ),
+    Some(
+      Vector(2100, 1900, 2400, 0, 2000, 1200, 2050).map(volume => Option.when(volume > 0)(WaterProgress(volume, 2000)))
+    ),
+    Some(
+      Vector(MealDay(3, 1), MealDay(3, 0), MealDay(2, 1), MealDay(3, 0), MealDay(3, 2), MealDay(2, 0), MealDay(3, 0))
+        .map(Some(_))
+    ),
+    Some(
+      Vector(
+        Some(MoodState(6, 4)),
+        Some(MoodState(4, 3)),
+        Some(MoodState(2, 2)),
+        None,
+        Some(MoodState(6, 3)),
+        Some(MoodState(7, 5)),
+        Some(MoodState(4, 1))
+      )
+    ),
     Some(Vector(430, 455, 380, 0, 440, 510, -1).map { minutes =>
-      if minutes > 0 then SleepEvidence.Recorded(minutes, 480) else if minutes == 0 then SleepEvidence.NoRecord else SleepEvidence.QuietWindowOnly
+      if minutes > 0 then SleepEvidence.Recorded(minutes, 480)
+      else if minutes == 0 then SleepEvidence.NoRecord
+      else SleepEvidence.QuietWindowOnly
     })
   )
 
@@ -213,7 +288,10 @@ object Samples:
       context =>
         val sparse = WeekData(
           typicalWeek.from,
-          Some(everyDay(7, TakenOnTime).updated(3, Vector(TakenOnTime, TakenOnTime, TakenOnTime, Skipped, Missed, TakenLate))),
+          Some(
+            everyDay(7, TakenOnTime)
+              .updated(3, Vector(TakenOnTime, TakenOnTime, TakenOnTime, Skipped, Missed, TakenLate))
+          ),
           Some(Vector.fill(7)(None)),
           None,
           Some(Vector.fill(7)(None).updated(1, Some(MoodState(3, 3)))),
@@ -221,7 +299,11 @@ object Samples:
         )
         Vector(WeekCard.render(sparse, context))
     ),
-    Fixture("week/medication-only", context => Vector(WeekCard.render(WeekData(typicalWeek.from, typicalWeek.medication, None, None, None, None), context))),
+    Fixture(
+      "week/medication-only",
+      context =>
+        Vector(WeekCard.render(WeekData(typicalWeek.from, typicalWeek.medication, None, None, None, None), context))
+    ),
     Fixture(
       "week/medication-records",
       context =>
@@ -238,10 +320,22 @@ object Samples:
   )
 
   val milestones: Vector[Fixture] = Vector(
-    Fixture("milestone/10-water", context => Vector(MilestoneCard.render(MilestoneData(MilestoneKind.WaterEntries, 10), context))),
-    Fixture("milestone/50-mood", context => Vector(MilestoneCard.render(MilestoneData(MilestoneKind.MoodCheckIns, 50), context))),
-    Fixture("milestone/100-meals", context => Vector(MilestoneCard.render(MilestoneData(MilestoneKind.MealsLogged, 100), context))),
-    Fixture("milestone/first-year", context => Vector(MilestoneCard.render(MilestoneData(MilestoneKind.FirstYear, 1), context)))
+    Fixture(
+      "milestone/10-water",
+      context => Vector(MilestoneCard.render(MilestoneData(MilestoneKind.WaterEntries, 10), context))
+    ),
+    Fixture(
+      "milestone/50-mood",
+      context => Vector(MilestoneCard.render(MilestoneData(MilestoneKind.MoodCheckIns, 50), context))
+    ),
+    Fixture(
+      "milestone/100-meals",
+      context => Vector(MilestoneCard.render(MilestoneData(MilestoneKind.MealsLogged, 100), context))
+    ),
+    Fixture(
+      "milestone/first-year",
+      context => Vector(MilestoneCard.render(MilestoneData(MilestoneKind.FirstYear, 1), context))
+    )
   )
 
   private val SleepFrom = Today.minusDays(13)
@@ -303,13 +397,21 @@ object Samples:
 
   // IMG-09: the empty, partial and full day of ROADMAP G8.3, and a day without a plan, which is a count.
   val foods: Vector[Fixture] = Vector(
-    Fixture("food/empty", context => Vector(FoodDayCard.render(FoodDayData(Today, Map.empty, 0, MealProgress(0, 3)), context))),
+    Fixture(
+      "food/empty",
+      context => Vector(FoodDayCard.render(FoodDayData(Today, Map.empty, 0, MealProgress(0, 3)), context))
+    ),
     Fixture(
       "food/partial",
       context =>
         Vector(
           FoodDayCard.render(
-            FoodDayData(Today, Map(MainMeal.Breakfast -> at(8, 10), MainMeal.Dinner -> at(19, 40)), 1, MealProgress(2, 3)),
+            FoodDayData(
+              Today,
+              Map(MainMeal.Breakfast -> at(8, 10), MainMeal.Dinner -> at(19, 40)),
+              1,
+              MealProgress(2, 3)
+            ),
             context
           )
         )
@@ -332,7 +434,9 @@ object Samples:
     Fixture(
       "food/no-plan",
       context =>
-        Vector(FoodDayCard.render(FoodDayData(Today, Map(MainMeal.Lunch -> at(12, 30)), 0, MealProgress(0, 0)), context))
+        Vector(
+          FoodDayCard.render(FoodDayData(Today, Map(MainMeal.Lunch -> at(12, 30)), 0, MealProgress(0, 0)), context)
+        )
     )
   )
 
@@ -358,7 +462,9 @@ object Samples:
   )
 
   private val october2026WithFood = october2026.copy(
-    weeks = octoberWeeks.zip(Vector(Some(10), Some(17), Some(15), None, Some(12))).map((week, meals) => week.copy(mealsLogged = meals)),
+    weeks = octoberWeeks
+      .zip(Vector(Some(10), Some(17), Some(15), None, Some(12)))
+      .map((week, meals) => week.copy(mealsLogged = meals)),
     meals = Some(MonthMeals(54, 7))
   )
 
@@ -383,13 +489,25 @@ object Samples:
     Fixture(
       "insight/water-goal-mood",
       context =>
-        val data = InsightData(InsightRule.WaterGoalMood, LocalDate.of(2026, 10, 13), LocalDate.of(2026, 11, 9), InsightGroup(18, 3.7), InsightGroup(9, 3.2))
+        val data = InsightData(
+          InsightRule.WaterGoalMood,
+          LocalDate.of(2026, 10, 13),
+          LocalDate.of(2026, 11, 9),
+          InsightGroup(18, 3.7),
+          InsightGroup(9, 3.2)
+        )
         Vector(InsightCard.render(data, context))
     ),
     Fixture(
       "insight/sleep-goal-mood",
       context =>
-        val data = InsightData(InsightRule.SleepGoalMood, LocalDate.of(2026, 10, 13), LocalDate.of(2026, 11, 9), InsightGroup(18, 3.7), InsightGroup(9, 3.0))
+        val data = InsightData(
+          InsightRule.SleepGoalMood,
+          LocalDate.of(2026, 10, 13),
+          LocalDate.of(2026, 11, 9),
+          InsightGroup(18, 3.7),
+          InsightGroup(9, 3.0)
+        )
         Vector(InsightCard.render(data, context))
     )
   )
@@ -398,13 +516,25 @@ object Samples:
     Fixture(
       "insight/bedtime-mood",
       context =>
-        val data = InsightData(InsightRule.BedtimeMood, LocalDate.of(2026, 10, 13), LocalDate.of(2026, 11, 9), InsightGroup(16, 3.9), InsightGroup(11, 3.2))
+        val data = InsightData(
+          InsightRule.BedtimeMood,
+          LocalDate.of(2026, 10, 13),
+          LocalDate.of(2026, 11, 9),
+          InsightGroup(16, 3.9),
+          InsightGroup(11, 3.2)
+        )
         Vector(InsightCard.render(data, context))
     ),
     Fixture(
       "insight/work-day-mood",
       context =>
-        val data = InsightData(InsightRule.WorkDayMood, LocalDate.of(2026, 10, 13), LocalDate.of(2026, 11, 9), InsightGroup(20, 3.1), InsightGroup(8, 3.8))
+        val data = InsightData(
+          InsightRule.WorkDayMood,
+          LocalDate.of(2026, 10, 13),
+          LocalDate.of(2026, 11, 9),
+          InsightGroup(20, 3.1),
+          InsightGroup(8, 3.8)
+        )
         Vector(InsightCard.render(data, context))
     )
   )
@@ -424,7 +554,8 @@ object Samples:
     Option.unless(Set(5, 9)(day)) {
       val mean = StrictMath.min(5.0, 2.0 + (day * 7 % 13) / 4.0)
       val checkIns = 1 + day % 3
-      val (low, high) = if checkIns == 1 then (mean.round.toInt, mean.round.toInt) else (StrictMath.floor(mean).toInt, StrictMath.ceil(mean).toInt.max(StrictMath.floor(mean).toInt + 1).min(5))
+      val (low, high) = if checkIns == 1 then (mean.round.toInt, mean.round.toInt)
+      else (StrictMath.floor(mean).toInt, StrictMath.ceil(mean).toInt.max(StrictMath.floor(mean).toInt + 1).min(5))
       MoodDayPoint(mean, low, high, checkIns, Option.when(day % 4 != 0)(1.0 + day % 5))
     }
 
@@ -433,10 +564,21 @@ object Samples:
     Fixture(
       "mood-calendar/every-day",
       context =>
-        val february = MoodCalendarData(YearMonth.of(2026, 2), DayOfWeek.SUNDAY, Vector.tabulate(28)(day => Some(MoodState(1 + day % 7, 3))))
+        val february = MoodCalendarData(
+          YearMonth.of(2026, 2),
+          DayOfWeek.SUNDAY,
+          Vector.tabulate(28)(day => Some(MoodState(1 + day % 7, 3)))
+        )
         Vector(MoodCalendarCard.render(february, context))
     ),
-    Fixture("mood-timeline/fortnight", context => Vector(MoodTimelineCard.render(MoodTimelineData(LocalDate.of(2026, 10, 27), Vector.tabulate(14)(day => moodPoint(day))), context))),
+    Fixture(
+      "mood-timeline/fortnight",
+      context =>
+        Vector(
+          MoodTimelineCard
+            .render(MoodTimelineData(LocalDate.of(2026, 10, 27), Vector.tabulate(14)(day => moodPoint(day))), context)
+        )
+    ),
     Fixture(
       "mood-timeline/month-no-energy",
       context =>
@@ -450,11 +592,24 @@ object Samples:
     val bars = (1 to 31).filterNot(Set(6, 12, 19, 25, 30)).toVector.map { day =>
       SleepNightBar(OctoberMonth.atDay(day), 270 + (day * 37) % 135, 735 + (day * 29) % 105, isNap = false)
     } :+ SleepNightBar(OctoberMonth.atDay(18), 1200, 1240, isNap = true)
-    SleepRegularityData(OctoberMonth.atDay(1), OctoberMonth.atEndOfMonth, bars, 26, Some(428), Some(38), Some(26), Some(23 * 60 + 40), Some(7 * 60 + 10), Some(450))
+    SleepRegularityData(
+      OctoberMonth.atDay(1),
+      OctoberMonth.atEndOfMonth,
+      bars,
+      26,
+      Some(428),
+      Some(38),
+      Some(26),
+      Some(23 * 60 + 40),
+      Some(7 * 60 + 10),
+      Some(450)
+    )
 
   val octoberWater: Vector[Option[MonthWaterDay]] =
     Vector.tabulate(31) { index =>
-      Option.unless(Set(3, 14, 15, 22, 29)(index + 1))(MonthWaterDay(1300 + (index * 173) % 1200, Option.when(index >= 4)(2000)))
+      Option.unless(Set(3, 14, 15, 22, 29)(index + 1))(
+        MonthWaterDay(1300 + (index * 173) % 1200, Option.when(index >= 4)(2000))
+      )
     }
 
   val octoberFood: Vector[Option[MonthFoodDay]] =
@@ -503,10 +658,22 @@ object Samples:
     ShareFact.DayCount(domain, marks.toVector.map(_ == 'x'))
 
   val shares: Vector[Fixture] = Vector(
-    Fixture("share/water-5-of-7", context => Vector(ShareCard.render(ShareData(shareDays(dosegram.render.tokens.Domain.Water, "xx.xx.x")), context))),
-    Fixture("share/sleep-7-of-7", context => Vector(ShareCard.render(ShareData(shareDays(dosegram.render.tokens.Domain.Sleep, "xxxxxxx")), context))),
-    Fixture("share/mood-1-of-7", context => Vector(ShareCard.render(ShareData(shareDays(dosegram.render.tokens.Domain.Mood, "......x")), context))),
-    Fixture("share/week-mood", context => Vector(ShareCard.render(ShareData(ShareFact.WeekMood(MoodState(5, 3))), context)))
+    Fixture(
+      "share/water-5-of-7",
+      context => Vector(ShareCard.render(ShareData(shareDays(dosegram.render.tokens.Domain.Water, "xx.xx.x")), context))
+    ),
+    Fixture(
+      "share/sleep-7-of-7",
+      context => Vector(ShareCard.render(ShareData(shareDays(dosegram.render.tokens.Domain.Sleep, "xxxxxxx")), context))
+    ),
+    Fixture(
+      "share/mood-1-of-7",
+      context => Vector(ShareCard.render(ShareData(shareDays(dosegram.render.tokens.Domain.Mood, "......x")), context))
+    ),
+    Fixture(
+      "share/week-mood",
+      context => Vector(ShareCard.render(ShareData(ShareFact.WeekMood(MoodState(5, 3))), context))
+    )
   )
 
   // The week cards of the image round of 2026-11-15: sparse, typical and dense data for each.
@@ -516,15 +683,36 @@ object Samples:
     Some(Vector.fill(7)(None).updated(2, Some(WaterProgress(800, 2000)))),
     Some(Vector.fill(7)(None)),
     Some(Vector.fill(7)(None).updated(5, Some(MoodState(3, 2)))),
-    Some(Vector.fill(7)(SleepEvidence.NoRecord).updated(0, SleepEvidence.QuietWindowOnly).updated(3, SleepEvidence.Recorded(390, 480)))
+    Some(
+      Vector
+        .fill(7)(SleepEvidence.NoRecord)
+        .updated(0, SleepEvidence.QuietWindowOnly)
+        .updated(3, SleepEvidence.Recorded(390, 480))
+    )
   )
 
   private val denseWeek = WeekData(
     typicalWeek.from,
-    Some(everyDay(7, TakenOnTime, TakenOnTime, TakenOnTime, TakenOnTime, TakenOnTime, TakenOnTime).updated(6, Vector(Skipped, Skipped, TakenLate, TakenLate, TakenOnTime, Missed))),
+    Some(
+      everyDay(7, TakenOnTime, TakenOnTime, TakenOnTime, TakenOnTime, TakenOnTime, TakenOnTime)
+        .updated(6, Vector(Skipped, Skipped, TakenLate, TakenLate, TakenOnTime, Missed))
+    ),
     Some(Vector(2600, 2000, 3100, 1990, 2400, 4750, 2050).map(volume => Some(WaterProgress(volume, 2000)))),
-    Some(Vector(MealDay(3, 2), MealDay(4, 1), MealDay(3, 3), MealDay(3, 0), MealDay(3, 1), MealDay(3, 2), MealDay(1, 4)).map(Some(_))),
-    Some(Vector(MoodState(7, 5), MoodState(6, 4), MoodState(5, 3), MoodState(4, 2), MoodState(3, 1), MoodState(2, 5), MoodState(1, 4)).map(Some(_))),
+    Some(
+      Vector(MealDay(3, 2), MealDay(4, 1), MealDay(3, 3), MealDay(3, 0), MealDay(3, 1), MealDay(3, 2), MealDay(1, 4))
+        .map(Some(_))
+    ),
+    Some(
+      Vector(
+        MoodState(7, 5),
+        MoodState(6, 4),
+        MoodState(5, 3),
+        MoodState(4, 2),
+        MoodState(3, 1),
+        MoodState(2, 5),
+        MoodState(1, 4)
+      ).map(Some(_))
+    ),
     Some(Vector(480, 515, 600, 405, 495, 720, 470).map(SleepEvidence.Recorded(_, 480)))
   )
 
@@ -532,19 +720,43 @@ object Samples:
     Fixture("week-glance/sparse", context => Vector(WeekGlanceCard.render(sparseWeek, context))),
     Fixture("week-glance/typical", context => Vector(WeekGlanceCard.render(typicalWeek, context))),
     Fixture("week-glance/dense", context => Vector(WeekGlanceCard.render(denseWeek, context))),
-    Fixture("week-glance/two-domains", context => Vector(WeekGlanceCard.render(WeekData(typicalWeek.from, None, typicalWeek.water, None, typicalWeek.mood, None), context)))
+    Fixture(
+      "week-glance/two-domains",
+      context =>
+        Vector(
+          WeekGlanceCard.render(
+            WeekData(typicalWeek.from, None, typicalWeek.water, None, typicalWeek.mood, None),
+            context
+          )
+        )
+    )
   )
 
   val waterWeeks: Vector[Fixture] = Vector(
-    Fixture("water-week/sparse", context => Vector(WaterWeekCard.render(sparseWeek.from, sparseWeek.water.get, context))),
-    Fixture("water-week/typical", context => Vector(WaterWeekCard.render(typicalWeek.from, typicalWeek.water.get, context))),
+    Fixture(
+      "water-week/sparse",
+      context => Vector(WaterWeekCard.render(sparseWeek.from, sparseWeek.water.get, context))
+    ),
+    Fixture(
+      "water-week/typical",
+      context => Vector(WaterWeekCard.render(typicalWeek.from, typicalWeek.water.get, context))
+    ),
     Fixture("water-week/dense", context => Vector(WaterWeekCard.render(denseWeek.from, denseWeek.water.get, context))),
-    Fixture("water-week/empty", context => Vector(WaterWeekCard.render(typicalWeek.from, Vector.fill(7)(None), context)))
+    Fixture(
+      "water-week/empty",
+      context => Vector(WaterWeekCard.render(typicalWeek.from, Vector.fill(7)(None), context))
+    )
   )
 
   val sleepWeeks: Vector[Fixture] = Vector(
-    Fixture("sleep-week/sparse", context => Vector(SleepWeekCard.render(sparseWeek.from, sparseWeek.sleep.get, context))),
-    Fixture("sleep-week/typical", context => Vector(SleepWeekCard.render(typicalWeek.from, typicalWeek.sleep.get, context))),
+    Fixture(
+      "sleep-week/sparse",
+      context => Vector(SleepWeekCard.render(sparseWeek.from, sparseWeek.sleep.get, context))
+    ),
+    Fixture(
+      "sleep-week/typical",
+      context => Vector(SleepWeekCard.render(typicalWeek.from, typicalWeek.sleep.get, context))
+    ),
     Fixture("sleep-week/dense", context => Vector(SleepWeekCard.render(denseWeek.from, denseWeek.sleep.get, context)))
   )
 
@@ -555,20 +767,47 @@ object Samples:
     Fixture(
       "mood-weekday/sparse",
       context =>
-        val rows = weekdayRows(Vector((None, 1), (None, 2), (Some(3.0), 3), (None, 0), (None, 2), (Some(4.33), 3), (None, 1)))
-        Vector(MoodWeekdayCard.render(MoodWeekdayData(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 11, 8), rows), context))
+        val rows =
+          weekdayRows(Vector((None, 1), (None, 2), (Some(3.0), 3), (None, 0), (None, 2), (Some(4.33), 3), (None, 1)))
+        Vector(
+          MoodWeekdayCard.render(MoodWeekdayData(LocalDate.of(2026, 10, 12), LocalDate.of(2026, 11, 8), rows), context)
+        )
     ),
     Fixture(
       "mood-weekday/typical",
       context =>
-        val rows = weekdayRows(Vector((Some(3.2), 7), (Some(3.0), 8), (Some(3.5), 6), (Some(2.6), 8), (Some(3.9), 7), (Some(4.4), 5), (Some(4.1), 4)))
-        Vector(MoodWeekdayCard.render(MoodWeekdayData(LocalDate.of(2026, 9, 14), LocalDate.of(2026, 11, 8), rows), context))
+        val rows = weekdayRows(
+          Vector(
+            (Some(3.2), 7),
+            (Some(3.0), 8),
+            (Some(3.5), 6),
+            (Some(2.6), 8),
+            (Some(3.9), 7),
+            (Some(4.4), 5),
+            (Some(4.1), 4)
+          )
+        )
+        Vector(
+          MoodWeekdayCard.render(MoodWeekdayData(LocalDate.of(2026, 9, 14), LocalDate.of(2026, 11, 8), rows), context)
+        )
     ),
     Fixture(
       "mood-weekday/dense",
       context =>
-        val rows = weekdayRows(Vector((Some(1.0), 12), (Some(1.8), 12), (Some(2.5), 13), (Some(3.0), 12), (Some(3.75), 12), (Some(4.5), 13), (Some(5.0), 12)))
-        Vector(MoodWeekdayCard.render(MoodWeekdayData(LocalDate.of(2026, 8, 10), LocalDate.of(2026, 11, 8), rows), context))
+        val rows = weekdayRows(
+          Vector(
+            (Some(1.0), 12),
+            (Some(1.8), 12),
+            (Some(2.5), 13),
+            (Some(3.0), 12),
+            (Some(3.75), 12),
+            (Some(4.5), 13),
+            (Some(5.0), 12)
+          )
+        )
+        Vector(
+          MoodWeekdayCard.render(MoodWeekdayData(LocalDate.of(2026, 8, 10), LocalDate.of(2026, 11, 8), rows), context)
+        )
     )
   )
 
@@ -579,9 +818,17 @@ object Samples:
         val label = CanaryName
         val (unit, threshold, text) = context.copy match
           case UkrainianImageCopy =>
-            ("таблеток", "10 таблеток", s"$label: за вашим підрахунком лишилося 6 таблеток, це ваш поріг (10 таблеток) або менше.")
+            (
+              "таблеток",
+              "10 таблеток",
+              s"$label: за вашим підрахунком лишилося 6 таблеток, це ваш поріг (10 таблеток) або менше."
+            )
           case _ =>
-            ("tablets", "10 tablets", s"$label: 6 tablets left by your count, at or below your threshold of 10 tablets.")
+            (
+              "tablets",
+              "10 tablets",
+              s"$label: 6 tablets left by your count, at or below your threshold of 10 tablets."
+            )
         Vector(
           RefillCard.render(
             RefillData(label, 6, unit, Some(10), threshold, Some(LocalDate.of(2026, 11, 15)), text),

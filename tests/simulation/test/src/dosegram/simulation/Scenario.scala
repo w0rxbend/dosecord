@@ -42,10 +42,10 @@ enum Step:
 /** The scripted actions due at one virtual instant, in order. */
 final case class Scripted(at: Instant, steps: List[Step])
 
-/** The M1.11 scenario (ROADMAP line 92): 30 virtual days for the four personas available now — daily 09:00 (p1),
-  * twice daily (p2), Mon/Wed/Fri (p3), as-needed logged via `/log` (p4) — with late answers, two snoozes, an ignore,
-  * an undo, two corrections, zone travel east (UTC -> Africa/Lagos) and west (-> America/Phoenix), pause/resume, a
-  * same-day edit, and a 6 h outage on day 12 (2026-10-16 08:00-14:00 UTC).
+/** The M1.11 scenario (ROADMAP line 92): 30 virtual days for the four personas available now — daily 09:00 (p1), twice
+  * daily (p2), Mon/Wed/Fri (p3), as-needed logged via `/log` (p4) — with late answers, two snoozes, an ignore, an undo,
+  * two corrections, zone travel east (UTC -> Africa/Lagos) and west (-> America/Phoenix), pause/resume, a same-day
+  * edit, and a 6 h outage on day 12 (2026-10-16 08:00-14:00 UTC).
   *
   * Fire times are staggered by a few minutes per persona so no two occurrences share a `next_action_at` (the claim's
   * tie order is not guaranteed); travel zones are DST-free (Africa/Lagos UTC+1, America/Phoenix UTC-7), so the JVM
@@ -54,13 +54,13 @@ final case class Scripted(at: Instant, steps: List[Step])
 object Scenario:
 
   val T0: Instant = Instant.parse("2026-10-05T00:00:00Z") // a Monday
-  val End: Instant = T0.plusSeconds(30 * 24 * 3600L)      // 2026-11-04T00:00:00Z
+  val End: Instant = T0.plusSeconds(30 * 24 * 3600L) // 2026-11-04T00:00:00Z
 
   val outageStart: Instant = Instant.parse("2026-10-16T08:00:00Z") // day 12
   val outageEnd: Instant = Instant.parse("2026-10-16T14:00:00Z")
 
-  /** Personas the slice registers as pending: they need M7 rule kinds that validation rejects until then. Listed in
-    * the harness (and echoed into the stats golden) — deliberately not implemented.
+  /** Personas the slice registers as pending: they need M7 rule kinds that validation rejects until then. Listed in the
+    * harness (and echoed into the stats golden) — deliberately not implemented.
     */
   val pendingPersonas: List[String] = List(
     "every-8-hours interval dosing (Rule.IntervalFixedStart — M7)",
@@ -92,10 +92,10 @@ object Scenario:
 
   /** p1's dose fire time (UTC) on a day, following the two travels and the same-day edit. */
   private def p1Fire(day: LocalDate): (Int, Int) =
-    if !day.isAfter(travelEastDay) then (9, 0)        // Oct 5-13: 09:00 UTC
-    else if !day.isAfter(travelWestDay) then (8, 0)   // Oct 14-25: 09:00 Africa/Lagos (UTC+1)
-    else if day == editDay then (16, 0)               // Oct 26: 09:00 America/Phoenix (UTC-7)
-    else (16, 30)                                     // Oct 27+: 09:30 America/Phoenix after the edit
+    if !day.isAfter(travelEastDay) then (9, 0) // Oct 5-13: 09:00 UTC
+    else if !day.isAfter(travelWestDay) then (8, 0) // Oct 14-25: 09:00 Africa/Lagos (UTC+1)
+    else if day == editDay then (16, 0) // Oct 26: 09:00 America/Phoenix (UTC-7)
+    else (16, 30) // Oct 27+: 09:30 America/Phoenix after the edit
 
   // ---------- Personas ----------
 
@@ -121,8 +121,15 @@ object Scenario:
       Some("mg"),
       None
     ),
-    PersonaSpec("p4", "UTC", "Ibuprofen", Rule.AsNeeded(maxPerDay = 4, minGapMinutes = 240), Some(BigDecimal(200)),
-      Some("mg"), None)
+    PersonaSpec(
+      "p4",
+      "UTC",
+      "Ibuprofen",
+      Rule.AsNeeded(maxPerDay = 4, minGapMinutes = 240),
+      Some(BigDecimal(200)),
+      Some("mg"),
+      None
+    )
   )
 
   // ---------- The script ----------
@@ -173,10 +180,11 @@ object Scenario:
           on(utc(day, 12, 30))(travel("America/Phoenix")*)
         case d if d == editDay => // same-day edit 09:00 -> 09:30 (M3.2 UI absent: the M1.5 data side)
           on(fire.plusSeconds(3 * 60))(taken())
-          on(utc(day, 17, 0))(Step.EditSchedule("p1", daily("09:30"),
-            "09:00 -> 09:30 America/Phoenix, same-day edit after the dose"))
+          on(utc(day, 17, 0))(
+            Step.EditSchedule("p1", daily("09:30"), "09:00 -> 09:30 America/Phoenix, same-day edit after the dose")
+          )
         case d if d == LocalDate.of(2026, 10, 22) => () // paused: no dose
-        case _ => on(fire.plusSeconds(3 * 60))(taken())
+        case _                                    => on(fire.plusSeconds(3 * 60))(taken())
     }
 
     // p2 — twice daily 09:07 / 21:07
@@ -204,14 +212,15 @@ object Scenario:
       .foreach { day =>
         val fire = utc(day, 9, 23)
         day match
-          case d if d == LocalDate.of(2026, 10, 9)  => on(fire.plusSeconds(4 * 60))(Step.Tap("p3", Selector.Reminder, "Skip"))
+          case d if d == LocalDate.of(2026, 10, 9) =>
+            on(fire.plusSeconds(4 * 60))(Step.Tap("p3", Selector.Reminder, "Skip"))
           case d if d == LocalDate.of(2026, 10, 16) => () // the outage: stays unknown
-          case _ => on(fire.plusSeconds(3 * 60))(taken("p3"))
+          case _                                    => on(fire.plusSeconds(3 * 60))(taken("p3"))
       }
 
     // p4 — as-needed, logged via /log
     List(
-      LocalDate.of(2026, 10, 7)  -> (14 -> 0),
+      LocalDate.of(2026, 10, 7) -> (14 -> 0),
       LocalDate.of(2026, 10, 14) -> (9 -> 0),
       LocalDate.of(2026, 10, 21) -> (18 -> 30),
       LocalDate.of(2026, 10, 28) -> (12 -> 0)

@@ -10,8 +10,7 @@ import java.util.concurrent.CountDownLatch
 import scala.jdk.CollectionConverters.*
 
 /** M0.12a mediator unit tests on in-memory fakes (the Testcontainers half lives in infra): per-chat ordering, the
-  * principal boundary, the bad-MAC rejection, the resolution rules, the stored reply/account id and the failure
-  * toast.
+  * principal boundary, the bad-MAC rejection, the resolution rules, the stored reply/account id and the failure toast.
   */
 class ChatMediatorSuite extends munit.FunSuite:
 
@@ -242,7 +241,9 @@ class ChatMediatorSuite extends munit.FunSuite:
       val accountId = UUID.randomUUID()
       uow.identities.link(actor, accountId)
       val domainEvent = Event.MoodCheckinRecorded(AccountId(accountId), MoodLevel.unsafe(8), None, Nil)
-      val handler = RecordingHandler(_ => Reply(followUps = List(outbound("logged", "reply-mood")), domainEvents = List(domainEvent)))
+      val handler = RecordingHandler(_ =>
+        Reply(followUps = List(outbound("logged", "reply-mood")), domainEvents = List(domainEvent))
+      )
       val m = mediator(uow, adapter, handler)
 
       m.push(event(Inbound.CommandInvoked("mood", Map("level" -> "8"), "/mood 8"), "evt-mood"))
@@ -291,9 +292,11 @@ class ChatMediatorSuite extends munit.FunSuite:
 
       def resolvedCallback(vendorEventId: String): CallbackRef =
         await(handler.calls.exists(_._1.vendorEventId == vendorEventId), s"$vendorEventId handled")
-        handler.calls.collectFirst:
-          case (e, _) if e.vendorEventId == vendorEventId => e.body.asInstanceOf[Inbound.InteractionSubmitted].callback
-        .get
+        handler.calls
+          .collectFirst:
+            case (e, _) if e.vendorEventId == vendorEventId =>
+              e.body.asInstanceOf[Inbound.InteractionSubmitted].callback
+          .get
 
       // Prompt A is the latest: bare "2" and quoted "2" resolve to the same token.
       m.push(event(Inbound.MessageReceived("2", None, truncated = false), "bare-1"))
@@ -382,7 +385,10 @@ class ChatMediatorSuite extends munit.FunSuite:
         Settlement.Failed("error_IllegalStateException"),
         "the code names the class of the error, never its message"
       )
-      assertEquals(m.pushAndWait(event(Inbound.MessageReceived("hi", None, truncated = false), "evt-next")), Settlement.Done)
+      assertEquals(
+        m.pushAndWait(event(Inbound.MessageReceived("hi", None, truncated = false), "evt-next")),
+        Settlement.Done
+      )
 
   test("pushAndWait rejects a tampered token without processing it, and reports it as done"):
     ox.supervised:

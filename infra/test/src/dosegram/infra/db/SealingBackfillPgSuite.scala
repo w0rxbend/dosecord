@@ -42,8 +42,8 @@ import scala.language.implicitConversions
 /** ROADMAP G2.4 and G2.4b on Testcontainers Postgres 18: the backfill of the owner's live database. Each test starts
   * from an empty database at V9, the schema the live database is at, and seeds it the way the V9 release wrote it: the
   * account through the production identity and account repositories, the schedule through the production schedule
-  * repository, and every Class A row with the statement of the V9 release (commit 7d890c3), because no release after
-  * V9 writes a plaintext column. Then [[SchemaUpgrade]] runs as `dosegram migrate` and every start run it.
+  * repository, and every Class A row with the statement of the V9 release (commit 7d890c3), because no release after V9
+  * writes a plaintext column. Then [[SchemaUpgrade]] runs as `dosegram migrate` and every start run it.
   */
 class SealingBackfillPgSuite extends PgSuite:
 
@@ -65,8 +65,16 @@ class SealingBackfillPgSuite extends PgSuite:
   private val renderBytes = "canary-render-bytes".getBytes(UTF_8)
   private val response = """{"name":"canary-idempotent-response"}"""
   private val canaries =
-    List(medicationName, instructions, doseNote, mealWords, otherWords, String(exportBytes, UTF_8),
-      String(renderBytes, UTF_8), "canary-idempotent-response")
+    List(
+      medicationName,
+      instructions,
+      doseNote,
+      mealWords,
+      otherWords,
+      String(exportBytes, UTF_8),
+      String(renderBytes, UTF_8),
+      "canary-idempotent-response"
+    )
 
   private var databases = 0
 
@@ -192,8 +200,11 @@ class SealingBackfillPgSuite extends PgSuite:
       override def write(record: LogRecord, output: LogOutput, outputFormat: OutputFormat): Unit =
         lines.add(output.plainText)
     val previous = Logger.root
-    Logger.root.clearHandlers().withMinimumLevel(Level.Trace)
-      .withHandler(Telemetry.handler(LogFormat.Plain, writer, Level.Trace)).replace()
+    Logger.root
+      .clearHandlers()
+      .withMinimumLevel(Level.Trace)
+      .withHandler(Telemetry.handler(LogFormat.Plain, writer, Level.Trace))
+      .replace()
     try (f, lines.asScala.toList)
     finally previous.replace()
 
@@ -204,8 +215,16 @@ class SealingBackfillPgSuite extends PgSuite:
       val (result, lines) = logged(SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ()))
       assertEquals(result.schemaVersion, "22")
       assertEquals(result.migrationsExecuted, 11)
-      assertEquals(result.valuesSealed, 1 + 1 + 2 + 1 + 3 + 1 + 1 + 1 + 1 + 1, "name, instructions, two snapshots, the note, three meals, the file, the image, the answer, the dose unit, the export's parameters")
-      assertEquals(keyEvents(ds), List("key.backfill.completed system:migrate"), "the backfill is audited once V12 exists")
+      assertEquals(
+        result.valuesSealed,
+        1 + 1 + 2 + 1 + 3 + 1 + 1 + 1 + 1 + 1,
+        "name, instructions, two snapshots, the note, three meals, the file, the image, the answer, the dose unit, the export's parameters"
+      )
+      assertEquals(
+        keyEvents(ds),
+        List("key.backfill.completed system:migrate"),
+        "the backfill is audited once V12 exists"
+      )
 
       val uow = PgUnitOfWork(ds, MutableClock(t0), DataKeys(kek, MutableClock(t0)))
       uow.transaction: tx =>
@@ -215,21 +234,33 @@ class SealingBackfillPgSuite extends PgSuite:
         assertEquals(medication.doseUnit, Some("mg"))
         assertEquals(medication.nameNorm, "canarymedicationname forte")
         // Find-or-create still offers the update path (G2.4), and the picker still finds by prefix.
-        assertEquals(tx.medications.findByNameNorm(seed.account, "canarymedicationname forte").map(_.id),
-          Some(seed.medication))
-        assertEquals(tx.medications.searchByNameNormPrefix(seed.account, "canarymed", 5).map(_.id),
-          List(seed.medication))
+        assertEquals(
+          tx.medications.findByNameNorm(seed.account, "canarymedicationname forte").map(_.id),
+          Some(seed.medication)
+        )
+        assertEquals(
+          tx.medications.searchByNameNormPrefix(seed.account, "canarymed", 5).map(_.id),
+          List(seed.medication)
+        )
         assertEquals(tx.revisions.latest(seed.schedule).map(_.doseSnapshot.medicationName), Some(medicationName))
-        assertEquals(tx.occurrences.get(seed.occurrence).flatMap(_.doseSnapshot).flatMap(_.instructions),
-          Some(instructions))
+        assertEquals(
+          tx.occurrences.get(seed.occurrence).flatMap(_.doseSnapshot).flatMap(_.instructions),
+          Some(instructions)
+        )
         assertEquals(tx.doseActions.listForOccurrence(seed.occurrence).flatMap(_.note), List(doseNote))
-        assertEquals(tx.tracking.meals.listLive(seed.account, DateRange.single(day)).flatMap(_.text).map(_.value),
-          List(mealWords, otherWords, mealWords))
-        assertEquals(tx.tracking.meals.recentTexts(seed.account, MealType.Lunch, 5).map(_.value),
-          List(mealWords, otherWords))
+        assertEquals(
+          tx.tracking.meals.listLive(seed.account, DateRange.single(day)).flatMap(_.text).map(_.value),
+          List(mealWords, otherWords, mealWords)
+        )
+        assertEquals(
+          tx.tracking.meals.recentTexts(seed.account, MealType.Lunch, 5).map(_.value),
+          List(mealWords, otherWords)
+        )
         assertEquals(tx.exports.file(seed.account, seed.exportJob, t0).map(_.bytes.toList), Some(exportBytes.toList))
-      assertEquals(PgRenderAssets(ds, DataKeys(kek, MutableClock(t0))).load("card.canary", t0).map(_.toList),
-        Some(renderBytes.toList))
+      assertEquals(
+        PgRenderAssets(ds, DataKeys(kek, MutableClock(t0))).load("card.canary", t0).map(_.toList),
+        Some(renderBytes.toList)
+      )
       val stored = PgIdempotencyKeys(ds, DataKeys(kek, MutableClock(t0))).find(seed.account, seed.idempotencyKey)
       assertEquals(stored.flatMap(_.outcome).map(_.responseJson), Some(response))
 
@@ -249,14 +280,20 @@ class SealingBackfillPgSuite extends PgSuite:
       try conn.createStatement().execute("CREATE TABLE audit_log (in_the_way int)")
       finally conn.close()
       intercept[Exception](SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ()))
-      assertEquals(Flyway.configure().dataSource(ds).load().info().current().getVersion.getVersion, "10",
-        "V11 rolls back with V12")
+      assertEquals(
+        Flyway.configure().dataSource(ds).load().info().current().getVersion.getVersion,
+        "10",
+        "V11 rolls back with V12"
+      )
       val again = ds.getConnection
       try again.createStatement().execute("DROP TABLE audit_log")
       finally again.close()
       val result = SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ())
-      assertEquals((result.schemaVersion, result.valuesSealed), ("22", 2),
-        "the first start sealed every V10 value; the dose unit and the export's parameters wait for V19 and V22, which only this start reaches")
+      assertEquals(
+        (result.schemaVersion, result.valuesSealed),
+        ("22", 2),
+        "the first start sealed every V10 value; the dose unit and the export's parameters wait for V19 and V22, which only this start reaches"
+      )
       assertEquals(keyEvents(ds), List("key.backfill.completed system:migrate"))
     finally ds.close()
 
@@ -270,7 +307,8 @@ class SealingBackfillPgSuite extends PgSuite:
       val (reminder, onboarding) = (UUID.randomUUID(), UUID.randomUUID())
       val reminderPayload =
         s"""{"body":[{"s":"$medicationName"}],"attachment":{"assetKey":"card.canary-sent"},"dedupeKey":"r"}"""
-      val onboardingPayload = s"""{"body":[{"s":"$instructions"}],"deliveryChat":{"chatId":"5550","vendor":"telegram"}}"""
+      val onboardingPayload =
+        s"""{"body":[{"s":"$instructions"}],"deliveryChat":{"chatId":"5550","vendor":"telegram"}}"""
       val (reply, onboardingReply) = (s"""{"toast":"$doseNote"}""", s"""{"toast":"$mealWords"}""")
       val conn = ds.getConnection
       try
@@ -319,8 +357,8 @@ class SealingBackfillPgSuite extends PgSuite:
           List("telegram:update:1" -> "-", "telegram:update:2" -> "5550")
         )
         val keys = DataKeys(kek, MutableClock(t0)).on(check)
-        given RowMapper[String] = rs =>
-          PgOutboxRepository.payloadOf(keys, rs, rs.uuid("id"), Option(rs.getObject("account_id", classOf[UUID])))
+        given RowMapper[String] =
+          rs => PgOutboxRepository.payloadOf(keys, rs, rs.uuid("id"), Option(rs.getObject("account_id", classOf[UUID])))
         assertEquals(
           sql"""SELECT id, account_id, payload, payload_enc FROM outbox_messages
                 ORDER BY account_id NULLS LAST""".query[String]().map(ujson.read(_)),
@@ -387,39 +425,59 @@ class SealingBackfillPgSuite extends PgSuite:
       val before = withConnectionOf(ds)(CanaryScan.columns(_, scanned)).map(hit => s"${hit.table}.${hit.column}").toSet
       assertEquals(
         before,
-        Set("inbound_inbox.body", "conversation_sessions.data", "conversation_sessions.last_prompt", "form_runs.answers",
-          "callback_slots.payload", "domain_events.data", "domain_events.actor", "reminders.title",
-          "medications.dose_unit", "users.display_name", "platform_identities.vendor_username"),
+        Set(
+          "inbound_inbox.body",
+          "conversation_sessions.data",
+          "conversation_sessions.last_prompt",
+          "form_runs.answers",
+          "callback_slots.payload",
+          "domain_events.data",
+          "domain_events.actor",
+          "reminders.title",
+          "medications.dose_unit",
+          "users.display_name",
+          "platform_identities.vendor_username"
+        ),
         "the scan finds every plaintext the V18 release kept"
       )
 
       val lines = List.newBuilder[String]
       val result = SchemaUpgrade.run(ds, keys, line => lines += line)
       assertEquals((result.schemaVersion, result.migrationsExecuted), ("22", 2))
-      assertEquals(result.valuesSealed, 1 + 2 + 1 + 2 + 4 + 1 + 1, "inbox, session, form, slots, events, reminder, unit")
+      assertEquals(
+        result.valuesSealed,
+        1 + 2 + 1 + 2 + 4 + 1 + 1,
+        "inbox, session, form, slots, events, reminder, unit"
+      )
       assert(lines.result().exists(_.startsWith("sealing: vacuumed ")), lines.result().toString)
 
       uow.transaction: tx =>
-        assertEquals(tx.sessions.loadForUpdate(account.toString, "telegram", "7003").map(s => ujson.read(s.data)),
-          Some(ujson.read(draft)))
+        assertEquals(
+          tx.sessions.loadForUpdate(account.toString, "telegram", "7003").map(s => ujson.read(s.data)),
+          Some(ujson.read(draft))
+        )
         assertEquals(tx.formRuns.loadForUpdate(session).map(r => ujson.read(r.answers)), Some(ujson.read(draft)))
-        assertEquals(List(slot, onboardingSlot).flatMap(tx.slots.loadForUpdate).map(s => ujson.read(s.payload)("words").str),
-          List(doseNote, doseNote))
+        assertEquals(
+          List(slot, onboardingSlot).flatMap(tx.slots.loadForUpdate).map(s => ujson.read(s.payload)("words").str),
+          List(doseNote, doseNote)
+        )
         assertEquals(tx.medications.get(medication).flatMap(_.doseUnit), Some(otherWords))
       assertEquals(PgInboundInbox(ds, keys).pending(10, 10).map(_.entry.body.contains(displayName)), List(true))
       val check = ds.getConnection
       try
         given Connection = check
         val opener = keys.on(check)
-        given RowMapper[String] = rs => opener.openText(SealedColumns.ReminderTitle.forAccount(account, reminder),
-          rs.getBytes(1))
+        given RowMapper[String] =
+          rs => opener.openText(SealedColumns.ReminderTitle.forAccount(account, reminder), rs.getBytes(1))
         assertEquals(sql"SELECT title_enc FROM reminders".query[String](), List(mealWords))
-        given RowMapper[(Option[UUID], UUID, Array[Byte])] = rs =>
-          (Option(rs.getObject(1, classOf[UUID])), rs.uuid("id"), rs.getBytes(3))
+        given RowMapper[(Option[UUID], UUID, Array[Byte])] =
+          rs => (Option(rs.getObject(1, classOf[UUID])), rs.uuid("id"), rs.getBytes(3))
         val events = sql"SELECT account_id, id, data_enc FROM domain_events ORDER BY account_id NULLS LAST"
           .query[(Option[UUID], UUID, Array[Byte])]()
         assertEquals(
-          events.map((owner, id, bytes) => ujson.read(opener.openText(SealedColumns.EventData.forRow(owner, id), bytes))),
+          events.map((owner, id, bytes) =>
+            ujson.read(opener.openText(SealedColumns.EventData.forRow(owner, id), bytes))
+          ),
           List.fill(2)(ujson.read(s"""{"data":{"name":"$medicationName"}}"""))
         )
         assertEquals(CanaryScan.columns(check, scanned), Nil, "a column holds a canary")
@@ -456,8 +514,11 @@ class SealingBackfillPgSuite extends PgSuite:
 
       val scanned = List(fileId, exportFileId, from.toString, to.toString)
       val before = withConnectionOf(ds)(CanaryScan.columns(_, scanned)).map(hit => s"${hit.table}.${hit.column}").toSet
-      assertEquals(before, Set("telegram_file_cache.file_id", "export_jobs.params"),
-        "the scan finds every plaintext the V19 release kept")
+      assertEquals(
+        before,
+        Set("telegram_file_cache.file_id", "export_jobs.params"),
+        "the scan finds every plaintext the V19 release kept"
+      )
 
       val lines = List.newBuilder[String]
       val result = SchemaUpgrade.run(ds, keys, line => lines += line)
@@ -467,13 +528,16 @@ class SealingBackfillPgSuite extends PgSuite:
       val cache = PgTelegramFileCache(ds, 7000000004L, keys)
       assertEquals(cache.get("card.canary", "photo", t0), Some(fileId))
       assertEquals(cache.get(s"export.$summary", "document", t0), Some(exportFileId))
-      assertEquals(uow.transaction(_.exports.find(account, summary)).flatMap(_.period),
-        Some(DateRange.between(from, to)))
+      assertEquals(
+        uow.transaction(_.exports.find(account, summary)).flatMap(_.period),
+        Some(DateRange.between(from, to))
+      )
       val check = ds.getConnection
       try
         given Connection = check
         assertEquals(
-          sql"SELECT count(*) FROM telegram_file_cache WHERE file_id IS NOT NULL OR file_id_enc IS NULL".queryOne[Int](),
+          sql"SELECT count(*) FROM telegram_file_cache WHERE file_id IS NOT NULL OR file_id_enc IS NULL"
+            .queryOne[Int](),
           Some(0)
         )
         assertEquals(
@@ -499,7 +563,11 @@ class SealingBackfillPgSuite extends PgSuite:
       SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ())
       val again = SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ())
       assertEquals(again, UpgradeResult(0, "22", 0, 0))
-      assertEquals(keyEvents(ds), List("key.backfill.completed system:migrate"), "a run that seals nothing is not audited")
+      assertEquals(
+        keyEvents(ds),
+        List("key.backfill.completed system:migrate"),
+        "a run that seals nothing is not audited"
+      )
     finally ds.close()
 
   test("a backfill that stops part-way keeps V10 and the plaintext; the next start resumes it"):
@@ -510,14 +578,21 @@ class SealingBackfillPgSuite extends PgSuite:
       // The process dies right after the meals (the seventh column) were sealed and verified.
       var columns = 0
       intercept[IllegalStateException]:
-        SealingBackfill(ds, DataKeys(kek, MutableClock(t0))).run(SealingStage.Expand, _ =>
-          columns += 1
-          if columns == 7 then throw IllegalStateException("the process stops"))
+        SealingBackfill(ds, DataKeys(kek, MutableClock(t0))).run(
+          SealingStage.Expand,
+          _ =>
+            columns += 1
+            if columns == 7 then throw IllegalStateException("the process stops")
+        )
       val version = Flyway.configure().dataSource(ds).load().info().current().getVersion.getVersion
       assertEquals(version, "10")
       val result = SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ())
       assertEquals(result.schemaVersion, "22")
-      assertEquals(result.valuesSealed, 1 + 1 + 1 + 1 + 1, "only the export, the image, the stored answer, the dose unit (V19) and the export's parameters (V22) were left")
+      assertEquals(
+        result.valuesSealed,
+        1 + 1 + 1 + 1 + 1,
+        "only the export, the image, the stored answer, the dose unit (V19) and the export's parameters (V22) were left"
+      )
       val meals = PgUnitOfWork(ds, MutableClock(t0), DataKeys(kek, MutableClock(t0)))
         .transaction(_.tracking.meals.listLive(seed.account, DateRange.single(day)))
       assertEquals(meals.size, 3 + 2 * SealingBackfill.BatchRows)
@@ -536,7 +611,11 @@ class SealingBackfillPgSuite extends PgSuite:
         sql"UPDATE medications SET name = 'Renamed Canary', updated_at = $t0 WHERE id = ${seed.medication}".execute()
       finally conn.close()
       val result = SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ())
-      assertEquals(result.valuesSealed, 1 + 1 + 1, "the renamed medication, its dose unit at V19 and the export's parameters at V22")
+      assertEquals(
+        result.valuesSealed,
+        1 + 1 + 1,
+        "the renamed medication, its dose unit at V19 and the export's parameters at V22"
+      )
       PgUnitOfWork(ds, MutableClock(t0), DataKeys(kek, MutableClock(t0))).transaction: tx =>
         assertEquals(tx.medications.get(seed.medication).map(_.name), Some("Renamed Canary"))
         assertEquals(tx.medications.findByNameNorm(seed.account, "renamed canary").map(_.id), Some(seed.medication))
@@ -549,8 +628,13 @@ class SealingBackfillPgSuite extends PgSuite:
       seedAtV9(ds)
       Flyway.configure().dataSource(ds).target("10").load().migrate()
       val refused = intercept[Exception](Flyway.configure().dataSource(ds).load().migrate())
-      assert(Iterator.iterate[Throwable](refused)(_.getCause).takeWhile(_ != null).exists(e =>
-        Option(e.getMessage).exists(_.contains("not sealed yet"))), refused.toString)
+      assert(
+        Iterator
+          .iterate[Throwable](refused)(_.getCause)
+          .takeWhile(_ != null)
+          .exists(e => Option(e.getMessage).exists(_.contains("not sealed yet"))),
+        refused.toString
+      )
       assertEquals(Flyway.configure().dataSource(ds).load().info().current().getVersion.getVersion, "10")
       val conn = ds.getConnection
       try

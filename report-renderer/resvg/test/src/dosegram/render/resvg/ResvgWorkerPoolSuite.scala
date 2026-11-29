@@ -44,7 +44,9 @@ class ResvgWorkerPoolSuite extends munit.FunSuite:
     file
 
   private def withFake(script: String, timeoutMillis: Long, maximumPngBytes: Int, workers: Int = 2): ResvgWorkerPool =
-    ResvgWorkerPool(ResvgConfig(fakeWorker(script), PinnedFonts.dir, PinnedFonts.dir, timeoutMillis, maximumPngBytes, workers))
+    ResvgWorkerPool(
+      ResvgConfig(fakeWorker(script), PinnedFonts.dir, PinnedFonts.dir, timeoutMillis, maximumPngBytes, workers)
+    )
 
   /** A shell `printf` of a well-formed answer: status 0, eight bytes, the PNG signature. */
   private val PngAnswer = """printf '\000\000\000\000\010\211PNG\r\n\032\n'"""
@@ -75,7 +77,10 @@ class ResvgWorkerPoolSuite extends munit.FunSuite:
   test("the worker reports the resvg release it is built from"):
     needed(worker.isDefined, "dosegram-raster is not installed")
     val process = ProcessBuilder(worker.get.toString, "--version").start()
-    assertEquals(Using.resource(Source.fromInputStream(process.getInputStream))(_.mkString.trim), ResvgBinary.PinnedVersion)
+    assertEquals(
+      Using.resource(Source.fromInputStream(process.getInputStream))(_.mkString.trim),
+      ResvgBinary.PinnedVersion
+    )
 
   test("every fixture drawn by the worker matches the pinned pixel hashes of resvg"):
     Using.resource(pool) { workers =>
@@ -160,7 +165,14 @@ class ResvgWorkerPoolSuite extends munit.FunSuite:
     val slowStart: ProcessBuilder => Process = builder =>
       Thread.sleep(1500)
       builder.start()
-    val config = ResvgConfig(fakeWorker(s"head -c 14 > /dev/null; $PngAnswer; exec sleep 30"), PinnedFonts.dir, PinnedFonts.dir, 400, 1024, 1)
+    val config = ResvgConfig(
+      fakeWorker(s"head -c 14 > /dev/null; $PngAnswer; exec sleep 30"),
+      PinnedFonts.dir,
+      PinnedFonts.dir,
+      400,
+      1024,
+      1
+    )
     val slow = ResvgWorkerPool(config, slowStart)
     val (first, elapsed) = elapsedMillis(slow.rasterise("<svg/>", 1))
     assertEquals(first.left.toOption, Some(RasterFailure.TimedOut))
@@ -195,7 +207,10 @@ class ResvgWorkerPoolSuite extends munit.FunSuite:
 
   test("an answer beyond the size limit is refused before it is read, and the worker is stopped"):
     val (result, elapsed) =
-      elapsedMillis(withFake("""head -c 14 > /dev/null; printf '\000\177\377\377\377'; exec sleep 30""", 2000, 1024).rasterise("<svg/>", 1))
+      elapsedMillis(
+        withFake("""head -c 14 > /dev/null; printf '\000\177\377\377\377'; exec sleep 30""", 2000, 1024)
+          .rasterise("<svg/>", 1)
+      )
     assertEquals(result.left.toOption, Some(RasterFailure.TooLarge))
     assert(elapsed < 1500, s"the caller waited $elapsed ms")
 

@@ -53,8 +53,17 @@ class MedicationWizardSuite extends munit.FunSuite:
       assertEquals(revision.revision, 1)
       assertEquals(
         revision.rule,
-        Rule.FixedTimes(List(SlotGroup(dosegram.contracts.Weekday.values.toList, List(dosegram.contracts.HhMm
-          .unsafe("09:00")))))
+        Rule.FixedTimes(
+          List(
+            SlotGroup(
+              dosegram.contracts.Weekday.values.toList,
+              List(
+                dosegram.contracts.HhMm
+                  .unsafe("09:00")
+              )
+            )
+          )
+        )
       )
 
       // dose_occurrences rows exist for the next 48 h after confirm (Mon 09:00 and Tue 09:00 Kyiv).
@@ -294,8 +303,10 @@ class MedicationWizardSuite extends munit.FunSuite:
         s"the offer: ${rig.lastChunks}"
       )
       // The primary action is Update.
-      val confirm = rig.lastOps.collect { case VendorOp.Send(_, m, _, _) => m }
-        .find(_.chunks.exists(_.contains("You already track Vitamin D"))).get
+      val confirm = rig.lastOps
+        .collect { case VendorOp.Send(_, m, _, _) => m }
+        .find(_.chunks.exists(_.contains("You already track Vitamin D")))
+        .get
       val updateWire = confirm.choiceMap.find(_.label == Labels.Update).map(_.callback)
       assert(updateWire.isDefined, "the confirm card offers Update")
       rig.tap(updateWire.get)
@@ -304,8 +315,17 @@ class MedicationWizardSuite extends munit.FunSuite:
       assertEquals(revisions.map(_.revision), List(1, 2), "the update is a new revision")
       assertEquals(
         revisions.last.rule,
-        Rule.FixedTimes(List(SlotGroup(dosegram.contracts.Weekday.values.toList, List(dosegram.contracts.HhMm
-          .unsafe("21:00")))))
+        Rule.FixedTimes(
+          List(
+            SlotGroup(
+              dosegram.contracts.Weekday.values.toList,
+              List(
+                dosegram.contracts.HhMm
+                  .unsafe("21:00")
+              )
+            )
+          )
+        )
       )
 
   test("as-needed: [As needed] skips the days step and creates an AsNeeded schedule"):
@@ -435,7 +455,10 @@ class MedicationWizardSuite extends munit.FunSuite:
       startPresets(rig)
       rig.tapLabel("Pick a preset", "21 days on, 7 off")
       rig.tapLabel("Preset: 21 days on, 7 off.", WizardCopy.noInstructions)
-      assert(rig.lastChunks.exists(_.contains("21 days on, 7 days off from Mon 21 Sep 07:00 Europe/Kyiv")), rig.lastChunks)
+      assert(
+        rig.lastChunks.exists(_.contains("21 days on, 7 days off from Mon 21 Sep 07:00 Europe/Kyiv")),
+        rig.lastChunks
+      )
       rig.tapLabel("21 days on", Labels.Create)
       assertEquals(rig.uow.schedules.all.head.kind, "cycle")
 
@@ -446,7 +469,9 @@ class MedicationWizardSuite extends munit.FunSuite:
       asNeeded.tapLabel("as needed", Labels.Create)
       assertEquals(asNeeded.uow.schedules.all.head.kind, "as_needed")
 
-  test("G9.8 presets: every 2 weeks, every 6 h from waking and weekdays + weekend are reviewed in words and saved as built"):
+  test(
+    "G9.8 presets: every 2 weeks, every 6 h from waking and weekdays + weekend are reviewed in words and saved as built"
+  ):
     ox.supervised:
       val fortnight = MedicationWizardRig(Profile.Telegram)
       startPresets(fortnight)
@@ -462,7 +487,10 @@ class MedicationWizardSuite extends munit.FunSuite:
       startPresets(interval)
       interval.tapLabel("Pick a preset", "Every 6 h from waking")
       interval.tapLabel("Preset: Every 6 h from waking.", WizardCopy.noInstructions)
-      assert(interval.lastChunks.exists(_.contains("every 6 h from 07:00, at most 3 a day Europe/Kyiv")), interval.lastChunks)
+      assert(
+        interval.lastChunks.exists(_.contains("every 6 h from 07:00, at most 3 a day Europe/Kyiv")),
+        interval.lastChunks
+      )
       assert(interval.lastChunks.exists(_.contains(MedicationDepthCopy.intervalClockNote)), interval.lastChunks)
       interval.tapLabel("every 6 h", Labels.Create)
       assertEquals(interval.uow.schedules.all.head.kind, "interval_fixed_start")
@@ -476,7 +504,10 @@ class MedicationWizardSuite extends munit.FunSuite:
       startPresets(grouped)
       grouped.tapLabel("Pick a preset", "Weekdays + weekend")
       grouped.tapLabel("Preset: Weekdays + weekend.", WizardCopy.noInstructions)
-      assert(grouped.lastChunks.exists(_.contains("on weekdays 07:00; on Sat, Sun 08:00 Europe/Kyiv")), grouped.lastChunks)
+      assert(
+        grouped.lastChunks.exists(_.contains("on weekdays 07:00; on Sat, Sun 08:00 Europe/Kyiv")),
+        grouped.lastChunks
+      )
       grouped.tapLabel("on weekdays", Labels.Create)
       grouped.uow.revisions.all.head.rule match
         case Rule.FixedTimes(groups) => assertEquals(groups.map(_.days.size), List(5, 2))

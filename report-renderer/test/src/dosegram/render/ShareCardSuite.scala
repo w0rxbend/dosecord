@@ -25,7 +25,8 @@ class ShareCardSuite extends munit.FunSuite:
     intercept[IllegalArgumentException](ShareFact.DayCount(Domain.Water, Vector.fill(7)(false)))
 
   test("the card draws the sentence of its text and no other number; the wordmark has no link or handle"):
-    val card = ShareCard.render(ShareData(ShareFact.DayCount(Domain.Water, week)), Samples.context(Theme.Light, Privacy.Named))
+    val card =
+      ShareCard.render(ShareData(ShareFact.DayCount(Domain.Water, week)), Samples.context(Theme.Light, Privacy.Named))
     assertEquals(card.text.full, "Water goal reached on 5 of 7 days this week.")
     val texts = Node.flatten(card.scene.nodes).collect { case text: Node.Text => text.content }
     assertEquals(texts.filter(_.exists(_.isDigit)), Vector("5 of 7 days"))
@@ -34,7 +35,8 @@ class ShareCardSuite extends munit.FunSuite:
     List("http", "@", "t.me", "dosegram_").foreach(word => assert(!words.contains(word), word))
 
   test("in discreet mode the caption is generic and the photo is behind a spoiler; Ukrainian reads whole"):
-    val discreet = ShareCard.render(ShareData(ShareFact.WeekMood(MoodState(5, 3))), Samples.context(Theme.Dark, Privacy.Discreet))
+    val discreet =
+      ShareCard.render(ShareData(ShareFact.WeekMood(MoodState(5, 3))), Samples.context(Theme.Dark, Privacy.Discreet))
     assertEquals((discreet.text.caption, discreet.hasSpoiler), ("A card to share.", true))
     val uk = ShareCard.render(
       ShareData(ShareFact.DayCount(Domain.Sleep, Vector.fill(7)(true))),

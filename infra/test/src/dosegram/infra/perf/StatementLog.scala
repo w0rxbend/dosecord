@@ -6,8 +6,8 @@ import javax.sql.DataSource
 
 /** The SQL statements a probe's database ran while `f` ran, with the server time of each, read from the server log of
   * the probe's own Testcontainers Postgres with `log_min_duration_statement = 0`: how many queries one request or one
-  * tick costs, and which of them the server spends its time on (docs/PERFORMANCE.md). Only the statement text up to
-  * its first line break is kept; parameters are never read.
+  * tick costs, and which of them the server spends its time on (docs/PERFORMANCE.md). Only the statement text up to its
+  * first line break is kept; parameters are never read.
   */
 object StatementLog:
 
@@ -32,8 +32,11 @@ object StatementLog:
     f
     Thread.sleep(300) // the server writes its log asynchronously
     setLogging(dataSource, "-1")
-    val logged = pg.container.getLogs.substring(before).linesIterator.collect:
-      case Logged(millis, text) => (text.take(100), millis.toDouble)
+    val logged = pg.container.getLogs
+      .substring(before)
+      .linesIterator
+      .collect:
+        case Logged(millis, text) => (text.take(100), millis.toDouble)
     val statements = logged.toList
       .groupBy(_._1)
       .map((text, runs) => Statement(text, runs.size, runs.map(_._2).sum))

@@ -18,9 +18,9 @@ import java.time.ZoneId
 import java.util.UUID
 import scala.language.implicitConversions
 
-/** The inventory of V8 against Postgres 18 (PRODUCT_SPEC R-REG-11 to R-REG-16; ROADMAP G9.10): the trigger that
-  * deducts a taken dose and restores an undone one on every write path, the floor at zero with its mark, idempotent
-  * and versioned writes, and the due pauses of R-REG-5.
+/** The inventory of V8 against Postgres 18 (PRODUCT_SPEC R-REG-11 to R-REG-16; ROADMAP G9.10): the trigger that deducts
+  * a taken dose and restores an undone one on every write path, the floor at zero with its mark, idempotent and
+  * versioned writes, and the due pauses of R-REG-5.
   */
 class InventoryPgSuite extends PgSuite:
 
@@ -51,7 +51,12 @@ class InventoryPgSuite extends PgSuite:
     val medication = fixtures.uow.transaction(_.schedules.get(outcome.scheduleId).get.medicationId)
     Med(account, medication, outcome.scheduleId)
 
-  private def settings(med: Med, onHand: BigDecimal, perIntake: BigDecimal = 1, key: String = UUID.randomUUID().toString) =
+  private def settings(
+      med: Med,
+      onHand: BigDecimal,
+      perIntake: BigDecimal = 1,
+      key: String = UUID.randomUUID().toString
+  ) =
     InventorySettings(med.medication, med.account, onHand, perIntake, Some(RefillThreshold.Days(7)), key)
 
   private def save(med: Med, onHand: BigDecimal, perIntake: BigDecimal = 1, version: Option[Int] = None) =
@@ -146,8 +151,11 @@ class InventoryPgSuite extends PgSuite:
     val theirs = scheduled()
     val other = fixtures.medication(mine.account, "Zinc", monday)
     val key = "shared-key"
-    assert(fixtures.uow.transaction(_.medicationDepth.inventory.save(settings(mine, 10, key = key), None, monday)).isRight)
-    val second = fixtures.uow.transaction(_.medicationDepth.inventory.save(settings(theirs, 4, key = key), None, monday))
+    assert(
+      fixtures.uow.transaction(_.medicationDepth.inventory.save(settings(mine, 10, key = key), None, monday)).isRight
+    )
+    val second =
+      fixtures.uow.transaction(_.medicationDepth.inventory.save(settings(theirs, 4, key = key), None, monday))
     assertEquals(second.map(_.onHand), Right(BigDecimal(4)), "another account's first count with the same key")
     val third = fixtures.uow.transaction(
       _.medicationDepth.inventory.save(settings(mine, 7, key = key).copy(medicationId = other), None, monday)
@@ -156,7 +164,8 @@ class InventoryPgSuite extends PgSuite:
     val refillKey = "refill-key"
     val repo = (tx: dosegram.core.ports.Tx) => tx.medicationDepth.inventory
     fixtures.uow.transaction(tx => repo(tx).refill(mine.account, mine.medication, 5, refillKey, monday))
-    val refilled = fixtures.uow.transaction(tx => repo(tx).refill(theirs.account, theirs.medication, 5, refillKey, monday))
+    val refilled =
+      fixtures.uow.transaction(tx => repo(tx).refill(theirs.account, theirs.medication, 5, refillKey, monday))
     assertEquals(refilled.map(_.onHand), Some(BigDecimal(9)))
     assertEquals(inventory(mine).onHand, BigDecimal(15))
 
@@ -224,7 +233,9 @@ class InventoryPgSuite extends PgSuite:
     assert(save(med, 10).isRight)
     val dose = fixtures.occurrenceAt(med.schedule, monday.plus(Duration.ofDays(3)), "t0900x")
     setStatus(dose, OccurrenceStatus.Taken, monday.plusSeconds(60))
-    fixtures.uow.transaction(_.medicationDepth.inventory.refill(med.account, med.medication, 30, "r1", monday.plusSeconds(90)))
+    fixtures.uow.transaction(
+      _.medicationDepth.inventory.refill(med.account, med.medication, 30, "r1", monday.plusSeconds(90))
+    )
     assertEquals(inventory(med).onHand, BigDecimal(39))
     setStatus(dose, OccurrenceStatus.Due, monday.plusSeconds(120))
     assertEquals(inventory(med).onHand, BigDecimal(40))
@@ -247,7 +258,10 @@ class InventoryPgSuite extends PgSuite:
     val med = scheduled()
     assert(save(med, 10).isRight)
     val repo = (tx: dosegram.core.ports.Tx) => tx.medicationDepth.inventory
-    assertEquals(fixtures.uow.transaction(repo(_).noticeCandidates(monday, None, 10)).map(_.medicationId), List(med.medication))
+    assertEquals(
+      fixtures.uow.transaction(repo(_).noticeCandidates(monday, None, 10)).map(_.medicationId),
+      List(med.medication)
+    )
     fixtures.uow.transaction(repo(_).markNotice(med.medication, monday))
     assertEquals(fixtures.uow.transaction(repo(_).noticeCandidates(monday, None, 10)), Nil)
     assertEquals(fixtures.uow.transaction(repo(_).noticeCandidates(monday.plusSeconds(1), None, 10)).size, 1)
@@ -271,7 +285,9 @@ class InventoryPgSuite extends PgSuite:
     assert(!view().belowThreshold, "10 days is above the 7-day threshold")
     fixtures.lifecycle(clock).pause(outcome.scheduleId)
     assertEquals(view().supply.daysOfSupply, None, "paused without a date: nothing is taken")
-    fixtures.uow.transaction(_.medicationDepth.pauses.setResumeOn(outcome.scheduleId, Some(LocalDate.of(2026, 9, 26)), monday))
+    fixtures.uow.transaction(
+      _.medicationDepth.pauses.setResumeOn(outcome.scheduleId, Some(LocalDate.of(2026, 9, 26)), monday)
+    )
     // From the 26th the anchor still decides: the 27th, 29th, 1st, 3rd, 5th are covered; the 7th is not.
     assertEquals(view().supply.daysOfSupply, Some(16))
 

@@ -24,8 +24,8 @@ import java.util.UUID
 import scala.collection.mutable.ListBuffer
 import scala.language.implicitConversions
 
-/** The refill notice, its buttons, "Pause for..." and the resume at its date against Postgres 18 (PRODUCT_SPEC
-  * R-REG-5, R-REG-14, R-REG-15, AC-REG-5, AC-REG-9; BOT_UX section 10.5; ROADMAP G9.10, G9.12).
+/** The refill notice, its buttons, "Pause for..." and the resume at its date against Postgres 18 (PRODUCT_SPEC R-REG-5,
+  * R-REG-14, R-REG-15, AC-REG-5, AC-REG-9; BOT_UX section 10.5; ROADMAP G9.10, G9.12).
   */
 class MedicationDepthPgSuite extends PgSuite:
 
@@ -61,7 +61,11 @@ class MedicationDepthPgSuite extends PgSuite:
     val medication: UUID = fixtures.uow.transaction(_.schedules.get(schedule).get.medicationId)
     fixtures.uow.transaction(
       _.medicationDepth.inventory
-        .save(InventorySettings(medication, account, onHand, 1, Some(RefillThreshold.Days(7)), s"count-$account"), None, clock.now())
+        .save(
+          InventorySettings(medication, account, onHand, 1, Some(RefillThreshold.Days(7)), s"count-$account"),
+          None,
+          clock.now()
+        )
     )
     val lifecycle = ScheduleLifecycle(fixtures.uow, clock)
     val loop = MedicationDepthLoop(fixtures.uow, clock, ids, codec, lifecycle, (_, e) => errors += e)
@@ -136,7 +140,8 @@ class MedicationDepthPgSuite extends PgSuite:
       given Connection = conn
       sql"UPDATE medication_inventory SET on_hand = 3 WHERE medication_id = $last".execute()
     low.clock.at = local(21, "07:30")
-    val loop = MedicationDepthLoop(fixtures.uow, low.clock, ids, codec, low.lifecycle, (_, e) => low.errors += e, batch = 1)
+    val loop =
+      MedicationDepthLoop(fixtures.uow, low.clock, ids, codec, low.lifecycle, (_, e) => low.errors += e, batch = 1)
     loop.tick()
     assertEquals(low.notices.size, 1)
     assertEquals(List(first, second).filterNot(_ eq low).flatMap(_.notices), Nil)
@@ -169,7 +174,9 @@ class MedicationDepthPgSuite extends PgSuite:
 
   test("Stop for this pack ends the notices; a refill with the offered quantity starts them again later"):
     val rig = Rig(onHand = 3)
-    fixtures.uow.transaction(_.medicationDepth.inventory.refill(rig.account, rig.medication, 1, "first", rig.clock.now()))
+    fixtures.uow.transaction(
+      _.medicationDepth.inventory.refill(rig.account, rig.medication, 1, "first", rig.clock.now())
+    )
     rig.clock.at = local(21, "07:30")
     assert(rig.text(rig.tap("refill.stop", 0)).contains("No more refill notices for this pack"))
     rig.loop.tick()
