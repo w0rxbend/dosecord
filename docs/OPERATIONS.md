@@ -1911,7 +1911,8 @@ Every step is the owner's; `<sha>` is that head and `<pg>` is `dosegram-live-pg`
      `SELECT count(*) FROM audit_log WHERE occurred_at > now() - interval '10 minutes' AND object_type = 'settings';`
      (codes only) counts one row; turn it back off unless the recap is wanted;
    - `/insights`, when a pattern is listed, offers "Show as image", which sends the pattern cards, each captioned with
-     its text; with none, the message names the areas not turned on;
+     its text; with none, the message names the areas a rule reads that are not turned on (no such line when every
+     area is on);
    - the checks of section 32 step 6 (the record summary on `/export` and `/stats`, `/reminders quiet`) and buttons
      sent by `580bcd2` still answer.
 7. The next monthly report (the 1st, 10:00) with "Animated recaps" on arrives as the album, the animation, then the
@@ -1922,15 +1923,71 @@ Rollback without a restore: wait until
 `SELECT count(*) FROM report_requests WHERE status IN ('queued', 'rendering');` and
 `SELECT count(*) FROM export_jobs WHERE status = 'queued';` return 0, stop the bot and start
 `LIVE_WT="$PWD/.live/wt-580bcd2" .live/run.sh`. Flyway in `580bcd2` treats the applied V28 as a future migration: it
-logs `migrate: 0 migration(s) applied, schema 28` and starts, as `4a9b03a` did over V27 (section 23). `580bcd2` neither
+logs six Flyway warnings `Schema "public" has a version (28) that is newer than the latest available migration (27) !`,
+then `migrate: 0 migration(s) applied, schema 28`, and starts, as `4a9b03a` did over V27 (section 23). `580bcd2` neither
 reads nor writes `users.animated_recaps`, and a new account gets the default. The head's `settings.recaps` button
 (action id 614) and its month and names buttons (601 to 603) answer "This button no longer works. Open /today."; a
 recap video already stored is emptied after its hour like every render asset. Restore the backup of step 1 only if the
 database itself must go back.
 
-Checked on 2026-11-29, not rehearsed with the release jars: against a throwaway `postgres:18-alpine`, Flyway 13.6.0
-(the version the app links) applied the migrations of `580bcd2` (25, schema 27), then the head's (V28, schema 28); the
-migrations of `580bcd2` then validated over that database and `migrate` only warned that the schema is newer than its
-latest migration. The upgrade from every earlier version to V28 runs in `SealingBackfillPgSuite` and `RlsSuite`
-(`./mill __.test`). Not done: a rehearsal of these steps with both assemblies through the chat, a real client, the
-Telegram transport.
+Checked on 2026-11-29 with Flyway 13.6.0 alone: the migrations of `580bcd2` (25, schema 27), then the head's (V28,
+schema 28); the migrations of `580bcd2` then validated over that database. The upgrade from every earlier version to V28
+runs in `SealingBackfillPgSuite` and `RlsSuite` (`./mill __.test`).
+
+Rehearsed on 2026-11-29 (verification of `580bcd2` to `9873229`) with both release assemblies (`./mill app.assembly` in
+a detached worktree of each) started as `.live/run.sh` starts them: `java -jar out.jar run`, `ENVIRONMENT=production`,
+`TELEGRAM_UPDATES_MODE=poll`, the allowlist read from `platform_identities`, `RESVG_PATH=/usr/sbin/resvg` (0.50.0), the
+font pack, `KEK_FILE` (mode 600, directory 700), `PURGE_LIST_PATH`, health on 127.0.0.1, against a throwaway
+`postgres:18-alpine` on a free port with a database `dosegram_v2`. The Telegram adapter ran as on live, never the console
+adapter: `getMe`, the menu button, the command lists, long polling and every send went over `HttpTelegramTransport` to
+`https://api.telegram.org`, routed by the JVM flags `-Dhttps.proxyHost`/`-Dhttps.proxyPort` (through
+`JAVA_TOOL_OPTIONS`, so the jars and the command stayed unchanged) to a local stand-in that answered `CONNECT` and ended
+TLS with a certificate in a trust store named by `-Djavax.net.ssl.trustStore`; nothing reached Telegram. So that the
+Monday 09:00 weekly report fell inside the rehearsal, both jars ran with libfaketime's wall-clock offset (monotonic time
+untouched); the database was seeded on the same timeline.
+
+1. Seed, through `580bcd2`'s chat (the production assembly on the fake wire with the durable image stores and resvg, a
+   stepped clock from Monday 16 to Monday 30 November 08:10 UTC): onboarding with the medication consent, zone UTC; two
+   daily medications with a name and a dose, one with instructions; `/reminders work mon-fri 08:30-18:00`; water with
+   the goal 2.0 l and "Work hours, every 30 min" (its first nudge at 09:00); mood, sleep and a meal with words, each
+   with its consent; the images consent; the morning summary at 07:00 and the weekly and monthly reports on; then two
+   weeks of use, most doses taken, some skipped or left unanswered. `580bcd2` decided both earlier weekly reports
+   `suppressed` with `crowded` (the defect `34fb7b4` fixes). Then `580bcd2 migrate` had applied 25 migrations, schema 27.
+2. `580bcd2` started over it (`migrate: 0 migration(s) applied, schema 27`, `adapter started: telegram`), answered
+   `/readyz` 200, sent the third reminder of the 08:00 dose, answered `/meds`, `/stats` and `/settings` (the old
+   buttons), and drew the weekly report's two pages ahead from 08:30 (`render_assets` held 2 PNG).
+3. Steps 1 and 2 above at 08:37 with the bot running: the backup written with mode 600 (1.0 MB); no purge list yet;
+   0 quarantined, 0 report requests queued or rendering, 0 exports queued. SIGTERM ended `580bcd2` with
+   `shutdown: pool closed`.
+4. Step 4, with the stand-in holding the first `getMe` without an answer: the head logged the 25 `sealing:` lines, each
+   `sealed 0 value(s)`, `migrate: 1 migration(s) applied, schema 28, 0 value(s) sealed, 0 key(s) rewrapped`,
+   `purge: replayed 0 deletion(s) of the purge list`, `workers started: outbox vendors=telegram`, 10 s later
+   `telegram getMe failed at start (Unavailable), attempt 1; asking again in 1 s`, then `adapter started: telegram`
+   and the health listener.
+5. Step 5: `27,28`; `animated_recaps` on 0 accounts; 0 quarantined; `/readyz` 200.
+6. Step 6: `/meds` with both names, no onboarding question; `/settings` with "Animated recaps: off"; its tap edited the
+   card ("Saved. Animated recaps: on (was off).", toast "Up to date.") and wrote one `settings` audit row, the tap back
+   another; `/insights` listed no pattern (every area on, so no areas line) and offered "Compare areas"; "Show as image"
+   on `580bcd2`'s `/stats` answered "Sent below." with the photo, Taken on `580bcd2`'s dose card "Recorded at 08:39.";
+   `/export`, "Record summary (PDF)", "Last 30 days", then the three taps of the download ticket gave
+   `record-summary.pdf` (`sendDocument`, 1.0 MB, "Page 8 of 8", both names); `/reminders quiet 22:30-07:00` and
+   `/reminders quiet off` each "Saved. Reminders that use this time have moved." and one `settings` audit row.
+7. At 09:00:01 the weekly report arrived as an album of 2 photos (`sendMediaGroup`, both PNG uploads, each captioned
+   with its text), then its text with "Stop these"; the water nudge of the same minute was recorded `suppressed` with
+   `crowded`; the 09:00 dose reminder named its medication. No outbox row failed (394 sent).
+8. A scan of every column (text as text, `bytea` as bytes) and of a `pg_dump` (as text and as hex) found neither
+   medication name, the instruction nor the meal words; the zone name, the positive control, was found in 10 columns
+   and 107 dump lines. 45 tables have forced row-level security, and `dosegram_app` without a claim saw no row of
+   `users`, `medications`, `mood_checkins`, `hydration_entries`, `sleep_episodes`, `meals`, `export_jobs`,
+   `report_requests`, `rendered_messages` or `prompt_schedules`.
+9. A clean restart of the head: `shutdown: pool closed`, then `migrate: 0 migration(s) applied, schema 28` and
+   `/readyz` 200.
+10. Rollback as above, with 0 report requests and 0 exports queued: `580bcd2` logged the 25 `sealing:` lines with 0
+    values, the six Flyway warnings and `migrate: 0 migration(s) applied, schema 28`, answered `/readyz` 200; the
+    head's "Animated recaps" and "Pick a month" buttons answered "This button no longer works. Open /today."; `/meds`
+    with both names, a mood check-in with its image, `/today`. The head started again over that database
+    (`migrate: 0 migration(s) applied, schema 28`) and recorded the 09:00 dose from `580bcd2`'s `/today` button.
+
+No log line of the five starts was at `ERROR` or carried an exception. Not rehearsed: a real client, Telegram itself,
+the monthly report with "Animated recaps" on (the 1st), a pattern album (the seed's mood never varied), the restore of
+the step-1 backup, and the backup taken off the host.
