@@ -39,7 +39,7 @@ engine, and they govern nothing.
 
 ## Current entry point
 
-State of `main` on 2026-11-29 (`44ae569` and the docs after it), after sixteen rounds of parallel tracks were merged and wired together (the
+State of `main` on 2026-11-29 (`3530146` and the docs after it), after seventeen rounds of parallel tracks were merged and wired together (the
 ninth: the new-user review and trends with the share builder, no
 migration; the tenth: chat analytics, V23, and image round 4; the
 eleventh: image round 5 and the Mini App go-live rehearsal, no
@@ -49,7 +49,8 @@ stickers, no migration; the fourteenth: the year in the Mini App and
 images drawn ahead of their send time, no migration; the fifteenth: two
 periods compared and the native Mini App, no migration; the sixteenth:
 the rhythm of the day and corrections of past entries in the Mini App,
-no migration), plus the fixes of the verifications of 2026-11-14 (V13),
+no migration; the seventeenth: version 2 of the record summary and one
+reminders hub in the Mini App, no migration), plus the fixes of the verifications of 2026-11-14 (V13),
 2026-11-15 (V18) and 2026-11-27, and V22 (sealed file ids and export
 parameters), and V24 (the order of an answer's messages, 2026-11-28),
 and the leftovers of the verification of 2026-11-28 and of `9ac3b88`,
@@ -60,15 +61,12 @@ no migration).
 The migrations are V1 to V19 and V22 to V27, 25 files
 (`scripts/check-frozen-migrations.sh` prints `25 migrations unchanged
 (V1 to V19, V22 to V27)`); V20 and V21 must never be added; V28 to V30
-were assigned to the sixteenth round's tracks and stay unused, so the
-next migration is V28; the highest action id in use is 590. The live
-database is at V27 and runs `bc9abf7` (the deploy of
-`docs/OPERATIONS.md` section 28); section 31 is the owner's deploy of
-the head, with no migration, rehearsed from a V27 database built by
-`bc9abf7` (it replaces sections 29 and 30; sections 8 to 28 the earlier
-parts). The fixes after it (`34fb7b4` to `44ae569`) add no migration,
-table, action id, setting or environment variable; their deploy by the
-steps of section 31 is not rehearsed. The Mini App
+were assigned to the seventeenth round's tracks and stay unused, so the
+next migration is V28; the highest action id in use is 603. The live
+database is at V27 and runs `580bcd2` (the deploy of
+`docs/OPERATIONS.md` section 31); section 32 is the owner's deploy of
+the head, with no migration, not rehearsed (it replaces section 31;
+sections 8 to 30 the earlier parts). The Mini App
 is off on live; `docs/DEPLOY_MINIAPP.md` is the owner's switch to turn
 it on.
 Appendix B and its status notes are the record; this is the short form.
@@ -126,7 +124,13 @@ Appendix B and its status notes are the record; this is the short form.
 - Export (G3.10, G10.4, V6 `export_jobs`, `export_download_tickets`): one ZIP
   of every account-owned table (`ExportCoverage` decides each table), download
   tickets, the file into the chat after two taps, and the record summary PDF
-  (DOC-01) with a food section of counts.
+  (DOC-01) with a food section of counts. Version 2 of the record summary
+  (G10.3, 2026-11-29): "Record summary (PDF)" on `/export`, the last row of
+  every `/stats` card and S-14; the last 30, 90 or 365 days or a month of the
+  last twelve; a cover, page numbers, tagged as far as PDFBox allows, the
+  chat's cards (IMG-19, IMG-24, IMG-23, IMG-27, IMG-28, IMG-07) as figures,
+  each followed by its text; in discreet mode "Item N" unless the user
+  includes the names (kept in the sealed export parameters); at most 8 MB.
 - Medication depth (G9.8 to G9.10, G9.12, V8 `medication_inventory`,
   `inventory_events`, `medication_schedules.resume_on`): every N days and
   cycles with presets in the chat and the Mini App builder, a count per
@@ -235,6 +239,16 @@ Appendix B and its status notes are the record; this is the short form.
   with Undo (`PATCH` and `restorations` routes), and corrects a dose's
   taken time (`corrected`); each change supersedes the old row, requeues
   its rollups and writes `record.updated` with field names only.
+- Reminders hub (2026-11-29): `ReminderSettings` is the one writer of
+  reminder plans for the chat and the Mini App, and every change records
+  one `audit_log` row of codes (`record.updated` on `reminders`; the
+  prompt loop's own turn-off on `scheduler`); `/reminders quiet` goes
+  through `AccountSettingsEdits`. The Mini App's Reminders hub lists every
+  reminder (water with a custom interval, the morning summary to the
+  minute, quiet hours, the day); quiet hours off are stored as the chat
+  stores them; "Animated mood" needs the mood consent; "Vibration" and
+  "Reduce motion" per device; MainButton on Sleep, Water, Reports and the
+  day page.
 - Consent: `/start` asks the two-stage consent for the one domain the user
   chose before the account exists. Without the `medication` consent no
   medication command, button or API route records or shows anything, and
@@ -431,8 +445,7 @@ Useful next, in this order:
     deleted entry insert one copy (`5ba6568`, a row lock, no migration);
     a read of a rollup day the worker holds computes it from its records
     (`44ae569`, found by that simulation on a loaded host). Open: the
-    deploy of the head to live (owner's step, section 31's steps, not
-    rehearsed); the retired-key tap of `ProductionPathSuite` (not
+    deploy of the head to live (owner's step, now section 32); the retired-key tap of `ProductionPathSuite` (not
     reproduced in 9 full runs and 312 more runs of its test under load; the
     callback answer's timeline is now printed when it fails, `fbecd37`);
     a held report whose hold outlasts the morning is recorded `stale`,
@@ -442,6 +455,19 @@ Useful next, in this order:
     entry" instead of the replay; the image deadlines of
     `NewUserWalkSuite` on a loaded host; live sends of "Sent below." and
     of a report held past quiet hours.
+20. What the seventeenth round left open (ROADMAP Appendix B,
+    integration of 2026-11-29): the deploy of the head (OPERATIONS
+    section 32, which replaces section 31, not rehearsed); live sends of
+    the record summary buttons on `/export` and `/stats`, the month
+    picker, the names question and the PDF in the chat; of DOC-01 a
+    PDF/UA checker (spike S8), the cross-representation test VA-DOC-01a,
+    the notes, name-on-report, section and language options; of the
+    reminders hub a preview of a custom water interval, quiet hours off
+    in place, sound per kind, the daily budget control, "Pause everything
+    until", SecondaryButton, a `turn_on` audit row written by re-resuming
+    a plan already on, and the live check once the Mini App is on (OA-8,
+    LS-6); initial JavaScript at 69.38 of the 70 KB budget; the
+    native-speaker review of the new Ukrainian copy.
 
 ## Agent workflow
 

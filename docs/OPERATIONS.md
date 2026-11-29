@@ -1661,3 +1661,82 @@ rehearsal above seeded without a water plan. The owner can see whether the live 
 nudge yields and a held report goes later the same morning), with `5ba6568` and `44ae569`; none of them adds a migration,
 table, action id or setting, and their deploy by the steps above is not rehearsed.
 Not rehearsed: a real client, the Telegram transport, the step-1 backup taken off the host.
+
+## 32. Deploying `main` after the integration of 2026-11-29 over the live V27 database
+
+This section replaces section 31 as the owner's deploy. The live bot runs `580bcd2` (section 31's head). The head of
+`main` at or after the commit that adds this section carries, beyond it (supervisor decisions, 2026-11-28 and
+2026-11-29):
+
+- The fixes after section 31 (`34fb7b4`, `5ba6568`, `44ae569`): a scheduled report is never dropped for a nudge, and a
+  report held by quiet hours, a pause or bedtime goes later the same morning; two restorations of one deleted entry
+  insert one copy; a read of a rollup day the worker holds computes it from its records.
+- Version 2 of the record summary (merge `9045d0f`, ROADMAP G10.3): "Record summary (PDF)" on `/export` and as the last
+  row of every `/stats` card; the last 30, 90 or 365 days or a month of the last twelve; with discreet reminders on, a
+  question "Leave names out" or "Include names"; a cover, page numbers, the chat's cards as figures, each followed by
+  its text. New action ids 601 to 603; the highest in use is 603.
+- One reminders hub in the Mini App (merge `3530146`): every reminder write of the chat and the app, `/reminders quiet`
+  included, records one `audit_log` row of codes (`record.updated` on `reminders` or `settings`).
+
+There is no migration (V28, V29 and V30 stay unused), no new table, no environment variable, no setting, no binary and
+no Dockerfile change. What changes on live without a step:
+
+1. The record summary is drawn with `RESVG_PATH` and `RENDER_FONTS_DIR`, as the cards are. Without resvg the PDF has
+   the charts' text in place of pictures; without the font pack no record summary is made and the chat says so. A file
+   is about 0.6 to 1.3 MB for 30 days; pictures are capped at 6 MB together and the file at 8 MB (over it the file is
+   rebuilt without pictures). The file goes through the export queue and download tickets, sealed, and is emptied after
+   15 minutes like every export file.
+2. The names choice is stored inside the sealed export parameters (`names`); export rows made before the deploy read as
+   names left out, and the `export.start` buttons with 30, 90 or 365 days already in the chat keep working.
+3. New `audit_log` rows with object type `reminders` appear; they pass the V12 checks.
+4. In the Mini App (off on live): quiet hours turned off are stored as equal ends 00:00–00:00, as the chat stores them,
+   and `GET /notification-settings` shows 22:00–07:00 for an account that never set them. Rows saved before are not
+   rewritten.
+
+Every step is the owner's; `<sha>` is that head and `<pg>` is `dosegram-live-pg`.
+
+1. Back up, with the bot still running:
+   `umask 077; docker exec -u postgres <pg> pg_dump -U dosegram -d dosegram_v2 -Fc > <off-host dir>/dosegram-v27-$(date -u +%F).dump`.
+   The file has mode 600; it is the V27 restore point.
+2. `stat -c %a .live/purge-list` prints `600`, or the file does not exist. Note the number of quarantined updates:
+   `docker exec -u postgres <pg> psql -U dosegram -d dosegram_v2 -tA -c "SELECT count(*) FROM inbound_inbox WHERE status = 'quarantined';"`.
+3. Build the release next to the running one:
+   `git worktree add --detach .live/wt-<sha> <sha>`, then `(cd .live/wt-<sha> && ./mill app.assembly)`.
+4. Stop `580bcd2` (Ctrl-C or SIGTERM to its `java` process; the log ends with `shutdown: pool closed`), then start
+   `LIVE_WT="$PWD/.live/wt-<sha>" .live/run.sh`. Its log shows 25 `sealing:` lines, each `sealed 0 value(s)`,
+   `migrate: 0 migration(s) applied, schema 27, 0 value(s) sealed, 0 key(s) rewrapped`,
+   `purge: replayed 0 deletion(s) of the purge list`, and
+   `/healthz, /readyz and /metrics listening on 127.0.0.1:18081`.
+5. Check, read-only (`docker exec -u postgres <pg> psql -U dosegram -d dosegram_v2 -tA -c '...'`):
+   - `SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success AND version::int > 26;`
+     returns `27`;
+   - the quarantined count is that of step 2, and `curl -fsS http://127.0.0.1:18081/readyz` answers 200.
+6. In the chat:
+   - `/meds` lists the medications by name; no onboarding question;
+   - `/export` offers "Record summary (PDF)"; the 30-day choice, after its confirmation, sends the PDF into the chat
+     through the download ticket, with a cover, "Page n of m" and the cards of the period, each followed by its text;
+   - the 7-day `/stats` card ends with "Record summary (PDF)", whose period choice comes as a new message; "A month"
+     lists the last twelve months;
+   - with discreet reminders on, the question "Leave names out" or "Include names" comes first; with names left out
+     the file says "Item 1" in place of each name;
+   - `/reminders quiet 22:30 07:00`, then `/reminders quiet off`, answer as before; afterwards
+     `SELECT object_type, count(*) FROM audit_log WHERE occurred_at > now() - interval '10 minutes' GROUP BY 1;`
+     (codes only) counts the `settings` rows;
+   - buttons sent by `580bcd2` still answer: "Show as image" on an old `/stats` card, "Pause · <name>" on an old
+     `/meds` list, Taken on an old dose card.
+7. The next morning summary and the next Monday's weekly report arrive, also when a water nudge falls at the same
+   minute (the fix `34fb7b4`).
+8. Delete the old worktree only after a day of normal use.
+
+Rollback without a restore: wait until
+`SELECT count(*) FROM report_requests WHERE status IN ('queued', 'rendering');` and
+`SELECT count(*) FROM export_jobs WHERE status = 'queued';` return 0, stop the bot and start
+`LIVE_WT="$PWD/.live/wt-580bcd2" .live/run.sh`. It logs the same 25 `sealing:` lines with 0 values and
+`migrate: 0 migration(s) applied, schema 27`, and answers `/readyz` with 200. A "Record summary (PDF)" button, a month
+or a names button sent by the head (action ids 601 to 603) answers "This button no longer works. Open /today."; an
+export row made by the head with `names` in its sealed parameters is read by `580bcd2`, which ignores the field.
+Restore the backup of step 1 only if the database itself must go back.
+
+Not rehearsed (supervisor decision, 2026-11-29: the integration ran the standard gate, the frontend gate and the e2e
+run, not an upgrade rehearsal): the steps above against a V27 database built by `580bcd2`, a real client, the Telegram
+transport, the PDF opened in a real viewer, and the step-1 backup taken off the host.
