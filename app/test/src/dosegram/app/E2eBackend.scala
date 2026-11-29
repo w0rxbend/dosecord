@@ -156,8 +156,11 @@ object E2eSeed:
         val status = if index == 0 then OccurrenceStatus.Taken else OccurrenceStatus.Pending
         fixtures.occurrenceAt(created.scheduleId, at, Evaluator.fixedSlotKey(time), status)
         ()
-    // A second medication with one dose due a few minutes ago, so Today offers its answers (ROADMAP G3.7).
-    val dueAt = now.minus(java.time.Duration.ofMinutes(3)).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+    // A second medication with one dose due a few minutes ago, so Today offers its answers (ROADMAP G3.7). In the
+    // first minutes after midnight (UTC) the dose is due at midnight, so it stays on today and Today still shows it.
+    val startOfToday = today.atStartOfDay(ZoneOffset.UTC).toInstant
+    val recent = now.minus(java.time.Duration.ofMinutes(3)).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+    val dueAt = if recent.isBefore(startOfToday) then startOfToday else recent
     val dueTime = HhMm.unsafe(f"${dueAt.atZone(ZoneOffset.UTC).getHour}%02d:${dueAt.atZone(ZoneOffset.UTC).getMinute}%02d")
     val due = fixtures.schedule(
       Clock.system,
@@ -168,6 +171,4 @@ object E2eSeed:
       doseAmount = Some(BigDecimal(1)),
       doseUnit = Some("tablet")
     )
-    if dueAt.atZone(ZoneOffset.UTC).toLocalDate == today then
-      fixtures.occurrenceAt(due.scheduleId, dueAt, Evaluator.fixedSlotKey(dueTime), OccurrenceStatus.Due)
-      ()
+    fixtures.occurrenceAt(due.scheduleId, dueAt, Evaluator.fixedSlotKey(dueTime), OccurrenceStatus.Due)
