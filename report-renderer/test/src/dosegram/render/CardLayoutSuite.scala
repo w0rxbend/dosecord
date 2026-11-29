@@ -147,6 +147,12 @@ class CardLayoutSuite extends munit.FunSuite:
     // The pages of one album keep one size.
     assertEquals(sizes(named("strip/paginated-hostile")).distinct, Vector(CardFrame.Portrait))
 
+  test("the sleep card draws its typical times behind the nights, as the month's sleep page does"):
+    val card = Samples.all.find(_.name == "sleep/typical").get.render(context).head
+    val order = Node.flatten(card.scene.nodes).collect { case mark: Node.Mark => mark.meta.role }
+    assert(order.contains("sleep.typical") && order.contains("sleep.night"), order)
+    assert(order.lastIndexOf("sleep.typical") < order.indexOf("sleep.night"), order)
+
   test("the sleep card names its marks by glyph, each only when it draws it, and plots on a panel"):
     def named(name: String): CardOutput = Samples.all.find(_.name == name).get.render(context).head
     def roles(card: CardOutput): Set[String] =

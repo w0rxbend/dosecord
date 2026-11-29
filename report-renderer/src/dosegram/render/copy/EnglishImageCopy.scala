@@ -76,6 +76,7 @@ object EnglishImageCopy extends ImageCopy:
   def compare: CompareImageCopy = EnglishCompareImageCopy
   def rhythm: RhythmImageCopy = EnglishRhythmImageCopy
   def monthMotion: MonthMotionImageCopy = EnglishMonthMotionImageCopy
+  def nights: NightsImageCopy = EnglishNightsImageCopy
 
   def domainName(domain: Domain): String =
     domain match

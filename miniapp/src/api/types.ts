@@ -719,6 +719,47 @@ export interface SleepSummary {
   readonly noDataText?: string;
 }
 
+/** One recorded sleep of the last 30 nights; `from` and `to` are minutes after 18:00 of the evening before. */
+export interface SleepNightSpan {
+  readonly bedtime: LocalTime;
+  readonly wakeTime: LocalTime;
+  readonly minutes: number;
+  readonly duration: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** One sleep day of the last 30 nights: its line as /sleep history prints it, its night and its naps. */
+export interface SleepNightsDay {
+  readonly date: LocalDate;
+  readonly label: string;
+  readonly text: string;
+  readonly night?: SleepNightSpan;
+  readonly naps: readonly SleepNightSpan[];
+}
+
+/** The usual bedtime and wake time with how much each varied, from 14 nights. */
+export interface SleepUsualTimes {
+  readonly bedtime: LocalTime;
+  readonly bedtimeMinute: number;
+  readonly bedtimeSpreadMinutes: number;
+  readonly wakeTime: LocalTime;
+  readonly wakeMinute: number;
+  readonly wakeSpreadMinutes: number;
+}
+
+/** The last 30 nights of /sleep history (MINI_APP 7.10, the Nights view); `lines` are the chat's text. */
+export interface SleepNights {
+  readonly nightsRecorded: number;
+  readonly naps: number;
+  readonly summary: string;
+  readonly usualText?: string;
+  readonly usual?: SleepUsualTimes;
+  readonly days: readonly SleepNightsDay[];
+  readonly lines: readonly string[];
+  readonly notice?: string;
+}
+
 // ---------- food (MINI_APP 7.8) ----------
 // A meal journal: a type, a time and the person's own words. No energy, no target, no rating (MA-FOOD-1).
 

@@ -1,11 +1,14 @@
 package dosegram.core.application.capture
 
 import dosegram.contracts.Choice
+import dosegram.contracts.Inline
+import dosegram.contracts.Node
 import dosegram.contracts.Reply
 import dosegram.core.application.reports.CardDelivery
 import dosegram.core.application.sleep.AdjustEpisode
 import dosegram.core.application.sleep.CompleteNight
 import dosegram.core.application.sleep.EnterSleep
+import dosegram.core.application.sleep.NightsCards
 import dosegram.core.application.sleep.RateEpisode
 import dosegram.core.application.sleep.SleepInput
 import dosegram.core.application.sleep.SleepRefusal
@@ -15,6 +18,7 @@ import dosegram.core.chat.ActionEntry
 import dosegram.core.chat.ActionRegistry
 import dosegram.core.domain.EntrySource
 import dosegram.core.domain.copy.Labels
+import dosegram.core.domain.copy.NightsCopy
 import dosegram.core.domain.copy.ReminderCopy
 import dosegram.core.domain.copy.SleepCopy
 import dosegram.core.domain.copy.StatsCopy
@@ -66,11 +70,14 @@ private[capture] final class SleepChat(
           val line = status.latestNight.fold(SleepCopy.noNight)(sleptLine(turn, _))
           val image =
             Option.when(status.latestNight.nonEmpty)(button(turn, CaptureActions.SleepImage, SleepCopy.ShowAsImage))
+          // The last 30 nights sit beside the image once a night exists (supervisor decision, 2026-11-28).
+          val history =
+            Option.when(status.latestNight.nonEmpty)(button(turn, CaptureActions.SleepHistory, NightsCopy.LastNights))
           val start = List(
             button(turn, CaptureActions.SleepStart, SleepCopy.GoingToSleep),
             button(turn, CaptureActions.SleepNap, SleepCopy.Nap)
           )
-          turn.show(turn.message("sleep.card", List(line), List(start, image.toList)))
+          turn.show(turn.message("sleep.card", List(line), List(start, image.toList ++ history.toList)))
 
   /** IMG-12 for the last 14 sleep days, sent as a new photo with the figures of `/stats` as its caption. */
   def image(turn: Turn): Reply =
@@ -86,6 +93,30 @@ private[capture] final class SleepChat(
             case Some(card) =>
               Reply(followUps = turn.images(delivery, List(card -> turn.message("sleep.image", List(caption), Nil))))
             case None => turn.toast(SleepCopy.imageUnavailable)
+
+  /** `/sleep history`: the last 30 nights in text, the figures first and the latest nights one by one, with the card on
+    * request (VISUALS IMG-32). Text and image come from the same records at the same moment (BUX-STAT-01).
+    */
+  def history(turn: Turn): Reply =
+    answered(turn, sleep.nights(turn.tx, turn.accountId)): view =>
+      val keepGates = turn.tx.accounts.gamificationOf(turn.accountId)
+      val image = Option.when(view.figures.hasRecords)(
+        button(turn, CaptureActions.SleepHistoryImage, SleepCopy.ShowAsImage)
+      )
+      turn.show(turn.message("sleep.history", NightsCopy.lines(view.figures, view.zone, keepGates), List(image.toList)))
+
+  /** IMG-32 as a new message, captioned with its text equivalent. */
+  def historyImage(turn: Turn): Reply =
+    sleep
+      .nights(turn.tx, turn.accountId)
+      .toOption
+      .flatMap(NightsCards.of)
+      .flatMap(cards.sleepNights(_, turn.look)) match
+      case Some(card) =>
+        val caption = turn.message("sleep.history.image", Nil, Nil)
+        val page = card -> caption.copy(body = List(Node.Paragraph(List(Inline.Text(card.altText)))))
+        Reply(followUps = turn.images(delivery, List(page)))
+      case None => turn.toast(SleepCopy.imageUnavailable)
 
   /** "Going to sleep": the night card says that prompts are held until "I'm up" (BOT_UX section 21.9). */
   def goingToSleep(turn: Turn): Reply =
@@ -230,3 +261,8 @@ private[capture] final class SleepChat(
       // The consent was withdrawn, or the account is gone, after the button was sent; the chat sets no goal.
       case SleepRefusal.ConsentMissing | SleepRefusal.UnknownAccount | SleepRefusal.GoalOutOfBounds =>
         ReminderCopy.staleControlToast
+
+private[capture] object SleepChat:
+
+  /** `/sleep history`, in either shipped language. */
+  val HistoryArguments: Set[String] = Set("history", "історія")

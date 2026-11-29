@@ -462,7 +462,10 @@ final class ApiModule(
     ,
     Endpoints.getSleepSummary
       .handleSecurity(authenticate)
-      .handle(session => (from, to) => guarded(sleep.summary(session.accountId, from, to)))
+      .handle(session => (from, to) => guarded(sleep.summary(session.accountId, from, to))),
+    Endpoints.getSleepNights
+      .handleSecurity(authenticate)
+      .handle(session => _ => guarded(sleep.nights(session.accountId)))
   )
 
   private val reminderEndpoints: List[ServerEndpoint[Any, Identity]] = List(

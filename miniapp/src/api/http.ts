@@ -32,6 +32,7 @@ import {
   toReminders,
   toReminderTimeline,
   toSleepSummary,
+  toSleepNights,
   toWaterSummary,
   toMedication,
   toMedicationInput,
@@ -226,6 +227,7 @@ export function createHttpApi(config: HttpApiConfig): HttpApi {
     removeCheckin: (checkinId) => request<Wire['MoodDayView']>(`mood/checkins/${id(checkinId)}`, { method: 'DELETE' }),
 
     sleepSummary: async () => toSleepSummary(await request<Wire['SleepSummary']>('sleep/summary')),
+    sleepNights: async () => toSleepNights(await request<Wire['SleepNightsDocument']>('sleep/nights')),
     sleepEpisodes: async (from, to) =>
       (await request<Wire['SleepEpisodes']>(`sleep/episodes?${range(from, to)}`)).items ?? [],
     addSleep: (input, key) => {

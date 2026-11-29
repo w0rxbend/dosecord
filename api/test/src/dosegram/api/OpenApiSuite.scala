@@ -53,6 +53,7 @@ final class OpenApiSuite extends munit.FunSuite:
     "GET /api/v1/sleep/settings",
     "PATCH /api/v1/sleep/settings",
     "GET /api/v1/sleep/summary",
+    "GET /api/v1/sleep/nights",
     "GET /api/v1/insights/calendar",
     "GET /api/v1/insights/overview",
     "GET /api/v1/insights/month",

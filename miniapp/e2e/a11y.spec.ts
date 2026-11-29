@@ -1,7 +1,7 @@
 // MINI_APP section 9 (MA-A11Y-3): an automated scan of every screen with axe-core, in both schemes, against the WCAG
 // 2.2 A and AA rules. A serious or critical finding fails the run; the manual passes of section 9 stay a release gate.
-// One launch for both schemes: the screens are reached through the app's own router and the theme is switched as
-// Telegram switches it, because session exchanges are rate-limited (ARCHITECTURE API-18).
+// One launch per scheme: the screens are reached through the app's own router and the theme is switched as Telegram
+// switches it, because session exchanges and the reads of a session are rate-limited (ARCHITECTURE API-18).
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixture';
@@ -35,6 +35,10 @@ test('no serious accessibility finding on any screen, in the light and the dark 
   await page.getByRole('button', { name: /^Add \d+ ml$/ }).first().click();
   await expect(page.getByText(/^Added \d+ ml$/)).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
+    // Each scheme in a session of its own: one scheme's scan reads every screen, and both took one session to its
+    // 120 reads a minute (ARCHITECTURE API-18) exactly, so one more read on a screen was refused (supervisor decision,
+    // 2026-11-28, the Nights view of Sleep). Two launches stay inside the six exchanges a minute.
+    if (scheme === 'dark') await app.launch({ scheme: 'light' });
     await setScheme(page, scheme);
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.scheme ?? 'light')).toBe(scheme);
     for (const [name, path] of SCREENS) {

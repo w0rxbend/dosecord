@@ -6,9 +6,7 @@ import dosegram.core.domain.hydration.HydrationEntry
 import dosegram.core.domain.mood.MoodCheckin
 import dosegram.core.domain.nutrition.MealEntry
 import dosegram.core.domain.nutrition.MealType
-import dosegram.core.domain.sleep.SleepEdge
 import dosegram.core.domain.sleep.SleepEpisode
-import dosegram.core.domain.sleep.SleepKind
 
 import java.time.Duration
 import java.time.Instant
@@ -172,17 +170,10 @@ object DayRhythm:
     * left out.
     */
   private def nights(episodes: List[SleepEpisode], window: DateRange): RhythmPattern =
-    val mains = episodes
-      .filter(episode => episode.isLive && episode.kind == SleepKind.Main && window.contains(episode.sleepDay))
-      .groupBy(_.sleepDay)
-      .values
-      .map(_.maxBy(_.interval.wake.at))
-      .toList
-    val band = HourBand.of(mains.flatMap(asleepHours))
-    def spread(edge: SleepEpisode => SleepEdge): ClockSpread =
-      val minutes = mains.map(episode => minuteOf(edge(episode).at, edge(episode).zone))
-      ClockSpread(SleepRegularity.circularMedian(minutes), Math.round(SleepRegularity.circularSd(minutes)).toInt)
-    RhythmPattern(band, RhythmDetail.Nights(spread(_.interval.onset), spread(_.interval.wake)))
+    // The usual times are those of the 30-night timeline (`/sleep history`), so the two never disagree.
+    val mains = SleepNights.mainsOf(episodes, window)
+    val usual = SleepNights.usualOf(mains)
+    RhythmPattern(HourBand.of(mains.flatMap(asleepHours)), RhythmDetail.Nights(usual.bedtime, usual.wake))
 
   /** The clock hours of the wake zone that a night covers for at least half an hour. */
   private def asleepHours(episode: SleepEpisode): List[Int] =

@@ -999,6 +999,86 @@ object Samples:
     Fixture("rhythm/sparse", context => Vector(RhythmCard.render(rhythmSparse(context.copy), context)))
   )
 
+  // The last 30 nights (IMG-32, supervisor decision, 2026-11-28): a typical month with gaps, naps and the usual
+  // bands; a sparse one below the gate; and nights cut at the axis' ends. The words are the core's, as the chat prints
+  // them.
+  private val NightsTo = LocalDate.of(2026, 11, 26)
+  private val NightsFrom = NightsTo.minusDays(29)
+
+  private def nightRows(night: Int => Option[(Int, Int)], naps: Int => Int): Vector[NightRow] =
+    Vector.tabulate(30)(index => NightRow(NightsFrom.plusDays(index.toLong), night(index), naps(index)))
+
+  private def nightsWords(copy: ImageCopy)(pairs: (String, String)*): Vector[String] =
+    pairs.toVector.map((en, uk) => if copy == UkrainianImageCopy then uk else en)
+
+  // Bedtimes from 22:50 to 00:35 (290 to 395 on the axis) and wake times from 06:30 to 07:50 (750 to 830); four nights
+  // without a record; a nap on three days, two on one of them.
+  private def nightsTypical(copy: ImageCopy): NightsData =
+    val rows = nightRows(
+      index => Option.when(!Set(3, 11, 12, 24)(index))((290 + (index * 37) % 105, 750 + (index * 23) % 80)),
+      index => if index == 27 then 2 else if Set(6, 20)(index) then 1 else 0
+    )
+    val words = nightsWords(copy)(
+      "26 of 30 nights recorded · 4 naps" -> "Записано ночей: 26 з 30 · денний сон: 4",
+      "Usually: bedtime 23:35, wake 07:10" -> "Звично: сон 23:35, підйом 07:10",
+      "Average 7 h 25 min a night" -> "У середньому 7 год 25 хв за ніч"
+    )
+    val text = nightsWords(copy)(
+      "Sleep, last 30 nights · 28 Oct to 26 Nov · Europe/Kyiv" ->
+        "Сон, останні 30 ночей · 28 жовтня – 26 листопада · Europe/Kyiv",
+      "26 nights logged · average 7 h 25 min · your records · 26 of 30 days have data · 4 naps" ->
+        "Записано 26 ночей · у середньому 7 год 25 хв · ваші записи · дані є за 26 з 30 днів · денний сон: 4",
+      "Usual bedtime 23:35, varied by about 30 min · usual wake time 07:10, varied by about 25 min" ->
+        "Звичний відхід до сну 23:35, різнився приблизно на 30 хв · звичний підйом 07:10, різнився приблизно на 25 хв"
+    ).mkString("\n")
+    NightsData(NightsFrom, NightsTo, rows, Some(UsualBand(23 * 60 + 35, 30)), Some(UsualBand(7 * 60 + 10, 25)), words,
+      text)
+
+  private def nightsSparse(copy: ImageCopy): NightsData =
+    val rows = nightRows(index => Option.when(index >= 24 && index != 27)((330, 780)), index => if index == 29 then 1 else 0)
+    val words = nightsWords(copy)(
+      "5 of 30 nights recorded · 1 nap" -> "Записано ночей: 5 з 30 · денний сон: 1",
+      "Usual times from 14 nights" -> "Звичний час — від 14 ночей"
+    )
+    val text = nightsWords(copy)(
+      "Sleep, last 30 nights · 28 Oct to 26 Nov · Europe/Kyiv" ->
+        "Сон, останні 30 ночей · 28 жовтня – 26 листопада · Europe/Kyiv",
+      "5 nights logged · 5 more nights for an average · your records · 5 of 30 days have data · 1 nap" ->
+        "Записано 5 ночей · для середнього потрібно ще 5 ночей · ваші записи · дані є за 5 з 30 днів · денний сон: 1",
+      "Usual times show from 14 nights; 9 more nights needed." ->
+        "Звичний час видно від 14 ночей; потрібно ще 9 ночей."
+    ).mkString("\n")
+    NightsData(NightsFrom, NightsTo, rows, None, None, words, text)
+
+  // A day sleeper's month: nights that begin after 18:00 and end after noon are cut at 12:00, and a sleep wholly after
+  // noon is a stub at the axis' end; four naps on one day draw three dots.
+  private def nightsEdges(copy: ImageCopy): NightsData =
+    val rows = nightRows(
+      index =>
+        if index % 3 == 0 then Some((600, 1140)) else if index % 3 == 1 then Some((1170, 1440)) else Some((60, 600)),
+      index => if index == 10 then 4 else 0
+    )
+    val words = nightsWords(copy)(
+      "30 of 30 nights recorded · 4 naps" -> "Записано ночей: 30 з 30 · денний сон: 4",
+      "Usually: bedtime 04:00, wake 13:00" -> "Звично: сон 04:00, підйом 13:00"
+    )
+    val text = nightsWords(copy)(
+      "Sleep, last 30 nights · 28 Oct to 26 Nov · Europe/Kyiv" ->
+        "Сон, останні 30 ночей · 28 жовтня – 26 листопада · Europe/Kyiv",
+      "30 nights logged · average 8 h 20 min · your records · 30 of 30 days have data · 4 naps" ->
+        "Записано 30 ночей · у середньому 8 год 20 хв · ваші записи · дані є за 30 з 30 днів · денний сон: 4",
+      "Usual bedtime 04:00, varied by about 3 h 10 min · usual wake time 13:00, varied by about 2 h 50 min" ->
+        ("Звичний відхід до сну 04:00, різнився приблизно на 3 год 10 хв · звичний підйом 13:00, різнився " +
+          "приблизно на 2 год 50 хв")
+    ).mkString("\n")
+    NightsData(NightsFrom, NightsTo, rows, Some(UsualBand(4 * 60, 190)), Some(UsualBand(13 * 60, 170)), words, text)
+
+  val nights: Vector[Fixture] = Vector(
+    Fixture("nights/typical", context => Vector(NightsCard.render(nightsTypical(context.copy), context))),
+    Fixture("nights/sparse", context => Vector(NightsCard.render(nightsSparse(context.copy), context))),
+    Fixture("nights/edges", context => Vector(NightsCard.render(nightsEdges(context.copy), context)))
+  )
+
   // The month in motion (IMG-31, supervisor decision of 2026-11-28): the key frames of each video as stills.
 
   /** A month with mood on 22 days, water on 25 and sleep on 20, every value made up. */
@@ -1041,7 +1121,8 @@ object Samples:
   val all: Vector[Fixture] =
     moods ++ days ++ waters ++ calendars ++ strips ++ weeks ++ milestones ++ sleeps ++ months ++ insights ++
       moreInsights ++ everyRuleInsights ++ moodCards ++ monthPages ++ foods ++ shares ++ glances ++ waterWeeks ++ sleepWeeks ++ moodWeekdays ++
-      refills ++ trends ++ posters ++ galleries ++ highlights ++ years ++ compares ++ rhythms ++ monthMotions
+      refills ++ trends ++ posters ++ galleries ++ highlights ++ years ++ compares ++ rhythms ++ monthMotions ++
+      nights
 
   /** Every card the contact sheet and the golden suite show. */
   val review: Vector[Fixture] = all

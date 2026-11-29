@@ -20,6 +20,12 @@
 <line x1="885.5" y1="236" x2="885.5" y2="952" stroke="#2f434d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="885.5" y="212" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#8b9ba3" text-anchor="middle">15</text>
 <line x1="980" y1="236" x2="980" y2="952" stroke="#2f434d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<g>
+  <line x1="397.25" y1="236" x2="397.25" y2="952" stroke="#b1c0c8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 12"/>
+</g>
+<g>
+  <line x1="636.13" y1="236" x2="636.13" y2="952" stroke="#b1c0c8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 12"/>
+</g>
 <text x="88" y="275.57" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#b1c0c8">Fri 30</text>
 <g>
   <rect x="373.63" y="243.57" width="244.13" height="36" rx="18" fill="#9d7aef"/>
@@ -73,12 +79,6 @@
 <text x="88" y="940.43" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#b1c0c8">Thu 12</text>
 <g>
   <rect x="405.65" y="908.43" width="250.95" height="36" rx="18" fill="#9d7aef"/>
-</g>
-<g>
-  <line x1="397.25" y1="236" x2="397.25" y2="952" stroke="#b1c0c8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 12"/>
-</g>
-<g>
-  <line x1="636.13" y1="236" x2="636.13" y2="952" stroke="#b1c0c8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 12"/>
 </g>
 <g>
   <rect x="64" y="1010" width="44" height="24" rx="12" fill="#9d7aef"/>

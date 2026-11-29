@@ -83,7 +83,7 @@ object SleepRegularity:
     val local = edge.at.atZone(edge.zone).toLocalTime
     local.getHour * 60 + local.getMinute
 
-  private def barOf(episode: SleepEpisode): SleepBar =
+  private[insights] def barOf(episode: SleepEpisode): SleepBar =
     val wake = episode.interval.wake
     val origin = episode.sleepDay.minusDays(1).atTime(AxisStart).atZone(wake.zone).toInstant
     def axis(edge: SleepEdge): Int =

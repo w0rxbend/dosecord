@@ -50,5 +50,6 @@ object Copy:
       WhatsNewCopy.entries ++
       StickerCopy.entries ++
       CompareCopy.entries ++
-      RhythmCopy.entries
+      RhythmCopy.entries ++
+      NightsCopy.entries
 end Copy

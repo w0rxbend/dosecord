@@ -2836,6 +2836,49 @@
         ]
       }
     },
+    "/api/v1/sleep/nights" : {
+      "get" : {
+        "description" : "The last 30 nights as /sleep history shows them: each sleep day's night and naps, the usual times, the text.",
+        "operationId" : "getSleepNights",
+        "responses" : {
+          "200" : {
+            "description" : "",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SleepNightsDocument"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "httpAuth" : [
+            ]
+          }
+        ]
+      }
+    },
     "/api/v1/insights/calendar" : {
       "get" : {
         "operationId" : "getInsightCalendar",
@@ -10011,6 +10054,128 @@
           }
         }
       },
+      "SleepNightSpan" : {
+        "title" : "SleepNightSpan",
+        "type" : "object",
+        "required" : [
+          "bedtime",
+          "wakeTime",
+          "minutes",
+          "duration",
+          "from",
+          "to"
+        ],
+        "properties" : {
+          "bedtime" : {
+            "type" : "string"
+          },
+          "wakeTime" : {
+            "type" : "string"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "duration" : {
+            "type" : "string"
+          },
+          "from" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "to" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "SleepNightsDay" : {
+        "title" : "SleepNightsDay",
+        "type" : "object",
+        "required" : [
+          "date",
+          "label",
+          "text"
+        ],
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "night" : {
+            "$ref" : "#/components/schemas/SleepNightSpan"
+          },
+          "naps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SleepNightSpan"
+            }
+          }
+        }
+      },
+      "SleepNightsDocument" : {
+        "title" : "SleepNightsDocument",
+        "type" : "object",
+        "required" : [
+          "timeZone",
+          "start",
+          "end",
+          "nightsRecorded",
+          "naps",
+          "summary"
+        ],
+        "properties" : {
+          "timeZone" : {
+            "type" : "string"
+          },
+          "start" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "end" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "nightsRecorded" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "naps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "usualText" : {
+            "type" : "string"
+          },
+          "usual" : {
+            "$ref" : "#/components/schemas/SleepUsualTimes"
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SleepNightsDay"
+            }
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "notice" : {
+            "type" : "string"
+          }
+        }
+      },
       "SleepSettings" : {
         "title" : "SleepSettings",
         "type" : "object",
@@ -10131,6 +10296,42 @@
             "type" : "string"
           },
           "minutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "SleepUsualTimes" : {
+        "title" : "SleepUsualTimes",
+        "type" : "object",
+        "required" : [
+          "bedtime",
+          "bedtimeMinute",
+          "bedtimeSpreadMinutes",
+          "wakeTime",
+          "wakeMinute",
+          "wakeSpreadMinutes"
+        ],
+        "properties" : {
+          "bedtime" : {
+            "type" : "string"
+          },
+          "bedtimeMinute" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bedtimeSpreadMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "wakeTime" : {
+            "type" : "string"
+          },
+          "wakeMinute" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "wakeSpreadMinutes" : {
             "type" : "integer",
             "format" : "int32"
           }

@@ -6,10 +6,15 @@ import dosegram.core.domain.copy.CompareCopy
 import dosegram.core.domain.copy.ConsentCopy
 import dosegram.core.domain.copy.ExportCopy
 import dosegram.core.domain.copy.RhythmCopy
+import dosegram.core.domain.copy.NightsCopy
+import dosegram.core.domain.copy.SleepCopy
 import dosegram.core.domain.copy.YearCopy
 import dosegram.core.domain.insights.ComparedPeriod
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.insights.DayRhythm
+import dosegram.core.domain.insights.NightDay
+import dosegram.core.domain.insights.NightSpan
+import dosegram.core.domain.insights.SleepNights
 import dosegram.core.domain.insights.PeriodName
 import dosegram.core.domain.insights.RecordedDays
 import dosegram.core.domain.insights.Stat
@@ -390,6 +395,28 @@ class NewUserWalkSuite extends PgSuite:
     assert(rhythm.exists(_.endsWith(l(RhythmCopy.closing))), s"the closing sentence: $rhythm")
     assert(!rhythm.exists(_.contains(l(StatsCardCopy.ShowAsImage))), s"nothing to draw: $rhythm")
 
+  /** "Last 30 nights" on `/sleep` (supervisor decision, 2026-11-28): the typed night of the first day is the one night
+    * of the 30, below the 14-night gate of the usual times, listed with its times; its card (IMG-32) follows on
+    * "Show as image".
+    */
+  private def assertNights(lang: Lang, lines: List[String], drawn: List[String], zone: ZoneId): Unit =
+    def l(text: => String): String = Lang.within(lang)(text)
+    val copy = if lang == Lang.Uk then UkrainianImageCopy else EnglishImageCopy
+    val at = lines.indexWhere(_.endsWith("you: /sleep"))
+    assert(at > 0, "the walk sends /sleep")
+    val after = lines.drop(at)
+    val header = l(NightsCopy.header(SleepNights.window(day), zone))
+    val start = after.indexWhere(_.endsWith(header))
+    assert(start > 0, s"the nights open from the sleep card: ${after.take(16)}")
+    val nights = after.drop(start).takeWhile(line => !line.contains(" you: ") && !line.contains(" you tap: "))
+    val tonight = l(NightsCopy.dayLine(NightDay(day, Some(NightSpan(23 * 60 + 30, 7 * 60 + 10, 460, 330, 790)), Nil)))
+    assert(nights.exists(_.endsWith(tonight)), s"the night typed this morning: '$tonight' in $nights")
+    val gate = l(NightsCopy.usualLine(Stat.Insufficient(1, 14, SleepNights.window(day)), keepGates = true).get)
+    assert(nights.exists(_.endsWith(gate)), s"the usual times need 14 nights: '$gate' in $nights")
+    assert(nights.exists(_.contains(l(SleepCopy.ShowAsImage))), s"one night is something to draw: $nights")
+    val sentAsPhoto = photoCaptioned(after, _.endsWith(header))
+    assert(!sentAsPhoto || drawn.exists(_.contains(s">${SvgEmitter.escape(copy.nights.title)}<")), "the card was drawn")
+
   /** `/settings` (supervisor decision, 2026-11-28; BOT_UX section 17): one card in the whole walk, and every tap on it
     * an edit of that card that names the old and the new value; the walk leaves discreet reminders as it found them.
     */
@@ -558,6 +585,10 @@ class NewUserWalkSuite extends PgSuite:
     chat.note("The 30 days, then the rhythm of the day from them (supervisor decision, 2026-11-28)")
     chat.say("/stats 30")
     tap(RhythmCopy.Rhythm)
+    chat.note("/sleep, then the last 30 nights and their card (supervisor decision, 2026-11-28)")
+    chat.say("/sleep")
+    tap(NightsCopy.LastNights)
+    tap(SleepCopy.ShowAsImage)
     chat.note("/privacy")
     chat.say("/privacy")
     // Finding 19: /privacy offers the export.
@@ -585,6 +616,7 @@ class NewUserWalkSuite extends PgSuite:
     assertMoodHistory(Lang.Uk, lines, drawn)
     assertCompare(Lang.Uk, lines, drawn, zone)
     assertRhythm(Lang.Uk, lines, zone)
+    assertNights(Lang.Uk, lines, drawn, zone)
     assertSettings(Lang.Uk, lines)
     assertImageTapsSayTheySent(Lang.Uk, lines)
     assert(lines.exists(_.contains(Lang.within(Lang.Uk)(IdentityCopy.timezoneSuggested))), "Kyiv suggested by the language")
@@ -608,6 +640,7 @@ class NewUserWalkSuite extends PgSuite:
     assertMoodHistory(Lang.En, lines, drawn)
     assertCompare(Lang.En, lines, drawn, zone)
     assertRhythm(Lang.En, lines, zone)
+    assertNights(Lang.En, lines, drawn, zone)
     assertSettings(Lang.En, lines)
     assertImageTapsSayTheySent(Lang.En, lines)
   // ---------- The month with "Animated recaps" on (VISUALS IMG-31) ----------

@@ -368,3 +368,55 @@ final case class SleepSummary(
     noDataText: Option[String] = None
 ) derives ReadWriter,
       Schema
+
+/** One recorded sleep of the last 30 nights: its clock times, its length, and its place on the timeline's axis in
+  * minutes after 18:00 of the evening before its sleep day (0 to 1440; the axis drawn runs to 1080, 12:00).
+  */
+final case class SleepNightSpan(bedtime: String, wakeTime: String, minutes: Int, duration: String, from: Int, to: Int)
+    derives ReadWriter,
+      Schema
+
+/** One sleep day of the last 30 nights: its label, the chat's line for it, its main sleep (absent for a night without a
+  * record) and its naps.
+  */
+final case class SleepNightsDay(
+    date: LocalDate,
+    label: String,
+    text: String,
+    night: Option[SleepNightSpan] = None,
+    naps: List[SleepNightSpan] = Nil
+) derives ReadWriter,
+      Schema
+
+/** The usual bedtime and wake time of the 30 nights: the circular median as a clock time and in minutes after midnight,
+  * and how much each varied, in minutes.
+  */
+final case class SleepUsualTimes(
+    bedtime: String,
+    bedtimeMinute: Int,
+    bedtimeSpreadMinutes: Int,
+    wakeTime: String,
+    wakeMinute: Int,
+    wakeSpreadMinutes: Int
+) derives ReadWriter,
+      Schema
+
+/** `GET /sleep/nights`: the last 30 nights as `/sleep history` shows them (supervisor decision, 2026-11-28). `lines`
+  * are the chat's text word for word, the text equivalent of the view; `days` the same nights as a table, oldest first.
+  * `usual` is absent below the 14-night gate, and `usualText` then says what it needs while the counts are kept
+  * (R-GAM-5). `notice` is set when the 30 nights hold no record.
+  */
+final case class SleepNightsDocument(
+    timeZone: String,
+    start: LocalDate,
+    end: LocalDate,
+    nightsRecorded: Int,
+    naps: Int,
+    summary: String,
+    usualText: Option[String] = None,
+    usual: Option[SleepUsualTimes] = None,
+    days: List[SleepNightsDay],
+    lines: List[String],
+    notice: Option[String] = None
+) derives ReadWriter,
+      Schema

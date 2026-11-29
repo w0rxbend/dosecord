@@ -48,6 +48,7 @@ import type {
   SleepSettings,
   SleepStatus,
   SleepSummary,
+  SleepNights,
   TimeZoneChoice,
   TimeZonePreview,
   WaterDay,
@@ -150,6 +151,8 @@ export interface ApiClient {
 
   // sleep (MINI_APP 7.10): a write carries the key made when the person acted.
   sleepSummary(): Promise<SleepSummary>;
+  /** The last 30 nights as /sleep history shows them. */
+  sleepNights(): Promise<SleepNights>;
   sleepEpisodes(from: LocalDate, to: LocalDate): Promise<readonly SleepEpisode[]>;
   addSleep(input: SleepEpisodeInput, idempotencyKey: string): Promise<SleepEpisode>;
   removeSleep(id: string): Promise<SleepStatus>;

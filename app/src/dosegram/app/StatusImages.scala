@@ -32,6 +32,7 @@ import dosegram.core.ports.MedicationStripView
 import dosegram.core.ports.MonthCardView
 import dosegram.core.ports.MoodCardView
 import dosegram.core.ports.MoodGalleryView
+import dosegram.core.ports.NightsCardView
 import dosegram.core.ports.RefillCardView
 import dosegram.core.ports.RhythmCardView
 import dosegram.core.ports.ShareCardView
@@ -84,6 +85,9 @@ import dosegram.render.card.MoodStickerCard
 import dosegram.render.card.MoodWeekdayCard
 import dosegram.render.card.MoodWeekdayData
 import dosegram.render.card.MoodWeekdayRow
+import dosegram.render.card.NightRow
+import dosegram.render.card.NightsCard
+import dosegram.render.card.NightsData
 import dosegram.render.card.Privacy
 import dosegram.render.card.RefillCard
 import dosegram.render.card.RefillData
@@ -100,6 +104,7 @@ import dosegram.render.card.StripData
 import dosegram.render.card.TrendRow
 import dosegram.render.card.TrendsCard
 import dosegram.render.card.TrendsData
+import dosegram.render.card.UsualBand
 import dosegram.render.card.WaterCard
 import dosegram.render.card.WaterData
 import dosegram.render.card.WaterProgress
@@ -371,6 +376,16 @@ final class RenderedStatusCards extends StatusCards:
         val (domain, _) = ReportCards.trendDomain(row.domain)
         RhythmRow(domain, row.hours.map(_.toVector), row.summary, row.days, asleep = row.domain == TrendDomain.Sleep)
       page(look)(RhythmCard.render(RhythmData(view.window.start, view.window.end, rows, view.text), contextOf(look)))
+
+  /** IMG-32 (supervisor decision, 2026-11-28): the last 30 nights, a row per sleep day and the usual times as bands. */
+  override def sleepNights(view: NightsCardView, look: CardLook): Option[CardPage] =
+    Option.when(view.days.nonEmpty):
+      val rows = view.days.toVector.map(day => NightRow(day.date, day.night, day.naps))
+      val bedtime = view.usual.map(usual => UsualBand(usual.bedtime.typicalMinute, usual.bedtime.spreadMinutes))
+      val wake = view.usual.map(usual => UsualBand(usual.wake.typicalMinute, usual.wake.spreadMinutes))
+      val data =
+        NightsData(view.window.start, view.window.end, rows, bedtime, wake, view.lines.toVector.take(3), view.text)
+      page(look)(NightsCard.render(data, contextOf(look)))
 
   /** IMG-07 (supervisor decision, 2026-11-27): the chat draws no name (L1), so the rows are "Item 1" onward in registry
     * order; each day holds its scheduled doses, then one as-needed glyph per log.

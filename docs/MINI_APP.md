@@ -1419,6 +1419,8 @@ Resources: `sleep/episodes`, `sleep/checkins`, `sleep/estimates/{sleepDay}`, `sl
 +------------------------------------------+
 ```
 
+The Nights view (supervisor decision, 2026-11-28, sleep track): a "Last 30 nights" section below "Last 7 nights" reads `GET /sleep/nights`, the source of `/sleep history` and of its card (IMG-32), and shows the server's figure line, the usual times line, a timeline of the 30 sleep days (a bar per night on an axis from 18:00 to 12:00, the usual times as shaded bands, a dot per nap; hidden from assistive technology, since the table repeats it) and the accessible table "Nights, oldest first" (a row header per night, bedtime, wake time, length, naps; "—" for none), with the chat's text under "Text of the nights". Without a record it shows the notice and no table. It reads again after a night is saved or removed and when the app is shown again. Its words live in `i18n/nights.ts`, in the Sleep chunk, not in the initial JavaScript. No score, rating or reference duration is shown.
+
 Night entry sheet (also used by "Adjust" and "Edit"):
 
 ```
@@ -2469,6 +2471,7 @@ This section maps each screen to the API resources it needs. Paths are relative 
 | `sleep/estimates/{sleepDay}` | Read the estimate; resolve it (confirm, adjust, not sleep, stop asking) | S-10 | V1 or V2 |
 | `sleep/settings` | Read; change goal, typical times, irregular schedule, work days, prompts | S-10 | V1 |
 | `sleep/summary` | Read averages, variation and gated metrics for a window | S-10, S-11 | V1 |
+| `sleep/nights` | Read the last 30 nights of `/sleep history`: each sleep day's night and naps, the usual times, the chat's text (supervisor decision, 2026-11-28) | S-10 | V1 |
 | `sleep/activity-signals` | Report foreground start, end and input heartbeats (only with consent `sleep_passive_estimate`) | MA-SLEEP-7 | V2 |
 
 `insights-and-correlations`
