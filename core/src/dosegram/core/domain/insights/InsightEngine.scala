@@ -128,7 +128,8 @@ enum BaselineMetric(val minimumDifference: Double):
   case MoodLevel extends BaselineMetric(0.2)
 
 /** IR-11: the mean of the last seven days against the mean of the previous four weeks that each meet the weekly mean
-  * gate (VISUALS section 7.1, "Own baseline"; PRODUCT_SPEC R-INS-6). `weeks` is the number of those weeks.
+  * gate (VISUALS section 7.1, "Own baseline"; PRODUCT_SPEC R-INS-6). `weeks` is the number of those weeks, `days` the
+  * recorded days of the last seven.
   */
 enum BaselineStatement:
   case Shown private[insights] (
@@ -136,6 +137,7 @@ enum BaselineStatement:
       current: Double,
       baseline: Double,
       weeks: Int,
+      days: Int,
       window: DateRange
   )
   case TooFewWeeks(metric: BaselineMetric, n: Int, required: Int, window: DateRange)
@@ -156,9 +158,10 @@ object BaselineStatements:
   def of(metric: BaselineMetric, values: Map[LocalDate, Double], today: LocalDate): BaselineStatement =
     val current = DateRange.endingOn(today, WeekDays)
     val gate = MinimumSample.WeeklyMeanDays.required
+    val recorded = values.keys.count(current.contains)
     meanOver(values, current, gate) match
       case None =>
-        BaselineStatement.TooFewDays(metric, values.keys.count(current.contains), gate, current)
+        BaselineStatement.TooFewDays(metric, recorded, gate, current)
       case Some(now) =>
         val earlier = (1 to BaselineWeeks).toList.flatMap { back =>
           meanOver(values, DateRange.endingOn(today.minusDays(WeekDays.toLong * back), WeekDays), gate)
@@ -168,7 +171,7 @@ object BaselineStatements:
           val baseline = earlier.sum / earlier.size.toDouble
           if Math.abs(now - baseline) + Epsilon < metric.minimumDifference then
             BaselineStatement.AboutTheSame(metric, current)
-          else BaselineStatement.Shown(metric, now, baseline, earlier.size, current)
+          else BaselineStatement.Shown(metric, now, baseline, earlier.size, recorded, current)
 
   /** The difference over the spread of the weekly means, for the ranking. */
   def standardisedSize(shown: BaselineStatement.Shown): Double =

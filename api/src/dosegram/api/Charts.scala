@@ -1,6 +1,7 @@
 package dosegram.api
 
 import dosegram.core.domain.copy.Formats
+import dosegram.core.domain.copy.InsightCopy
 import dosegram.core.domain.copy.StatsCopy
 import dosegram.core.domain.copy.TrendCopy
 import dosegram.core.domain.copy.UkForms
@@ -9,11 +10,13 @@ import dosegram.core.domain.copy.tr
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.insights.DayPoint
 import dosegram.core.domain.insights.DoseBuckets
-import dosegram.core.domain.insights.GroupMean
 import dosegram.core.domain.insights.HydrationDay
+import dosegram.core.domain.insights.InsightSource
 import dosegram.core.domain.insights.MealDay
 import dosegram.core.domain.insights.MedicationDay
 import dosegram.core.domain.insights.MoodDay
+import dosegram.core.domain.insights.PatternCard
+import dosegram.core.domain.insights.PatternScale
 import dosegram.core.domain.insights.SleepBar
 import dosegram.core.domain.insights.SleepNight
 import dosegram.core.domain.insights.WeekdayMood
@@ -701,52 +704,92 @@ object Charts:
       marks = weekdays.map(row => s"${name(row)}: ${text(row)}")
     )
 
-  /** A pattern card of the Mini App's patterns (supervisor decision, 2026-11-28; VISUALS IR-05): the daily mood mean of
-    * each group of a comparison as a dot on the 1-to-5 scale, one row per group with its name and its days. Two
-    * descriptive values side by side: no line joins them and nothing marks one as better. `sentence` is the core's text
-    * of the pattern, the chart's accessible name.
+  /** The pattern card of one shown insight (VISUALS IMG-13 as a scene; supervisor decision, 2026-11-28): each row's
+    * name above its track, the two values on the one scale of the card in the hue of its area, the scale's ends under
+    * the tracks, no line between the two values and nothing that marks one as better. The sentence is its name; the
+    * table and the marks print each row with what it counts.
     */
-  def patternGroups(
-      rule: String,
-      names: (String, String),
-      groups: (GroupMean, GroupMean),
-      sentence: String
-  ): Chart =
-    val rows = List(names._1 -> groups._1, names._2 -> groups._2)
-    val top = 8.0
-    val rowHeight = 36.0
-    val gutter = 120.0
-    def xOf(mean: Double): Double = gutter + (mean - 1) / (MoodSteps - 1) * (Width - gutter)
-    def centre(index: Int): Double = top + rowHeight * index + rowHeight / 2
-    val drawn = rows.zipWithIndex.flatMap { case ((name, group), index) =>
+  def pattern(id: String, card: PatternCard, names: (String, String), sentence: String): Chart =
+    val rows = List(names._1 -> card.first, names._2 -> card.second)
+    val rowHeight = 44.0
+    val (low, high) = patternBounds(card)
+    def xOf(value: Double): Double = (StrictMath.min(high, StrictMath.max(low, value)) - low) / (high - low) * Width
+    def track(index: Int): Double = rowHeight * index + 30
+    val tone = card.source match
+      case InsightSource.Sleep      => SceneTone.Sleep
+      case InsightSource.Hydration  => SceneTone.Hydration
+      case InsightSource.Medication => SceneTone.Medication
+      case _                        => SceneTone.Mood
+    val drawn = rows.zipWithIndex.flatMap { case ((name, row), index) =>
       List(
-        label(Point(0, centre(index) + 4), name, SceneAnchor.Start),
-        line(Point(gutter, centre(index)), Point(Width, centre(index)), SceneTone.Separator),
-        SceneNode(SceneShape.Circle, rounded(xOf(group.mean)), rounded(centre(index)), SceneTone.Mood)
+        label(Point(0, track(index) - 12), name, SceneAnchor.Start),
+        line(Point(0, track(index)), Point(Width, track(index)), SceneTone.Separator),
+        SceneNode(SceneShape.Circle, rounded(xOf(row.value)), rounded(track(index)), tone)
           .copy(radius = Some(5.0), mark = Some(index)),
-        rect(Box(gutter, top + rowHeight * index, Width - gutter, rowHeight), SceneTone.Separator)
+        rect(Box(0, rowHeight * index, Width, rowHeight), SceneTone.Separator)
           .copy(shape = SceneShape.Hit, mark = Some(index))
       )
     }
-    val bottom = top + rowHeight * rows.size
-    val scale = tr(("Very unpleasant", "Very pleasant"), ("Дуже неприємно", "Дуже приємно"))
+    val bottom = rowHeight * rows.size
+    val (start, end) = patternEnds(card, high)
     val ends = List(
-      label(Point(gutter, bottom + 14), scale._1, SceneAnchor.Start),
-      label(Point(Width, bottom + 14), scale._2, SceneAnchor.End)
+      label(Point(0, bottom + 14), start, SceneAnchor.Start),
+      label(Point(Width, bottom + 14), end, SceneAnchor.End)
     )
-    def mean(group: GroupMean): String = TrendCopy.moodMean(group.mean)
+    val (title, header) = patternWords(card.scale)
     Chart(
-      id = s"pattern-${rule.toLowerCase(Locale.ROOT)}",
-      title = tr("Average mood by group of days", "Середній настрій за групами днів"),
+      id = s"pattern-${id.toLowerCase(Locale.ROOT).replace('.', '-')}",
+      title = title,
       summary = sentence,
       scene = Scene(Width, (bottom + LabelRoom).toInt, drawn ++ ends),
       table = ChartTable(
-        tr("Average mood by group of days", "Середній настрій за групами днів"),
-        tr(List("Days", "Number of days", "Average mood"), List("Дні", "Кількість днів", "Середній настрій")),
-        rows.map((name, group) => List(name, group.days.toString, mean(group)))
+        title,
+        tr(List("Group", "Counted", header), List("Група", "Враховано", header)),
+        rows.map((name, row) => List(name, InsightCopy.evidence(row.evidence), InsightCopy.cardValue(card.scale, row)))
       ),
-      marks = rows.map((name, group) => s"$name: ${withCheckIn(s"${mean(group)}, ", group.days)}")
+      marks = rows.map((name, row) =>
+        s"$name: ${InsightCopy.cardValue(card.scale, row)}, ${InsightCopy.evidence(row.evidence)}"
+      )
     )
+
+  /** The ends of the track: mood's 1 to 5, a share from none to all, else zero to a round top above the larger value
+    * (two hours for sleep, one litre for water).
+    */
+  private def patternBounds(card: PatternCard): (Double, Double) =
+    def roundTop(step: Double): Double =
+      val largest = Math.max(card.first.value, card.second.value) * 1.1
+      Math.max(step, Math.ceil(largest / step) * step)
+    card.scale match
+      case PatternScale.MoodLevels  => (1.0, MoodSteps.toDouble)
+      case PatternScale.DoseShare   => (0.0, 1.0)
+      case PatternScale.Minutes     => (0.0, roundTop(120))
+      case PatternScale.Millilitres => (0.0, roundTop(1000))
+
+  private def patternEnds(card: PatternCard, high: Double): (String, String) =
+    card.scale match
+      case PatternScale.MoodLevels => tr(("Very unpleasant", "Very pleasant"), ("Дуже неприємно", "Дуже приємно"))
+      case PatternScale.DoseShare  => ("0%", "100%")
+      case PatternScale.Minutes    =>
+        val hours = Math.round(high / 60)
+        tr(("0 h", s"$hours h"), ("0 год", s"$hours год"))
+      case PatternScale.Millilitres =>
+        val litres = Math.round(high / 1000)
+        tr(("0 l", s"$litres l"), ("0 л", s"$litres л"))
+
+  /** The card's title and the name of its value column. */
+  private def patternWords(scale: PatternScale): (String, String) =
+    scale match
+      case PatternScale.MoodLevels =>
+        tr(("Average mood by group of days", "Average mood"), ("Середній настрій за групами днів", "Середній настрій"))
+      case PatternScale.Minutes =>
+        tr(("Average sleep by group of nights", "Average sleep"), ("Середній сон за групами ночей", "Середній сон"))
+      case PatternScale.Millilitres =>
+        tr(("Average water by group of days", "Average water"), ("Середня вода за групами днів", "Середня вода"))
+      case PatternScale.DoseShare =>
+        tr(
+          ("Doses answered late or not at all, by time of day", "Late or not at all"),
+          ("Дози з відповіддю пізніше або без неї, за частинами дня", "Пізніше або без відповіді")
+        )
 
   /** When each night began and ended (VISUALS IMG-12 as a scene): one bar per sleep episode on a clock from evening to
     * morning, naps outlined. `None` without an episode. Every time is the user's own check-in.

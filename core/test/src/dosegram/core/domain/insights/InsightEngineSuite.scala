@@ -242,7 +242,7 @@ class InsightEngineSuite extends munit.FunSuite:
 
   test("IR-11 compares the last 7 days with the mean of the previous weeks that meet the weekly gate"):
     BaselineStatements.of(BaselineMetric.SleepMinutes, fiveWeeks(back => Some(if back < 7 then 430 else 380)), today) match
-      case BaselineStatement.Shown(_, current, baseline, weeks, _) =>
+      case BaselineStatement.Shown(_, current, baseline, weeks, _, _) =>
         assertEqualsDouble(current, 430.0, 1e-9)
         assertEqualsDouble(baseline, 380.0, 1e-9)
         assertEquals(weeks, 4)

@@ -7313,13 +7313,22 @@
         "type" : "object",
         "required" : [
           "id",
-          "text"
+          "text",
+          "period",
+          "evidence",
+          "chart"
         ],
         "properties" : {
           "id" : {
             "type" : "string"
           },
           "text" : {
+            "type" : "string"
+          },
+          "period" : {
+            "type" : "string"
+          },
+          "evidence" : {
             "type" : "string"
           },
           "howWorkedOut" : {
@@ -7365,6 +7374,9 @@
             }
           },
           "notice" : {
+            "type" : "string"
+          },
+          "areasOff" : {
             "type" : "string"
           }
         }

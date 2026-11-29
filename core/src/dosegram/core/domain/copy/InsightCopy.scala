@@ -12,7 +12,12 @@ import dosegram.core.domain.insights.Insight
 import dosegram.core.domain.insights.InsightGap
 import dosegram.core.domain.insights.InsightList
 import dosegram.core.domain.insights.InsightRule
+import dosegram.core.domain.insights.InsightSource
 import dosegram.core.domain.insights.PairedDay
+import dosegram.core.domain.insights.PatternCard
+import dosegram.core.domain.insights.PatternEvidence
+import dosegram.core.domain.insights.PatternRow
+import dosegram.core.domain.insights.PatternScale
 import dosegram.core.domain.insights.SlotShare
 import dosegram.core.domain.insights.TimingStatement
 
@@ -122,20 +127,120 @@ object InsightCopy:
             s"(${UkNouns.Days.count(second.days)}) — ${meanWithLevel(second.mean)}."
         )
 
-  /** The two groups of a pattern card in the Mini App's patterns (supervisor decision, 2026-11-28): the group the rule
-    * names, then the other days, each as the user did it, never as a cause. IR-05 has its card there; the mood rules of
-    * IMG-13 keep theirs in the chat, so they have none here yet.
+  /** The two rows of a pattern card in the order of its sentence (supervisor decision, 2026-11-28): the group the rule
+    * names, then the other days, each as the user did it, never as a cause; for IR-07 the two times of day, for IR-11
+    * the last seven days and the earlier weeks. The chat's image and the Mini App's card name them the same way.
     */
-  def cardGroups(rule: InsightRule): Option[(String, String)] =
-    rule match
-      case InsightRule.PlannedMealsAndMood =>
-        Some(
-          tr(
-            ("Every planned meal logged", "Other days with a meal logged"),
-            ("Усі заплановані прийоми їжі записано", "Інші дні із записаною їжею")
-          )
+  def cardGroups(insight: Insight): (String, String) =
+    insight match
+      case Insight.Pattern(shown, _)                                    => ruleGroups(shown.rule)
+      case Insight.Timing(TimingStatement.Shown(highest, lowest, _), _) =>
+        (slotDoses(highest.slot), slotDoses(lowest.slot))
+      case Insight.Baseline(BaselineStatement.Shown(_, _, _, weeks, _, _), _) =>
+        (
+          tr("Last 7 days", "Останні 7 днів"),
+          tr(s"Your previous ${count(weeks, "week")}", s"Ваші попередні ${UkNouns.Weeks.count(weeks)}")
         )
-      case _ => None
+
+  private def ruleGroups(rule: InsightRule): (String, String) =
+    rule match
+      case InsightRule.WaterGoalAndMood =>
+        tr(
+          ("Water goal reached", "Water logged, goal not reached"),
+          ("Ціль щодо води досягнуто", "Воду записано, ціль не досягнуто")
+        )
+      case InsightRule.SleepGoalAndMood =>
+        tr(
+          ("After nights at or above your sleep goal", "After shorter nights"),
+          ("Після ночей, коли сон досяг цілі", "Після коротших ночей")
+        )
+      case InsightRule.BedtimeAndMood =>
+        tr(
+          ("After nights begun near your usual bedtime", "After the other nights"),
+          ("Після ночей зі звичним часом відбою", "Після інших ночей")
+        )
+      case InsightRule.WorkDaysAndSleep =>
+        tr(("Work-day nights", "Free-day nights"), ("Ночі робочих днів", "Ночі вихідних"))
+      case InsightRule.WorkDaysAndWater | InsightRule.WorkDaysAndMood =>
+        tr(("Work days", "Free days"), ("Робочі дні", "Вихідні"))
+      case InsightRule.PlannedMealsAndMood =>
+        tr(
+          ("Every planned meal logged", "Other days with a meal logged"),
+          ("Усі заплановані прийоми їжі записано", "Інші дні із записаною їжею")
+        )
+
+  private def slotDoses(slot: DoseSlot): String =
+    slot match
+      case DoseSlot.Morning => tr("Morning doses", "Ранкові дози")
+      case DoseSlot.Midday  => tr("Midday doses", "Денні дози")
+      case DoseSlot.Evening => tr("Evening doses", "Вечірні дози")
+      case DoseSlot.Night   => tr("Night doses", "Нічні дози")
+
+  /** What one row of a pattern card counts. */
+  def evidence(evidence: PatternEvidence): String =
+    evidence match
+      case PatternEvidence.Days(n)               => tr(count(n, "day"), UkNouns.Days.count(n))
+      case PatternEvidence.Nights(n)             => tr(count(n, "night"), UkNouns.Nights.count(n))
+      case PatternEvidence.Weeks(n)              => tr(count(n, "week"), UkNouns.Weeks.count(n))
+      case PatternEvidence.Doses(late, answered) =>
+        tr(
+          s"$late of ${count(answered, "answered dose")} late or not at all",
+          s"$late з ${UkNouns.AnsweredDosesOf.count(answered)} — пізніше або без відповіді"
+        )
+
+  /** The value of one row of a pattern card, as its sentence prints it. */
+  def cardValue(scale: PatternScale, row: PatternRow): String =
+    (scale, row.evidence) match
+      case (PatternScale.MoodLevels, _)  => meanWithLevel(row.value)
+      case (PatternScale.Minutes, _)     => duration(Math.round(row.value).toInt)
+      case (PatternScale.Millilitres, _) =>
+        val litres = StatsCopy.litres(Math.round(row.value).toInt, 1)
+        tr(s"$litres l", s"$litres л")
+      case (PatternScale.DoseShare, PatternEvidence.Doses(late, answered)) =>
+        tr(s"$late of $answered", s"$late з $answered")
+      case (PatternScale.DoseShare, _) => oneDecimal(row.value)
+
+  /** Each row of a pattern card with what it counts: "Work days: 20 days. Free days: 8 days." */
+  def evidenceLine(insight: Insight, card: PatternCard): String =
+    val (first, second) = cardGroups(insight)
+    s"$first: ${evidence(card.first.evidence)}. $second: ${evidence(card.second.evidence)}."
+
+  /** The period an insight read, as the first line of "How was this worked out?" prints it. */
+  def period(insight: Insight): String =
+    insight match
+      case Insight.Pattern(Comparison.Shown(_, _, _, window), _)                   => periodOf(window)
+      case Insight.Timing(TimingStatement.Shown(_, _, window), _)                  => periodOf(window)
+      case Insight.Baseline(BaselineStatement.Shown(_, _, _, weeks, _, window), _) =>
+        tr(
+          s"Period: the last 7 days, to ${window.end}, against your previous ${count(weeks, "week")}.",
+          s"Період: останні 7 днів, до ${window.end}, порівняно з вашими попередніми ${UkNouns.WeeksWith.count(weeks)}."
+        )
+
+  private def periodOf(window: DateRange): String =
+    tr(
+      s"Period: ${window.days} days to ${window.end}.",
+      s"Період: ${UkNouns.Days.count(window.days)} до ${window.end}."
+    )
+
+  /** The empty state's word on consent (supervisor decision, 2026-11-28): the areas a pattern could read that are not
+    * turned on, so "no pattern" never reads as "nothing to find". `None` when every area is on.
+    */
+  def areasOff(off: List[InsightSource]): Option[String] =
+    Option.when(off.nonEmpty):
+      val names = off.map(areaName).mkString(", ")
+      tr(
+        s"Patterns read only the areas you turned on. Not on: $names.",
+        s"Закономірності читають лише ввімкнені розділи. Не ввімкнено: $names."
+      )
+
+  private def areaName(source: InsightSource): String =
+    source match
+      case InsightSource.Hydration  => tr("Water", "Вода")
+      case InsightSource.Mood       => tr("Mood", "Настрій")
+      case InsightSource.Sleep      => tr("Sleep", "Сон")
+      case InsightSource.Medication => tr("Medication", "Ліки")
+      case InsightSource.Nutrition  => tr("Food", "Їжа")
+      case InsightSource.Calendar   => tr("Calendar", "Календар")
 
   /** What a rule pairs, for the line that says how many days it still needs. */
   def recordsOf(rule: InsightRule): String =
@@ -223,7 +328,7 @@ object InsightCopy:
         s"${sentence(rule, first, second)} ${StatsCopy.NotACause}"
       case Insight.Timing(TimingStatement.Shown(highest, lowest, _), _) =>
         s"${timing(highest, lowest)} $CountNotACause"
-      case Insight.Baseline(BaselineStatement.Shown(metric, current, previous, weeks, _), _) =>
+      case Insight.Baseline(BaselineStatement.Shown(metric, current, previous, weeks, _, _), _) =>
         s"${baseline(metric, current, previous, weeks)} $CountNotACause"
 
   /** "How was this worked out?" (VISUALS VA-IN-03): the period, the groups and their sizes, the minimum-data rules and
@@ -231,12 +336,9 @@ object InsightCopy:
     */
   def howWorkedOut(insight: Insight): List[String] =
     val rules = insight match
-      case Insight.Pattern(Comparison.Shown(rule, first, second, window), _) =>
+      case Insight.Pattern(Comparison.Shown(rule, first, second, _), _) =>
         List(
-          tr(
-            s"Period: ${window.days} days to ${window.end}.",
-            s"Період: ${UkNouns.Days.count(window.days)} до ${window.end}."
-          ),
+          period(insight),
           tr(
             s"Groups: ${topic(rule).toLowerCase(java.util.Locale.ROOT)}; ${first.days} and ${second.days} days.",
             s"Групи: ${topic(rule).toLowerCase(java.util.Locale.ROOT)}; ${first.days} і ${UkNouns.Days.count(second.days)}."
@@ -248,12 +350,9 @@ object InsightCopy:
               "зберігається в обох половинах періоду, навіть якщо прибрати будь-який один день."
           )
         )
-      case Insight.Timing(TimingStatement.Shown(highest, lowest, window), _) =>
+      case Insight.Timing(TimingStatement.Shown(highest, lowest, _), _) =>
         List(
-          tr(
-            s"Period: ${window.days} days to ${window.end}.",
-            s"Період: ${UkNouns.Days.count(window.days)} до ${window.end}."
-          ),
+          period(insight),
           tr(
             s"Times of day compared: ${slotName(highest.slot)} (${highest.resolved} answered doses) and " +
               s"${slotName(lowest.slot)} (${lowest.resolved}).",
@@ -265,12 +364,9 @@ object InsightCopy:
             "Кожна частина дня потребує щонайменше 10 доз із відповіддю, а порядок зберігається в обох половинах періоду."
           )
         )
-      case Insight.Baseline(BaselineStatement.Shown(_, _, _, weeks, window), _) =>
+      case Insight.Baseline(_, _) =>
         List(
-          tr(
-            s"Period: the last 7 days, to ${window.end}, against your previous ${count(weeks, "week")}.",
-            s"Період: останні 7 днів, до ${window.end}, порівняно з вашими попередніми ${UkNouns.WeeksWith.count(weeks)}."
-          ),
+          period(insight),
           tr(
             "A week counts when it has records on at least 3 days; at least 2 earlier weeks are needed.",
             "Тиждень враховується, якщо записи є щонайменше за 3 дні; потрібно щонайменше 2 попередні тижні."
@@ -326,9 +422,9 @@ object InsightCopy:
     "Це мінімуми. Коли даних для правила вистачить, його буде показано, лише якщо воно пройде й перевірки."
   )
 
-  /** The lines of the `/insights` card. */
-  def lines(list: InsightList, crossDomain: Boolean): List[String] =
-    val shown = if list.shown.isEmpty then List(none) else list.shown.map(text)
+  /** The lines of the `/insights` card; with no pattern shown, the areas not turned on follow "none". */
+  def lines(list: InsightList, crossDomain: Boolean, off: List[InsightSource]): List[String] =
+    val shown = if list.shown.isEmpty then none :: areasOff(off).toList else list.shown.map(text)
     val close = if list.gaps.isEmpty then Nil else (closeTitle :: list.gaps.map(gap)) :+ closeNote
     val consent = if crossDomain then Nil else List(crossDomainOff)
     (header(list.window) :: shown) ++ close ++ consent
@@ -352,6 +448,10 @@ object InsightCopy:
       Comparisons.compare(rule, pairs(first, second), window) match
         case comparison: Comparison.Shown => text(Insight.Pattern(comparison, 1.0))
         case other                        => throw IllegalStateException(s"copy sample ${rule.id} is not shown: $other")
+
+    private def groupsOf(rule: InsightRule): String =
+      val (first, second) = ruleGroups(rule)
+      s"$first\n$second"
 
     private def timingSample: String =
       val evening = SlotShare(DoseSlot.Evening, 5, 14)
@@ -383,9 +483,21 @@ object InsightCopy:
         CopyEntry("insight.ir06.water", shown(InsightRule.WorkDaysAndWater, 2100, 1600)),
         CopyEntry("insight.ir06.mood", shown(InsightRule.WorkDaysAndMood, 3.2, 3.9)),
         CopyEntry("insight.ir05", shown(InsightRule.PlannedMealsAndMood, 3.8, 3.3)),
+        CopyEntry("insight.ir05.groups", groupsOf(InsightRule.PlannedMealsAndMood)),
+        CopyEntry("insight.card.groups", InsightRule.values.map(groupsOf).mkString("\n")),
         CopyEntry(
-          "insight.ir05.groups",
-          cardGroups(InsightRule.PlannedMealsAndMood).fold("")((first, second) => s"$first\n$second")
+          "insight.card.timing",
+          DoseSlot.values.map(slotDoses).mkString("\n") + "\n" + evidence(PatternEvidence.Doses(5, 14))
+        ),
+        CopyEntry(
+          "insight.card.evidence",
+          List(PatternEvidence.Days(18), PatternEvidence.Nights(9), PatternEvidence.Weeks(3))
+            .map(evidence)
+            .mkString("\n")
+        ),
+        CopyEntry(
+          "insight.areas_off",
+          areasOff(List(InsightSource.Sleep, InsightSource.Nutrition, InsightSource.Medication)).getOrElse("")
         ),
         CopyEntry("insight.ir07", timingSample),
         CopyEntry("insight.gap.days", gap(InsightGap.Pattern(InsightRule.SleepGoalAndMood, 4, inSmallerGroup = false))),

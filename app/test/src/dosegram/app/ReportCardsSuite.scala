@@ -1,12 +1,18 @@
 package dosegram.app
 
 import dosegram.core.domain.AdherenceCounts
+import dosegram.core.domain.AdherenceInput
+import dosegram.core.domain.OccurrenceStatus
 import dosegram.core.domain.copy.Lang
+import dosegram.core.domain.insights.BaselineMetric
+import dosegram.core.domain.insights.BaselineStatement
+import dosegram.core.domain.insights.BaselineStatements
 import dosegram.core.domain.insights.Comparison
 import dosegram.core.domain.insights.Comparisons
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.insights.DoseBuckets
 import dosegram.core.domain.insights.HydrationDay
+import dosegram.core.domain.insights.Insight
 import dosegram.core.domain.insights.InsightRule
 import dosegram.core.domain.insights.MedicationDay
 import dosegram.core.domain.insights.MonthFigures
@@ -14,6 +20,8 @@ import dosegram.core.domain.insights.MonthStats
 import dosegram.core.domain.insights.MoodDay
 import dosegram.core.domain.insights.PairedDay
 import dosegram.core.domain.insights.SleepNight
+import dosegram.core.domain.insights.TimingStatement
+import dosegram.core.domain.insights.TimingStatements
 import dosegram.core.domain.insights.YearSources
 import dosegram.core.domain.insights.YearStats
 import dosegram.core.ports.CardLook
@@ -146,15 +154,59 @@ class ReportCardsSuite extends munit.FunSuite:
     )
     assertEquals(calendar.days.last, DayAdherence.NothingScheduled)
 
-  test("the pattern card draws a comparison of mood and no other outcome"):
-    val window = DateRange.endingOn(LocalDate.of(2026, 11, 9), 28)
-    def shown(rule: InsightRule, first: Double, second: Double): Comparison.Shown =
-      val paired = List.tabulate(20)(i => PairedDay(window.start.plusDays(i.toLong), i % 2 == 0, if i % 2 == 0 then first else second))
-      Comparisons.compare(rule, paired, window).asInstanceOf[Comparison.Shown]
-    assert(cards.insight(shown(InsightRule.WaterGoalAndMood, 4.0, 3.0), look).isDefined)
-    assert(cards.insight(shown(InsightRule.WorkDaysAndMood, 4.0, 3.0), look).isDefined)
-    assertEquals(cards.insight(shown(InsightRule.WorkDaysAndWater, 2400, 1600), look), None)
-    assertEquals(cards.insight(shown(InsightRule.WorkDaysAndSleep, 480, 400), look), None)
+  // Supervisor decision, 2026-11-28: every rule the engine shows has its pattern card, IR-05 included.
+  private val insightWindow = DateRange.endingOn(LocalDate.of(2026, 11, 9), 28)
+
+  private def shownPattern(rule: InsightRule, first: Double, second: Double): Insight =
+    val paired = List.tabulate(20)(i =>
+      PairedDay(insightWindow.start.plusDays(i.toLong), i % 2 == 0, if i % 2 == 0 then first else second)
+    )
+    Insight.Pattern(Comparisons.compare(rule, paired, insightWindow).asInstanceOf[Comparison.Shown], 1.0)
+
+  test("every comparison rule has a pattern card whose text carries both groups' figures"):
+    val expected = Map(
+      InsightRule.WaterGoalAndMood -> (4.0, 3.0, "your average mood was 4.0"),
+      InsightRule.WorkDaysAndMood -> (4.0, 3.0, "On your 10 work days your average mood was 4.0"),
+      InsightRule.PlannedMealsAndMood -> (3.8, 3.3, "On the 10 days you logged every meal you planned, your average mood was 3.8"),
+      InsightRule.WorkDaysAndWater -> (2400.0, 1600.0, "On your 10 work days you logged 2.4 l of water on average"),
+      InsightRule.WorkDaysAndSleep -> (480.0, 400.0, "After your 10 work-day nights you logged 8 h 00 min of sleep")
+    )
+    expected.foreach { case (rule, (first, second, words)) =>
+      val page = cards.insight(shownPattern(rule, first, second), look).getOrElse(fail(s"${rule.id} has no card"))
+      assert(page.altText.contains(words), s"${rule.id}: ${page.altText}")
+    }
+
+  test("the dose times of IR-07 and the own weeks of IR-11 have pattern cards too"):
+    val zone = java.time.ZoneOffset.UTC
+    val today = insightWindow.end
+    val doses = insightWindow.dates.drop(14).zipWithIndex.flatMap { (date, i) =>
+      def dose(hour: Int, late: Boolean): AdherenceInput =
+        val scheduled = date.atTime(hour, 0).toInstant(zone)
+        AdherenceInput(
+          scheduledFor = scheduled,
+          status = OccurrenceStatus.Taken,
+          effectiveAt = Some(scheduled.plusSeconds(if late then 7200 else 60)),
+          resolvedAt = None,
+          dueWindowEnd = scheduled.plusSeconds(3600),
+          manual = false,
+          corrected = false
+        )
+      List(dose(8, late = false), dose(20, late = Set(0, 1, 4, 7, 10, 13)(i)))
+    }
+    val timing = TimingStatements.of(doses, zone, insightWindow) match
+      case shown: TimingStatement.Shown => Insight.Timing(shown, 1.0)
+      case other                        => fail(s"IR-07 is not shown: $other")
+    val evening = cards.insight(timing, look).getOrElse(fail("IR-07 has no card"))
+    assert(evening.altText.contains("Evening doses were answered late or not at all 6 times out of 14."), evening.altText)
+    val sleep = (0 until 35).map(back => today.minusDays(back.toLong) -> (if back < 7 then 430.0 else 380.0)).toMap
+    val baseline = BaselineStatements.of(BaselineMetric.SleepMinutes, sleep, today) match
+      case shown: BaselineStatement.Shown => Insight.Baseline(shown, 1.0)
+      case other                          => fail(s"IR-11 is not shown: $other")
+    val weeks = cards.insight(baseline, look).getOrElse(fail("IR-11 has no card"))
+    assert(
+      weeks.altText.contains("In the last 7 days you logged 7 h 10 min of sleep a night on average, 50 min longer"),
+      weeks.altText
+    )
 
   test("the weekly card leaves water and sleep to the text when a recorded day had no goal"):
     val from = LocalDate.of(2026, 11, 16)

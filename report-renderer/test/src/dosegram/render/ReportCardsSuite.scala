@@ -47,11 +47,75 @@ class ReportCardsSuite extends munit.FunSuite:
     Vector("3.7", "3.2", "18 days", "9 days").foreach(figure => assert(drawn.contains(figure), s"$figure is missing"))
     assert(insight.text.full.contains("On the 18 days you reached your water goal, your average mood was 3.7."), insight.text.full)
 
+  test("every rule has a card with its fixed sentence, drawn whole, in the image and in its text"):
+    for fixture <- Samples.everyRuleInsights; privacy <- Privacy.values do
+      val insight = fixture.render(Samples.context(Theme.Light, privacy)).head
+      val drawn = texts(insight).map(_.content).mkString(" ")
+      val fixed =
+        if Set("insight/dose-times", "insight/own-weeks-sleep", "insight/own-weeks-water", "insight/own-weeks-mood")(fixture.name)
+        then EnglishImageCopy.insightCountNotCause
+        else EnglishImageCopy.insightNotCause
+      assert(drawn.contains(fixed) || fixed.split("(?<=\\.) ").forall(drawn.contains), s"${fixture.name}: $drawn")
+      assert(!drawn.contains("\u2026"), s"${fixture.name}: $drawn")
+      assertEquals(insight.scene.size, CardFrame.Square)
+      if privacy == Privacy.Named then assert(insight.text.full.endsWith(fixed), insight.text.full)
+
+  test("IR-05 is drawn with its groups, its mood means and its days"):
+    val insight = card("insight/planned-meals-mood")
+    val drawn = texts(insight).map(_.content)
+    Vector("Every planned meal logged", "Other days with a meal logged", "3.8", "3.3", "16 days", "10 days").foreach(
+      figure => assert(drawn.contains(figure), s"$figure is missing from $drawn")
+    )
+    assert(
+      insight.text.full.contains(
+        "On the 16 days you logged every meal you planned, your average mood was 3.8. On the 10 other days with a meal logged it was 3.3."
+      ),
+      insight.text.full
+    )
+
+  test("IR-06 on sleep draws each group's length from zero, counted in nights"):
+    val insight = card("insight/work-day-sleep")
+    val drawn = texts(insight).map(_.content)
+    Vector("6 h 50 min", "7 h 50 min", "20 nights", "8 nights", "Work-day nights", "0 h", "10 h").foreach(figure =>
+      assert(drawn.contains(figure), s"$figure is missing from $drawn")
+    )
+    assert(insight.text.full.contains("After your 20 work-day nights you logged 6 h 50 min of sleep on average."), insight.text.full)
+
+  test("IR-07 counts the doses of each time of day answered late or not at all, on a share from none to all"):
+    val insight = card("insight/dose-times")
+    def dotX(index: Int): Double =
+      Node.flatten(marks(insight, s"insight.group.$index")).collect { case circle: Node.Circle => circle.center.x }.head
+    assert(dotX(1) > dotX(2), s"${dotX(1)} against ${dotX(2)}")
+    val drawn = texts(insight).map(_.content)
+    Vector("Evening doses", "Morning doses", "5 of 14", "1 of 14", "14 answered doses", "0%", "100%").foreach(figure =>
+      assert(drawn.contains(figure), s"$figure is missing from $drawn")
+    )
+    assert(
+      insight.text.full.contains(
+        "Evening doses were answered late or not at all 5 times out of 14. Morning doses 1 time out of 14."
+      ),
+      insight.text.full
+    )
+
+  test("IR-11 sets the last 7 days beside the user's own previous weeks"):
+    val insight = card("insight/own-weeks-sleep")
+    val drawn = texts(insight).map(_.content)
+    Vector("Last 7 days", "Your previous 3 weeks", "Records on 6 days", "3 weeks", "7 h 05 min", "6 h 25 min").foreach(
+      figure => assert(drawn.contains(figure), s"$figure is missing from $drawn")
+    )
+    assert(
+      insight.text.full.contains(
+        "In the last 7 days you logged 7 h 05 min of sleep a night on average, 40 min longer than your previous 3 weeks, 6 h 25 min."
+      ),
+      insight.text.full
+    )
+
   test("the insight wording uses no causal, evaluative or advising word (VISUALS section 8.6)"):
     val forbidden = Vector("cause ", "because", "improve", "better", "worse", "should", "try ", "significant", "effect")
-    for name <- Vector("insight/water-goal-mood", "insight/sleep-goal-mood") do
+    for name <- Vector("insight/water-goal-mood", "insight/sleep-goal-mood") ++ Samples.everyRuleInsights.map(_.name) do
       val words = (texts(card(name)).map(_.content) :+ card(name).text.full).mkString(" ").toLowerCase
-      forbidden.foreach(word => assert(!words.replace("does not show a cause", "").contains(word), s"$name says '$word'"))
+      val fixed = words.replace("does not show a cause", "").replace("cannot show a cause", "")
+      forbidden.foreach(word => assert(!fixed.contains(word), s"$name says '$word'"))
 
   test("the month hero is the adherence percentage with its counts when medication is tracked"):
     val month = card("month/typical")

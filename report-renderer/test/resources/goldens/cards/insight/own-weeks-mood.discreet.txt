@@ -1,0 +1,5 @@
+file: dosegram-pattern.png
+spoiler: true
+caption: A pattern in your records.
+alt: A pattern in your records, 6 Oct to 9 Nov. In the last 7 days your average mood was 3.8, 0.4 levels higher than your previous 2 weeks, 3.4. Mood is the daily average on the 1 to 5 scale. This is a count over your own records. It cannot show a cause.
+full: A pattern in your records, 6 Oct to 9 Nov. In the last 7 days your average mood was 3.8, 0.4 levels higher than your previous 2 weeks, 3.4. Mood is the daily average on the 1 to 5 scale. This is a count over your own records. It cannot show a cause.

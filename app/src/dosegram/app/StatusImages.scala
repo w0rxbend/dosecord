@@ -7,9 +7,9 @@ import dosegram.contracts.AttachmentRef
 import dosegram.contracts.ChatRef
 import dosegram.contracts.MediaKind
 import dosegram.core.domain.copy.Lang
-import dosegram.core.domain.insights.Comparison
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.insights.HighlightDomain
+import dosegram.core.domain.insights.Insight
 import dosegram.core.domain.insights.SleepRegularityFigures
 import dosegram.core.domain.insights.TrendDomain
 import dosegram.core.domain.insights.WeekdayMood
@@ -300,8 +300,8 @@ final class RenderedStatusCards extends StatusCards:
   override def year(view: YearFigures, look: CardLook): Option[CardPage] =
     ReportCards.year(view).map(data => page(look)(YearCard.render(data, contextOf(look))))
 
-  override def insight(view: Comparison.Shown, look: CardLook): Option[CardPage] =
-    ReportCards.insight(view).map(data => page(look)(InsightCard.render(data, contextOf(look))))
+  override def insight(view: Insight, look: CardLook): Option[CardPage] =
+    Some(page(look)(InsightCard.render(ReportCards.insight(view), contextOf(look))))
 
   override def week(view: WeekCardView, look: CardLook): Option[CardPage] =
     Some(page(look)(WeekCard.render(ReportCards.week(view), contextOf(look))))

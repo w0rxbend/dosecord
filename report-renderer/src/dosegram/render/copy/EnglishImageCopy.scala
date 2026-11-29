@@ -4,11 +4,14 @@ import dosegram.render.blob.MoodReading
 import dosegram.render.card.DayAdherence
 import dosegram.render.card.DayData
 import dosegram.render.card.DoseCounts
+import dosegram.render.card.DoseTime
 import dosegram.render.card.FoodDayData
 import dosegram.render.card.HighlightFigure
 import dosegram.render.card.HighlightRow
 import dosegram.render.card.InsightData
+import dosegram.render.card.InsightGroup
 import dosegram.render.card.InsightRule
+import dosegram.render.card.InsightScale
 import dosegram.render.card.MainMeal
 import dosegram.render.card.MilestoneData
 import dosegram.render.card.MilestoneKind
@@ -393,19 +396,54 @@ object EnglishImageCopy extends ImageCopy:
         if isFirst then "After nights at or above your sleep goal" else "After shorter nights"
       case InsightRule.BedtimeMood =>
         if isFirst then "After nights begun near your usual bedtime" else "After the other nights"
-      case InsightRule.WorkDayMood => if isFirst then "Work days" else "Free days"
+      case InsightRule.WorkDayMood | InsightRule.WorkDayWater => if isFirst then "Work days" else "Free days"
+      case InsightRule.PlannedMealsMood                       =>
+        if isFirst then "Every planned meal logged" else "Other days with a meal logged"
+      case InsightRule.WorkDaySleep               => if isFirst then "Work-day nights" else "Free-day nights"
+      case InsightRule.DoseTimes(highest, lowest) => s"${doseTime(if isFirst then highest else lowest)} doses"
+      case InsightRule.OwnWeeks(_, weeks)         =>
+        if isFirst then "Last 7 days" else s"Your previous ${plural(weeks, "week")}"
 
   def insightValue(value: Double): String =
     BigDecimal(value).setScale(1, BigDecimal.RoundingMode.HALF_UP).toString
 
   def insightDays(days: Int): String = plural(days, "day")
 
-  def insightScaleNote(outcome: Domain): String = "Mood is the daily average on the 1 to 5 scale."
+  def insightScaleNote(outcome: Domain): String =
+    outcome match
+      case Domain.Sleep      => "Sleep is the average length of the nights you logged."
+      case Domain.Water      => "Water is the average of the totals you logged each day."
+      case Domain.Medication => "Of the answered doses at each time of day."
+      case _                 => "Mood is the daily average on the 1 to 5 scale."
 
   def insightNotCause: String = "This compares your own days. It does not show a cause."
 
+  def insightCountNotCause: String = "This is a count over your own records. It cannot show a cause."
+
+  def insightFigure(rule: InsightRule, group: InsightGroup): String =
+    rule.scale match
+      case InsightScale.Levels      => insightValue(group.value)
+      case InsightScale.Minutes     => duration(Math.round(group.value).toInt)
+      case InsightScale.Millilitres => s"${roundedLitres(group.value)} l"
+      case InsightScale.DoseShare   => s"${Math.round(group.value)} of ${group.days}"
+
+  def insightSize(rule: InsightRule, isFirst: Boolean, days: Int): String =
+    rule match
+      case InsightRule.WorkDaySleep    => plural(days, "night")
+      case InsightRule.DoseTimes(_, _) => plural(days, "answered dose")
+      case InsightRule.OwnWeeks(_, _)  => if isFirst then s"Records on ${plural(days, "day")}" else plural(days, "week")
+      case _                           => plural(days, "day")
+
+  def insightTick(scale: InsightScale, value: Double): String =
+    scale match
+      case InsightScale.Levels      => value.toInt.toString
+      case InsightScale.Minutes     => s"${Math.round(value / 60)} h"
+      case InsightScale.Millilitres => s"${roundedLitres(value)} l"
+      case InsightScale.DoseShare   => percent(Math.round(value * 100).toInt)
+
   def insightText(insight: InsightData): String =
     val (first, second) = (insight.first, insight.second)
+    def figure(group: InsightGroup) = insightFigure(insight.rule, group)
     val groups = insight.rule match
       case InsightRule.WaterGoalMood =>
         s"On the ${plural(first.days, "day")} you reached your water goal, your average mood was " +
@@ -421,12 +459,55 @@ object EnglishImageCopy extends ImageCopy:
       case InsightRule.WorkDayMood =>
         s"On your ${plural(first.days, "work day")} your average mood was ${insightValue(first.value)}. On your " +
           s"${plural(second.days, "free day")} it was ${insightValue(second.value)}."
+      case InsightRule.PlannedMealsMood =>
+        s"On the ${plural(first.days, "day")} you logged every meal you planned, your average mood was " +
+          s"${insightValue(first.value)}. On the ${second.days} other days with a meal logged it was " +
+          s"${insightValue(second.value)}."
+      case InsightRule.WorkDaySleep =>
+        s"After your ${plural(first.days, "work-day night")} you logged ${figure(first)} of sleep on average. " +
+          s"After your ${plural(second.days, "free-day night")}, ${figure(second)}."
+      case InsightRule.WorkDayWater =>
+        s"On your ${plural(first.days, "work day")} you logged ${figure(first)} of water on average. On your " +
+          s"${plural(second.days, "free day")}, ${figure(second)}."
+      case InsightRule.DoseTimes(highest, lowest) =>
+        s"${doseTime(highest)} doses were answered late or not at all " +
+          s"${plural(Math.round(first.value).toInt, "time")} out of ${first.days}. ${doseTime(lowest)} doses " +
+          s"${plural(Math.round(second.value).toInt, "time")} out of ${second.days}."
+      case InsightRule.OwnWeeks(area, weeks) => ownWeeks(area, weeks, first.value, second.value)
     Vector(
       s"$insightTitle, ${dateRange(insight.from, insight.to)}.",
       groups,
       insightScaleNote(insight.outcome),
-      insightNotCause
+      if insight.rule.comparesDays then insightNotCause else insightCountNotCause
     ).mkString(" ")
+
+  private def ownWeeks(area: Domain, weeks: Int, current: Double, previous: Double): String =
+    val earlier = s"your previous ${plural(weeks, "week")}"
+    val gap = Math.abs(current - previous)
+    area match
+      case Domain.Sleep =>
+        val word = if current > previous then "longer" else "shorter"
+        s"In the last 7 days you logged ${duration(Math.round(current).toInt)} of sleep a night on average, " +
+          s"${duration(Math.round(gap).toInt)} $word than $earlier, ${duration(Math.round(previous).toInt)}."
+      case Domain.Water =>
+        val word = if current > previous then "higher" else "lower"
+        s"In the last 7 days you logged ${roundedLitres(current)} l of water a day on average, " +
+          s"${roundedLitres(gap)} l $word than $earlier, ${roundedLitres(previous)} l."
+      case _ =>
+        val word = if current > previous then "higher" else "lower"
+        s"In the last 7 days your average mood was ${insightValue(current)}, ${insightValue(gap)} levels $word " +
+          s"than $earlier, ${insightValue(previous)}."
+
+  private def doseTime(time: DoseTime): String =
+    time match
+      case DoseTime.Morning => "Morning"
+      case DoseTime.Midday  => "Midday"
+      case DoseTime.Evening => "Evening"
+      case DoseTime.Night   => "Night"
+
+  /** A mean or a mark in litres with one place, rounded half up, as the chat's insight sentence prints it. */
+  private def roundedLitres(millilitres: Double): String =
+    (BigDecimal(millilitres) / 1000).setScale(1, BigDecimal.RoundingMode.HALF_UP).toString
 
   def insightDiscreet: String = "A pattern in your records."
 

@@ -1,0 +1,5 @@
+file: dosegram-pattern.png
+spoiler: false
+caption: A pattern in your records, 13 Oct to 9 Nov. After your 20 work-day nights you logged 6 h 50 min of sleep on average. After your 8 free-day nights, 7 h 50 min. Sleep is the average length of the nights you logged. This compares your own days. It does not show a cause.
+alt: A pattern in your records, 13 Oct to 9 Nov. After your 20 work-day nights you logged 6 h 50 min of sleep on average. After your 8 free-day nights, 7 h 50 min. Sleep is the average length of the nights you logged. This compares your own days. It does not show a cause.
+full: A pattern in your records, 13 Oct to 9 Nov. After your 20 work-day nights you logged 6 h 50 min of sleep on average. After your 8 free-day nights, 7 h 50 min. Sleep is the average length of the nights you logged. This compares your own days. It does not show a cause.

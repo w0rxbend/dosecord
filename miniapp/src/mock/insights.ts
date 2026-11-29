@@ -272,39 +272,60 @@ export function buildMonth(
   };
 }
 
-/** IR-05 with its pattern card, as the server lays it out (supervisor decision, 2026-11-28). */
-export function plannedMealsPattern(how: readonly string[]): InsightItem {
-  const text =
-    'On the 10 days you logged every meal you planned, your average mood was 3.8 (pleasant). On the 9 other days with a meal logged it was 3.3 (neutral). This compares your own days. It does not show a cause.';
-  const rows = [
-    ['Every planned meal logged', 10, 3.8, '3.8 (pleasant)'],
-    ['Other days with a meal logged', 9, 3.3, '3.3 (neutral)'],
-  ] as const;
-  const gutter = 120;
-  const xOf = (mean: number): number => gutter + ((mean - 1) / 4) * (320 - gutter);
+/** A pattern on the mood scale with its card, as the server lays it out (supervisor decision, 2026-11-28). */
+function moodPattern(
+  id: string,
+  text: string,
+  rows: readonly (readonly [string, number, number, string])[],
+  how: readonly string[],
+): InsightItem {
+  const xOf = (mean: number): number => ((mean - 1) / 4) * 320;
   const nodes = rows.flatMap(([name, , mean], index): SceneNode[] => {
-    const y = 8 + 36 * index + 18;
+    const y = 44 * index + 30;
     return [
-      { kind: 'text', x: 0, y: y + 4, text: name, fill: 'text-muted', anchor: 'start' },
-      { kind: 'line', x1: gutter, y1: y, x2: 320, y2: y, stroke: 'separator' },
+      { kind: 'text', x: 0, y: y - 12, text: name, fill: 'text-muted', anchor: 'start' },
+      { kind: 'line', x1: 0, y1: y, x2: 320, y2: y, stroke: 'separator' },
       { kind: 'circle', x: xOf(mean), y, r: 5, fill: 'domain-mood', mark: index },
-      { kind: 'hit', x: gutter, y: y - 18, width: 320 - gutter, height: 36, mark: index },
+      { kind: 'hit', x: 0, y: 44 * index, width: 320, height: 44, mark: index },
     ];
   });
   const chart: Chart = {
-    id: 'pattern-ir-05',
+    id: `pattern-${id.toLowerCase().replace('.', '-')}`,
     title: 'Average mood by group of days',
     summary: text,
-    scene: { width: 320, height: 98, nodes },
+    scene: { width: 320, height: 108, nodes },
     table: {
       caption: 'Average mood by group of days',
-      columns: ['Days', 'Number of days', 'Average mood'],
-      rows: rows.map(([name, days, , mean]) => [name, String(days), mean]),
+      columns: ['Group', 'Counted', 'Average mood'],
+      rows: rows.map(([name, days, , mean]) => [name, `${days} days`, mean]),
     },
-    marks: rows.map(([name, days, , mean]) => `${name}: ${mean}, ${days} days with a check-in`),
+    marks: rows.map(([name, days, , mean]) => `${name}: ${mean}, ${days} days`),
   };
-  return { id: 'IR-05.DailyMoodMean', text, howWorkedOut: how, chart };
+  const evidence = rows.map(([name, days]) => `${name}: ${days} days.`).join(' ');
+  return { id, text, period: how[0] ?? '', evidence, howWorkedOut: how, chart };
 }
+
+/** IR-05 with its pattern card, as the server lays it out (supervisor decision, 2026-11-28). */
+export function plannedMealsPattern(how: readonly string[]): InsightItem {
+  return moodPattern(
+    'IR-05.DailyMoodMean',
+    'On the 10 days you logged every meal you planned, your average mood was 3.8 (pleasant). On the 9 other days with a meal logged it was 3.3 (neutral). This compares your own days. It does not show a cause.',
+    [
+      ['Every planned meal logged', 10, 3.8, '3.8 (pleasant)'],
+      ['Other days with a meal logged', 9, 3.3, '3.3 (neutral)'],
+    ],
+    how,
+  );
+}
+
+/** The areas a pattern could read, in the order the server names them when one is off. */
+const PATTERN_AREAS = [
+  ['mood', 'Mood'],
+  ['sleep', 'Sleep'],
+  ['hydration', 'Water'],
+  ['nutrition', 'Food'],
+  ['medication', 'Medication'],
+] as const;
 
 export function buildInsightList(tracking: MockTracking, hasHistory: boolean): InsightList {
   const crossDomain = tracking.isOn('hydration') && tracking.isOn('mood');
@@ -313,20 +334,27 @@ export function buildInsightList(tracking: MockTracking, hasHistory: boolean): I
     'Only days with both records are compared: at least 14 such days and 5 in each group, and the difference holds in both halves of the period and without any single day.',
     'This is a count over your own records. It cannot show a cause.',
   ];
+  const items =
+    hasHistory && crossDomain
+      ? [
+          moodPattern(
+            'IR-04.DailyMoodMean',
+            'On the 9 days you reached your water goal, your average mood was 3.8 (pleasant). On the 8 other days it was 3.1 (neutral). This compares your own days. It does not show a cause.',
+            [
+              ['Water goal reached', 9, 3.8, '3.8 (pleasant)'],
+              ['Water logged, goal not reached', 8, 3.1, '3.1 (neutral)'],
+            ],
+            how,
+          ),
+        ]
+      : [];
+  const off = PATTERN_AREAS.filter(([domain]) => !tracking.isOn(domain)).map(([, name]) => name);
   return {
     windowLabel: '28 days to 12 Nov',
     crossDomain,
-    items:
-      hasHistory && crossDomain
-        ? [
-            {
-              id: 'IR-04.DailyMoodMean',
-              text: 'On the 9 days you reached your water goal, your average mood was 3.8 (pleasant). On the 8 other days it was 3.1 (neutral). This compares your own days. It does not show a cause.',
-              howWorkedOut: how,
-            },
-          ]
-        : [],
+    items,
     close: hasHistory ? ['Bedtime and mood: 3 more days with both a night and a mood check-in.'] : [],
     notice: crossDomain ? undefined : 'Comparisons between areas are off.',
+    areasOff: items.length === 0 && off.length > 0 ? `Patterns read only the areas you turned on. Not on: ${off.join(', ')}.` : undefined,
   };
 }

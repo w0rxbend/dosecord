@@ -20,6 +20,7 @@ import dosegram.core.domain.insights.HydrationStats
 import dosegram.core.domain.insights.InsightEngine
 import dosegram.core.domain.insights.InsightInputs
 import dosegram.core.domain.insights.InsightList
+import dosegram.core.domain.insights.InsightSource
 import dosegram.core.domain.insights.LocalDays
 import dosegram.core.domain.insights.MealDay
 import dosegram.core.domain.insights.MealPeriod
@@ -109,8 +110,10 @@ final case class CompareView(zone: ZoneId, today: LocalDate, figures: CompareFig
   */
 final case class RhythmView(zone: ZoneId, figures: RhythmFigures)
 
-/** The current insights of an account and whether cross-domain comparisons are on (VISUALS VA-IN-01). */
-final case class InsightsView(zone: ZoneId, list: InsightList, crossDomain: Boolean)
+/** The current insights of an account, whether cross-domain comparisons are on (VISUALS VA-IN-01), and the areas a rule
+  * reads that are not turned on, for the empty state (supervisor decision, 2026-11-28).
+  */
+final case class InsightsView(zone: ZoneId, list: InsightList, crossDomain: Boolean, off: List[InsightSource])
 
 /** The windows a comparison may run over (VISUALS_AND_ANALYTICS section 8.5): 28 local days by default. */
 enum ComparisonWindow(val days: Int):
@@ -447,7 +450,8 @@ final class StatsQueryService(rollups: RollupService, clock: Clock):
         meals = Option.when(crossDomain && granted(ConsentPurpose.Nutrition))(mealDays(tx, accountId, range)),
         mealPlan = tx.tracking.meals.plan(accountId).getOrElse(MealPlan.Default)
       )
-      InsightsView(zone, InsightEngine.evaluate(inputs), crossDomain)
+      val off = StatsQueryService.InsightAreas.collect { case (purpose, source) if !granted(purpose) => source }
+      InsightsView(zone, InsightEngine.evaluate(inputs), crossDomain, off)
 
   /** The user's own work days from the day profile, Monday to Friday until the user set them (VISUALS IR-06). */
   private def workDaysOf(tx: Tx, accountId: UUID): Set[DayOfWeek] =
@@ -620,6 +624,15 @@ final class StatsQueryService(rollups: RollupService, clock: Clock):
 end StatsQueryService
 
 object StatsQueryService:
+
+  /** The consent of each area an insight rule reads, in the order the empty state names them. */
+  private val InsightAreas: List[(ConsentPurpose, InsightSource)] = List(
+    ConsentPurpose.Mood -> InsightSource.Mood,
+    ConsentPurpose.Sleep -> InsightSource.Sleep,
+    ConsentPurpose.Hydration -> InsightSource.Hydration,
+    ConsentPurpose.Nutrition -> InsightSource.Nutrition,
+    ConsentPurpose.Medication -> InsightSource.Medication
+  )
 
   /** The first day an act of logging is counted from: earlier than any record the product holds. */
   val FirstDay: LocalDate = LocalDate.of(2000, 1, 1)

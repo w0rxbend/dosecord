@@ -320,11 +320,33 @@ describe('Insights', () => {
   it('lists the patterns in the words of the server, each with how it was worked out', async () => {
     const user = open(createHarness());
 
-    const pattern = await screen.findByText(/^On the 9 days you reached your water goal/);
+    const pattern = await screen.findByText(/^On the 9 days you reached your water goal/, { selector: 'li > p' });
     expect(pattern.textContent).toMatch(/It does not show a cause\.$/);
     await user.click(screen.getByText('How was this worked out?'));
     expect(screen.getByText('This is a count over your own records. It cannot show a cause.')).toBeTruthy();
     expect(screen.getByText(/^Bedtime and mood: 3 more days/)).toBeTruthy();
+  });
+
+  it('gives every listed pattern its card, its period and its counts, with the sentence as the card\'s name', async () => {
+    const user = open(createHarness());
+
+    const card = await screen.findByRole('img', { name: /^On the 9 days you reached your water goal/ });
+    expect(screen.getByText('Period: the last 28 days. Water goal reached: 9 days. Water logged, goal not reached: 8 days.')).toBeTruthy();
+    await user.click(within(card.closest('figure')!).getByRole('button', { name: 'Show as table' }));
+    const table = screen.getByRole('table', { name: 'Average mood by group of days' });
+    expect(within(table).getByRole('cell', { name: '9 days' })).toBeTruthy();
+  });
+
+  it('says without a pattern which areas a pattern could read are not turned on', async () => {
+    const harness = createHarness();
+    harness.api.tracking.withdraw('sleep');
+    harness.api.tracking.withdraw('nutrition');
+    harness.api.insightList = async () => ({ windowLabel: '28 days to 12 Nov', crossDomain: true, items: [], close: [], areasOff: 'Patterns read only the areas you turned on. Not on: Sleep, Food.' });
+    open(harness);
+
+    expect(await screen.findByText('No pattern passed the checks yet.')).toBeTruthy();
+    expect(screen.getByText('Patterns read only the areas you turned on. Not on: Sleep, Food.')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: /It does not show a cause/ })).toBeNull();
   });
 
   it('draws the pattern card of IR-05 beside its sentence, with its values by key and as a table', async () => {
@@ -337,14 +359,14 @@ describe('Insights', () => {
     const user = open(harness);
 
     const card = await screen.findByRole('img', { name: /^On the 10 days you logged every meal you planned/ });
-    const values = screen.getByRole('slider', { name: 'Average mood by group of days: values' });
-    expect(values.getAttribute('aria-valuetext')).toBe('Other days with a meal logged: 3.3 (neutral), 9 days with a check-in');
+    const figure = card.closest('figure')!;
+    const values = within(figure).getByRole('slider', { name: 'Average mood by group of days: values' });
+    expect(values.getAttribute('aria-valuetext')).toBe('Other days with a meal logged: 3.3 (neutral), 9 days');
     values.focus();
     await user.keyboard('{Home}');
-    expect(values.getAttribute('aria-valuetext')).toBe('Every planned meal logged: 3.8 (pleasant), 10 days with a check-in');
-    expect(card.closest('figure')).toBeTruthy();
-    await user.click(within(card.closest('figure')!).getByRole('button', { name: 'Show as table' }));
-    expect(screen.getByRole('table', { name: 'Average mood by group of days' })).toBeTruthy();
+    expect(values.getAttribute('aria-valuetext')).toBe('Every planned meal logged: 3.8 (pleasant), 10 days');
+    await user.click(within(figure).getByRole('button', { name: 'Show as table' }));
+    expect(within(figure).getByRole('table', { name: 'Average mood by group of days' })).toBeTruthy();
   });
 
   it('opens the Year tab: the year in the server\'s words, a table of months per area, the weeks but never for medication', async () => {

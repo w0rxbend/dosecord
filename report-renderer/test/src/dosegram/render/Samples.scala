@@ -410,6 +410,18 @@ object Samples:
     )
   )
 
+  // Supervisor decision, 2026-11-28: every rule the engine shows has a card (IR-05, IR-06 on sleep and water, IR-07,
+  // IR-11).
+  val everyRuleInsights: Vector[Fixture] = Vector(
+    "insight/planned-meals-mood" -> InsightData(InsightRule.PlannedMealsMood, LocalDate.of(2026, 10, 13), LocalDate.of(2026, 11, 9), InsightGroup(16, 3.8), InsightGroup(10, 3.3)),
+    "insight/work-day-sleep" -> InsightData(InsightRule.WorkDaySleep, LocalDate.of(2026, 10, 13), LocalDate.of(2026, 11, 9), InsightGroup(20, 410), InsightGroup(8, 470)),
+    "insight/work-day-water" -> InsightData(InsightRule.WorkDayWater, LocalDate.of(2026, 10, 13), LocalDate.of(2026, 11, 9), InsightGroup(20, 2100), InsightGroup(8, 1600)),
+    "insight/dose-times" -> InsightData(InsightRule.DoseTimes(DoseTime.Evening, DoseTime.Morning), LocalDate.of(2026, 10, 13), LocalDate.of(2026, 11, 9), InsightGroup(14, 5), InsightGroup(14, 1)),
+    "insight/own-weeks-sleep" -> InsightData(InsightRule.OwnWeeks(Domain.Sleep, 3), LocalDate.of(2026, 10, 6), LocalDate.of(2026, 11, 9), InsightGroup(6, 425), InsightGroup(3, 385)),
+    "insight/own-weeks-water" -> InsightData(InsightRule.OwnWeeks(Domain.Water, 4), LocalDate.of(2026, 10, 6), LocalDate.of(2026, 11, 9), InsightGroup(7, 1900), InsightGroup(4, 1600)),
+    "insight/own-weeks-mood" -> InsightData(InsightRule.OwnWeeks(Domain.Mood, 2), LocalDate.of(2026, 10, 6), LocalDate.of(2026, 11, 9), InsightGroup(5, 3.8), InsightGroup(2, 3.4))
+  ).map((name, data) => Fixture(name, context => Vector(InsightCard.render(data, context))))
+
   private val OctoberMonth = YearMonth.of(2026, 10)
 
   // 22 check-in days spread over the seven levels; days 7, 13, 14, 20, 21, 27, 28, 30 and 31 have none.
@@ -1028,7 +1040,7 @@ object Samples:
 
   val all: Vector[Fixture] =
     moods ++ days ++ waters ++ calendars ++ strips ++ weeks ++ milestones ++ sleeps ++ months ++ insights ++
-      moreInsights ++ moodCards ++ monthPages ++ foods ++ shares ++ glances ++ waterWeeks ++ sleepWeeks ++ moodWeekdays ++
+      moreInsights ++ everyRuleInsights ++ moodCards ++ monthPages ++ foods ++ shares ++ glances ++ waterWeeks ++ sleepWeeks ++ moodWeekdays ++
       refills ++ trends ++ posters ++ galleries ++ highlights ++ years ++ compares ++ rhythms ++ monthMotions
 
   /** Every card the contact sheet and the golden suite show. */

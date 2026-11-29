@@ -1,0 +1,5 @@
+file: dosegram-pattern.png
+spoiler: false
+caption: A pattern in your records, 13 Oct to 9 Nov. On your 20 work days you logged 2.1 l of water on average. On your 8 free days, 1.6 l. Water is the average of the totals you logged each day. This compares your own days. It does not show a cause.
+alt: A pattern in your records, 13 Oct to 9 Nov. On your 20 work days you logged 2.1 l of water on average. On your 8 free days, 1.6 l. Water is the average of the totals you logged each day. This compares your own days. It does not show a cause.
+full: A pattern in your records, 13 Oct to 9 Nov. On your 20 work days you logged 2.1 l of water on average. On your 8 free days, 1.6 l. Water is the average of the totals you logged each day. This compares your own days. It does not show a cause.

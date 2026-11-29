@@ -11,8 +11,6 @@ import dosegram.core.domain.copy.MonthCopy
 import dosegram.core.domain.copy.ReminderCopy
 import dosegram.core.domain.copy.ReportCopy
 import dosegram.core.domain.copy.StatsCardCopy
-import dosegram.core.domain.insights.Comparison
-import dosegram.core.domain.insights.Insight
 import dosegram.core.ports.Clock
 
 import java.time.LocalDate
@@ -74,7 +72,7 @@ private[capture] final class MonthAndInsightsChat(parts: CaptureParts, clock: Cl
     parts.stats.insights(turn.tx, turn.accountId, ComparisonWindow.Days28) match
       case Left(_)     => turn.toast(ReminderCopy.staleControlToast)
       case Right(view) =>
-        val image = Option.when(drawable(view.list.shown).nonEmpty)(
+        val image = Option.when(view.list.shown.nonEmpty)(
           Choice.callback(
             StatsCardCopy.ShowAsImage,
             tokens.direct(CaptureActions.InsightsImage, turn.accountId, 0)
@@ -89,21 +87,32 @@ private[capture] final class MonthAndInsightsChat(parts: CaptureParts, clock: Cl
         turn.show(
           turn.message(
             "insights.card",
-            InsightCopy.lines(view.list, view.crossDomain),
+            InsightCopy.lines(view.list, view.crossDomain, view.off),
             List(image.toList ++ compare.toList)
           )
         )
 
-  /** The pattern card of the first pattern in rank order that the card can draw. */
+  /** The pattern cards of the listed insights in rank order, one image each with its text as the caption (supervisor
+    * decision, 2026-11-28: every rule has a card).
+    */
   def insightImage(turn: Turn): Reply =
-    parts.stats.insights(turn.tx, turn.accountId, ComparisonWindow.Days28).toOption.flatMap { view =>
-      drawable(view.list.shown).iterator.flatMap(parts.cards.insight(_, turn.look)).nextOption()
-    } match
-      case Some(card) =>
-        val caption = turn.message("insights.image", Nil, Nil)
-        val page = card -> caption.copy(body = List(Node.Paragraph(List(Inline.Text(card.altText)))))
-        Reply(followUps = turn.images(parts.delivery, List(page)))
-      case None => turn.toast(InsightCopy.imageUnavailable)
+    val cards = parts.stats
+      .insights(turn.tx, turn.accountId, ComparisonWindow.Days28)
+      .toOption
+      .toList
+      .flatMap(_.list.shown.flatMap(parts.cards.insight(_, turn.look)))
+    if cards.isEmpty then turn.toast(InsightCopy.imageUnavailable)
+    else
+      Reply(followUps =
+        turn.images(
+          parts.delivery,
+          cards.zipWithIndex.map { (card, number) =>
+            val caption =
+              turn.message(if number == 0 then "insights.image" else s"insights.image${number + 1}", Nil, Nil)
+            card -> caption.copy(body = List(Node.Paragraph(List(Inline.Text(card.altText)))))
+          }
+        )
+      )
 
   private def stale(turn: Turn): Reply = turn.toast(ReminderCopy.staleControlToast)
 
@@ -111,9 +120,6 @@ private[capture] final class MonthAndInsightsChat(parts: CaptureParts, clock: Cl
 
   /** The current month's button value. */
   def currentIndex(turn: Turn): Int = MonthAndInsightsChat.indexOf(YearMonth.from(today(turn)))
-
-  private def drawable(shown: List[Insight]): List[Comparison.Shown] =
-    shown.collect { case Insight.Pattern(comparison, _) => comparison }
 
   private def monthToken(turn: Turn, action: dosegram.core.chat.ActionEntry, index: Int): String =
     tokens.direct(action, turn.accountId, index.toLong)

@@ -378,11 +378,14 @@ export function toInsightList(wire: Wire['InsightList']): InsightList {
     items: (wire.items ?? []).map((item) => ({
       id: item.id,
       text: item.text,
+      period: item.period,
+      evidence: item.evidence,
       howWorkedOut: item.howWorkedOut ?? [],
-      chart: item.chart && toChart(item.chart),
+      chart: toChart(item.chart),
     })),
     close: wire.close ?? [],
     notice: wire.notice,
+    areasOff: wire.areasOff,
   };
 }
 

@@ -13,6 +13,7 @@ import dosegram.core.domain.insights.LocalDays
 import dosegram.core.domain.insights.MedicationFigures
 import dosegram.core.domain.insights.MonthDomain
 import dosegram.core.domain.insights.MonthFigures
+import dosegram.core.domain.insights.PatternCards
 import dosegram.core.ports.Clock
 import dosegram.core.ports.MedicationStatus
 import dosegram.core.ports.Tx
@@ -70,14 +71,23 @@ final case class InsightMonth(
       Schema
 
 /** One insight that passed every check, in the server's words, with how it was worked out (VISUALS VA-IN-03). `chart`
-  * is its pattern card: each group's mood mean with its days, for the rules that have one (IR-05).
+  * is its pattern card, which every rule has (supervisor decision, 2026-11-28): each row's value with what it counts.
+  * `period` is the period it read and `evidence` each row with its count, both in the words of "How was this worked
+  * out?".
   */
-final case class InsightItem(id: String, text: String, howWorkedOut: List[String], chart: Option[Chart] = None)
-    derives ReadWriter,
+final case class InsightItem(
+    id: String,
+    text: String,
+    period: String,
+    evidence: String,
+    howWorkedOut: List[String],
+    chart: Chart
+) derives ReadWriter,
       Schema
 
 /** `GET /insights/correlations`: up to five insights in rank order, the rules close to their minimum data, and whether
-  * comparisons across areas are on. The app records no consent: it says where the chat asks for it.
+  * comparisons across areas are on. The app records no consent: it says where the chat asks for it. `areasOff` is set
+  * only when no insight is shown: the areas a rule reads that are not turned on, as the chat's `/insights` says it.
   */
 final case class InsightList(
     windowDays: Int,
@@ -85,7 +95,8 @@ final case class InsightList(
     crossDomain: Boolean,
     items: List[InsightItem],
     close: List[String],
-    notice: Option[String] = None
+    notice: Option[String] = None,
+    areasOff: Option[String] = None
 ) derives ReadWriter,
       Schema
 
@@ -134,7 +145,8 @@ final class InsightReports(uow: UnitOfWork, tracking: TrackingUseCases, clock: C
             crossDomain = view.crossDomain,
             items = view.list.shown.map(item),
             close = view.list.gaps.map(InsightCopy.gap),
-            notice = Option.unless(view.crossDomain)(InsightCopy.crossDomainOff)
+            notice = Option.unless(view.crossDomain)(InsightCopy.crossDomainOff),
+            areasOff = Option.when(view.list.shown.isEmpty)(InsightCopy.areasOff(view.off)).flatten
           )
 
   private def item(insight: Insight): InsightItem =
@@ -142,18 +154,16 @@ final class InsightReports(uow: UnitOfWork, tracking: TrackingUseCases, clock: C
       case Insight.Pattern(comparison, _) => s"${comparison.rule.id}.${comparison.rule.outcome.toString}"
       case Insight.Timing(_, _)           => "IR-07"
       case Insight.Baseline(statement, _) => s"IR-11.${statement.metric.toString}"
-    InsightItem(id, InsightCopy.text(insight), InsightCopy.howWorkedOut(insight), cardOf(insight))
-
-  /** The pattern card of a comparison whose rule has one, from the same groups as its sentence. */
-  private def cardOf(insight: Insight): Option[Chart] =
-    insight match
-      case Insight.Pattern(shown, _) =>
-        InsightCopy
-          .cardGroups(shown.rule)
-          .map(names =>
-            Charts.patternGroups(shown.rule.id, names, (shown.first, shown.second), InsightCopy.text(insight))
-          )
-      case _ => None
+    val card = PatternCards.of(insight)
+    val text = InsightCopy.text(insight)
+    InsightItem(
+      id = id,
+      text = text,
+      period = InsightCopy.period(insight),
+      evidence = InsightCopy.evidenceLine(insight, card),
+      howWorkedOut = InsightCopy.howWorkedOut(insight),
+      chart = Charts.pattern(id, card, InsightCopy.cardGroups(insight), text)
+    )
 
   private def domainsOf(figures: MonthFigures, countsOn: Boolean): List[InsightMonthDomain] =
     def block[P](domain: InsightDomain, name: String, source: Option[MonthDomain[P]])(lines: P => List[String]) =
