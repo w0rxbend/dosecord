@@ -359,9 +359,9 @@ Useful next, in this order:
     seals the `/meds` button labels and the waiting card pages that held
     medication names in plaintext (G2.4b, OPERATIONS section 23, owner's
     step; the same start rebuilds the daily rollups now that every dose
-    counts on its scheduled day, ADR-012 addendum; done), and the
-    unreproduced hang of `WorkerLoopCancelPgSuite` (ROADMAP
-    Appendix B, fixes of the verification of 2026-11-28).
+    counts on its scheduled day, ADR-012 addendum; done); the hang of
+    `WorkerLoopCancelPgSuite` is reproduced and fixed (`313c7a0`, ROADMAP
+    Appendix B, verification of 2026-11-29).
 14. What the thirteenth round left open: live sends of `/settings` and
     its edits, of the sticker set and of the animated answer on real
     clients; the settings BOT_UX section 17.1 lists as not built (time
@@ -457,7 +457,11 @@ Useful next, in this order:
     of a report held past quiet hours.
 20. What the seventeenth round left open (ROADMAP Appendix B,
     integration of 2026-11-29): the deploy of the head (OPERATIONS
-    section 32, which replaces section 31, not rehearsed); live sends of
+    section 32, which replaces section 31, rehearsed on 2026-11-29 with
+    `14d1f7f`; the verification's fixes `313c7a0` and `383c025` after it
+    are a test and the order of two reads of the rollups); the
+    record summary's pictures drawn inside the export worker's
+    transaction (ARCHITECTURE section 9.7 says outside); live sends of
     the record summary buttons on `/export` and `/stats`, the month
     picker, the names question and the PDF in the chat; of DOC-01 a
     PDF/UA checker (spike S8), the cross-representation test VA-DOC-01a,

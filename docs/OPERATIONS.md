@@ -1679,7 +1679,11 @@ This section replaces section 31 as the owner's deploy. The live bot runs `580bc
   included, records one `audit_log` row of codes (`record.updated` on `reminders` or `settings`).
 
 There is no migration (V28, V29 and V30 stay unused), no new table, no environment variable, no setting, no binary and
-no Dockerfile change. What changes on live without a step:
+no Dockerfile change. Two commits of the verification of 2026-11-29 follow the rehearsed `14d1f7f`: `313c7a0` changes a
+test only, and `383c025` makes a read of the daily rollups look at the rollup queue before the stored rollups, so a
+morning summary can no longer find "no records" for a day the rollup worker or the report pre-render commits during
+the read; neither changes the schema or a setting, and the rehearsal below did not run them. What changes on live
+without a step:
 
 1. The record summary is drawn with `RESVG_PATH` and `RENDER_FONTS_DIR`, as the cards are. Without resvg the PDF has
    the charts' text in place of pictures; without the font pack no record summary is made and the chat says so. A file
@@ -1705,7 +1709,7 @@ Every step is the owner's; `<sha>` is that head and `<pg>` is `dosegram-live-pg`
 4. Stop `580bcd2` (Ctrl-C or SIGTERM to its `java` process; the log ends with `shutdown: pool closed`), then start
    `LIVE_WT="$PWD/.live/wt-<sha>" .live/run.sh`. Its log shows 25 `sealing:` lines, each `sealed 0 value(s)`,
    `migrate: 0 migration(s) applied, schema 27, 0 value(s) sealed, 0 key(s) rewrapped`,
-   `purge: replayed 0 deletion(s) of the purge list`, and
+   `purge: replayed 0 deletion(s) of the purge list`, no `rollups:` line, and
    `/healthz, /readyz and /metrics listening on 127.0.0.1:18081`.
 5. Check, read-only (`docker exec -u postgres <pg> psql -U dosegram -d dosegram_v2 -tA -c '...'`):
    - `SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success AND version::int > 26;`
@@ -1719,9 +1723,10 @@ Every step is the owner's; `<sha>` is that head and `<pg>` is `dosegram-live-pg`
      lists the last twelve months;
    - with discreet reminders on, the question "Leave names out" or "Include names" comes first; with names left out
      the file says "Item 1" in place of each name;
-   - `/reminders quiet 22:30 07:00`, then `/reminders quiet off`, answer as before; afterwards
+   - `/reminders quiet 22:30-07:00` (with the dash; without it the bot answers with its usage hint), then
+     `/reminders quiet off`, each answer "Saved. Reminders that use this time have moved."; afterwards
      `SELECT object_type, count(*) FROM audit_log WHERE occurred_at > now() - interval '10 minutes' GROUP BY 1;`
-     (codes only) counts the `settings` rows;
+     (codes only) counts one `settings` row for each;
    - buttons sent by `580bcd2` still answer: "Show as image" on an old `/stats` card, "Pause · <name>" on an old
      `/meds` list, Taken on an old dose card.
 7. The next morning summary and the next Monday's weekly report arrive, also when a water nudge falls at the same
@@ -1732,11 +1737,65 @@ Rollback without a restore: wait until
 `SELECT count(*) FROM report_requests WHERE status IN ('queued', 'rendering');` and
 `SELECT count(*) FROM export_jobs WHERE status = 'queued';` return 0, stop the bot and start
 `LIVE_WT="$PWD/.live/wt-580bcd2" .live/run.sh`. It logs the same 25 `sealing:` lines with 0 values and
-`migrate: 0 migration(s) applied, schema 27`, and answers `/readyz` with 200. A "Record summary (PDF)" button, a month
-or a names button sent by the head (action ids 601 to 603) answers "This button no longer works. Open /today."; an
-export row made by the head with `names` in its sealed parameters is read by `580bcd2`, which ignores the field.
+`migrate: 0 migration(s) applied, schema 27`, and answers `/readyz` with 200. A month or a names button sent by the
+head (action ids 601 to 603) answers "This button no longer works. Open /today."; the head's "Record summary (PDF)"
+button carries `export.summary`, an id `580bcd2` knows, and opens `580bcd2`'s own period choice in place of its
+message. An export row made by the head with `names` in its sealed parameters is read by `580bcd2`, which ignores the
+field.
 Restore the backup of step 1 only if the database itself must go back.
 
-Not rehearsed (supervisor decision, 2026-11-29: the integration ran the standard gate, the frontend gate and the e2e
-run, not an upgrade rehearsal): the steps above against a V27 database built by `580bcd2`, a real client, the Telegram
-transport, the PDF opened in a real viewer, and the step-1 backup taken off the host.
+Rehearsed on 2026-11-29 (verification of `580bcd2` to `14d1f7f`) against a throwaway `postgres:18-alpine` container on a
+free port, with a key file (`KEK_FILE`, mode 600) in a directory of mode 700, a purge-list path there (mode 600) and
+`ENVIRONMENT=production`. `580bcd2`, assembled as `Main` assembles it (settings from the environment, the schema
+upgrade, the purge replay, the durable image stores and resvg 0.49.0 with `dosegram-raster`) with the Telegram adapter
+on the fake wire and a stepped clock, built a V27 database through the chat (`migrate: 25 migration(s) applied, schema
+27`): one account in English (Europe/London) with onboarding, two medications with a name, a dose and instructions,
+water with a goal and the plan "Work hours, every 30 min" with work from 08:30 (`/reminders work mon-fri 08:30-18:00`,
+so its first nudge falls at 09:00), mood, a night, a meal with words, a dose taken, one snoozed then skipped, one left
+unanswered until missed, the images consent with two cards, `/stats meds` with its strip, the morning summary at 08:55
+(`/reminders summary 08:55`) and the weekly report (Monday 09:00) on, and an add-medication form left after its first
+answer; one account in Ukrainian (Europe/Kyiv) with a medication and the water consent. On Monday it drew the weekly
+report's two pages ahead, decided the 08:55 summary with every send refused as a connection failure from 08:54, and
+stopped at 08:58 with the summary `failed_retry` in the outbox and the weekly report not yet decided. The steps above
+were then followed, with `java -jar out/app/assembly.dest/out.jar run` on the console adapter in place of
+`.live/run.sh`, and the chat checks on the fake wire:
+
+1. `580bcd2` answered `/readyz` with 200; the step-1 backup was written with mode 600 while it ran; the purge list had
+   mode 600; nothing was quarantined; SIGTERM ended it with `shutdown: pool closed`.
+2. The head logged 25 `sealing:` lines with 0 values, `migrate: 0 migration(s) applied, schema 27, 0 value(s) sealed,
+   0 key(s) rewrapped`, `purge: replayed 0 deletion(s) of the purge list`, no `rollups:` line, answered `/readyz` with
+   200 and stopped cleanly; `flyway_schema_history` held no version above 27.
+3. On the fake wire from 08:59: the queued summary went; at 09:00 the weekly report was sent and arrived as an album of
+   2 images (`sendMediaGroup`, both uploaded), and the water nudge of the same minute was recorded `suppressed` with
+   `crowded` (the fix `34fb7b4`); the 09:00 dose reminder named its medication; no outbox row died. The three buttons of
+   `580bcd2` answered ("Sent below." with the strip, "Up to date." with the edited list, "Recorded at 09:20."); no
+   onboarding question; `/meds` with both names.
+4. `/export`, "Record summary (PDF)", "Last 30 days": the file came through the download ticket as `record-summary.pdf`
+   (`sendDocument`, 0.74 MB, 7 pages, 4 pictures, "Page n of m", both names). The 7-day `/stats` card ends with
+   "Record summary (PDF)"; its period choice came as a new message, and "Pick a month" listed Nov 2026 back to Dec 2025.
+   With discreet reminders on (`/settings`), the names question came first; "Leave names out" gave a file with "Item 1"
+   and no name or instruction (0.73 MB). `/reminders quiet 22:30-07:00` and `/reminders quiet off` each answered "Saved.
+   Reminders that use this time have moved." and each added one `settings` row to `audit_log`;
+   `/reminders quiet 22:30 07:00` (no dash), as this section first said, is answered with the usage hint only. Tuesday: the summary's card
+   arrived with the summary (`sendPhoto`), and the water nudge at 09:00 yielded to it.
+5. Rollback: with no report request queued or rendering and no export queued, `580bcd2` over the upgraded database
+   logged the same 25 `sealing:` lines and `migrate: 0 migration(s) applied, schema 27`, answered `/readyz` with 200,
+   answered the head's month and names buttons with the stale-button toast, opened its own period choice for the head's
+   "Record summary (PDF)" button, then `/meds` with the names, a mood check-in, `/reminders`, `/stats`, a water entry
+   and `/today`, and sent Wednesday's summary with its card.
+6. The head again over that database, after a start of the assembly: `/meds` with both names, `/stats compare`,
+   `/stats rhythm`, and in discreet mode a 90-day summary with "Include names" (1.0 MB, 8 pages, 5 pictures, names and
+   instructions); a clean restart answered `/readyz` with 200; every export file was emptied once its 15 minutes had
+   passed.
+7. A scan of every column and a `pg_dump`, as text and as hex, found no medication name, instruction, unfinished form
+   answer, meal words or first name; the zone name (the positive control) was found in 9 columns and 27 dump lines. 45
+   tables have forced row-level security, and `dosegram_app` without a claim saw no row of `users`, `medications`,
+   `mood_checkins`, `hydration_entries`, `sleep_episodes`, `meals`, `export_jobs`, `report_requests`,
+   `rendered_messages` or `prompt_schedules`.
+
+The first upgrade attempt stopped on a fault of the rehearsal's own query after step 4's second file; the step-1 backup
+was restored by `pg_restore` into a fresh database and steps 2 to 4 ran again from it with the same results, so the
+restore of step 1 was rehearsed too. Found by this verification and open: the export worker draws the summary's
+pictures inside its transaction, so a record summary holds a database connection and its claimed row for the seconds
+the drawing takes (ARCHITECTURE section 9.7 says outside any transaction); nothing waits on that row. Not rehearsed: a
+real client, the Telegram transport, the PDF opened in a real viewer, and the step-1 backup taken off the host.
