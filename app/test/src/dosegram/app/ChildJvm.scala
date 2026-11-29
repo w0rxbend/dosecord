@@ -13,8 +13,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration.FiniteDuration
 import scala.jdk.CollectionConverters.*
 
-/** A main class of the test classpath in a child JVM, so a test can send it a real SIGTERM and read its exit code. The
-  * child gets exactly `env`, nothing from the parent process, and its stdout and stderr go to one file.
+/** A main class of the test classpath, or a release jar, in a child JVM, so a test can send it a real SIGTERM and read
+  * its exit code. The child gets exactly `env`, nothing from the parent process, and its stdout and stderr go to one
+  * file.
   */
 final class ChildJvm private (process: Process, log: java.nio.file.Path):
 
@@ -39,11 +40,16 @@ final class ChildJvm private (process: Process, log: java.nio.file.Path):
 object ChildJvm:
 
   def start(mainClass: String, args: List[String], env: Map[String, String]): ChildJvm =
+    launch(List("-cp", System.getProperty("java.class.path"), mainClass) ++ args, env)
+
+  /** `java -jar <jar> <args>`, as `.live/run.sh` starts the release. */
+  def startJar(jar: Path, args: List[String], env: Map[String, String]): ChildJvm =
+    launch(List("-jar", jar.toString) ++ args, env)
+
+  private def launch(javaArgs: List[String], env: Map[String, String]): ChildJvm =
     val log = Files.createTempFile("dosegram-child-jvm", ".log")
     log.toFile.deleteOnExit()
-    val command =
-      List(s"${System.getProperty("java.home")}/bin/java", "-cp", System.getProperty("java.class.path"), mainClass)
-    val builder = ProcessBuilder((command ++ args).asJava)
+    val builder = ProcessBuilder((s"${System.getProperty("java.home")}/bin/java" :: javaArgs).asJava)
     builder.environment().clear()
     builder.environment().putAll(env.asJava)
     builder.redirectErrorStream(true)

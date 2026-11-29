@@ -10,10 +10,12 @@ import java.nio.file.attribute.PosixFilePermissions
 import java.time.Instant
 import scala.concurrent.duration.DurationInt
 
-/** The start incident of 2026-11-29 (OPERATIONS section 33): the production `main` in a process of its own, with the
-  * HTTP transport against a local Bot API ([[FakeBotApiServer]]), on a database made like the live one through the
-  * chat ([[LiveLikeSeed]]: a dose due, reports planned, two weeks of records). It must come up within seconds, get its
-  * work out, and come up through a transient failure of `getMe` too.
+/** The start incident of 2026-11-29 (OPERATIONS section 33): the release jar that `./mill app.assembly` builds, started
+  * as `.live/run.sh` starts it (`java -jar out.jar run`), with the HTTP transport against a local Bot API
+  * ([[FakeBotApiServer]]), on a database made like the live one through the chat ([[LiveLikeSeed]]: a dose due,
+  * reports planned, two weeks of records). It must come up within seconds, get its work out, and come up through a
+  * transient failure of `getMe` too. The jar, not the test classpath, is what the owner deploys (verification of
+  * 2026-11-29, second round).
   */
 class TelegramStartSuite extends PgSuite:
 
@@ -40,8 +42,8 @@ class TelegramStartSuite extends PgSuite:
     val separator = if pg.jdbcUrl.contains("?") then "&" else "?"
     s"${pg.jdbcUrl}${separator}user=${pg.username}&password=${pg.password}"
 
-  /** The production `main` with the live settings, except the environment (a fake Bot API is refused in production),
-    * the development key and the local Bot API. The images are drawn as on live wherever this machine has resvg.
+  /** The release jar with the live settings, except the environment (a fake Bot API is refused in production), the
+    * development key and the local Bot API. The images are drawn as on live wherever this machine has resvg.
     */
   private def started(api: FakeBotApiServer): ChildJvm =
     val purgeList = Files.createTempFile("dosegram-start-purge", ".txt", PosixFilePermissions.asFileAttribute(
@@ -51,8 +53,8 @@ class TelegramStartSuite extends PgSuite:
     val images = resvg.toList.flatMap(binary =>
       List("RESVG_PATH" -> binary.toString, "RENDER_FONTS_DIR" -> sys.env("DOSEGRAM_FONTS_DIR"))
     )
-    ChildJvm.start(
-      "dosegram.app.Main",
+    ChildJvm.startJar(
+      assembly,
       List("run"),
       Map(
         "ENABLED_ADAPTERS" -> "telegram",
@@ -74,6 +76,12 @@ class TelegramStartSuite extends PgSuite:
         "LOG_LEVEL" -> "INFO"
       ) ++ images
     )
+
+  /** The jar of `app.assembly`, which the build passes to this suite and builds before it runs. */
+  private def assembly: Path =
+    val jar = sys.env.get("DOSEGRAM_APP_ASSEMBLY").map(Path.of(_))
+    assert(jar.exists(Files.isRegularFile(_)), s"no release jar: DOSEGRAM_APP_ASSEMBLY=${jar.getOrElse("unset")}")
+    jar.get
 
   private def resvg: Option[Path] =
     val binary = sys.env

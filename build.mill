@@ -120,8 +120,12 @@ object app extends DosegramModule:
   // Fixtures builder and the PgSuite container harness from infra's test module.
   object test extends DosegramTests:
     def moduleDeps = super.moduleDeps ++ Seq(infra.test)
-    // The card suites draw with the pinned font pack, like the renderer's own pixel tests.
-    def forkEnv = super.forkEnv() ++ Map("DOSEGRAM_FONTS_DIR" -> `report-renderer`.fontsDir().path.toString)
+    // The card suites draw with the pinned font pack, like the renderer's own pixel tests. TelegramStartSuite starts
+    // the release jar that `app.assembly` builds, as the owner's deploy does (OPERATIONS section 34 step 3).
+    def forkEnv = super.forkEnv() ++ Map(
+      "DOSEGRAM_FONTS_DIR" -> `report-renderer`.fontsDir().path.toString,
+      "DOSEGRAM_APP_ASSEMBLY" -> app.assembly().path.toString
+    )
     override def mvnDeps = super.mvnDeps() ++ Seq(
       mvn"com.dimafeng::testcontainers-scala-postgresql:0.44.1",
       mvn"com.dimafeng::testcontainers-scala-munit:0.44.1"
