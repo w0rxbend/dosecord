@@ -509,7 +509,6 @@ class ProductionPathSuite extends PgSuite:
       onboard(chat)
       val taken = ActionRegistry.byName("dose.taken").getOrElse(fail("no dose.taken"))
       val stale = CallbackCodec(settings.callbackKeys).encode(CallbackMode.Direct, taken, UUID.randomUUID(), 0).wire
-      val before = chat.toasts.size
       withConnection: conn =>
         conn.setAutoCommit(false)
         try
@@ -523,11 +522,10 @@ class ProductionPathSuite extends PgSuite:
           Thread.sleep(3000)
         finally conn.commit()
       val query = s"query-raw-${chat.lastUpdate}"
-      eventually(s"the held-up tap is answered; ${ackTrace.of(query)}")(chat.toasts.size > before || answered(chat, query))
-      assertEquals(chat.toasts.drop(before), List(ReminderCopy.staleControlToast), ackTrace.of(query))
-
-  private def answered(chat: Chat, query: String): Boolean =
-    chat.wire.calls("answerCallbackQuery").exists(_.text("callback_query_id").contains(query))
+      // The answers of this query only: the toast of the last onboarding tap can still arrive after its message.
+      def answers = chat.wire.calls("answerCallbackQuery").filter(_.text("callback_query_id").contains(query))
+      eventually(s"the held-up tap is answered; ${ackTrace.of(query)}")(answers.nonEmpty)
+      assertEquals(answers.map(_.text("text")), List(Some(ReminderCopy.staleControlToast)), ackTrace.of(query))
 
   // The rehearsal of 2026-11-28: "7 days" on an unchanged card and "Snooze 10m" on a closed dose stopped the progress
   // indicator with nothing to read. Every tap of every registered action is answered with words, whatever its state.
