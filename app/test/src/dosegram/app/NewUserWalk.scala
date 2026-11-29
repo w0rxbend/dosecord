@@ -181,6 +181,10 @@ final class NewUserWalk(
         val id = call.sentMessageId.getOrElse(-1L)
         val spoiler = if call.request.params.obj.get("has_spoiler").exists(_.boolOpt.contains(true)) then " (spoiler)" else ""
         s"$at bot #$id [image$spoiler], caption:" :: body(call.text("caption").getOrElse("(no caption)")) ++ keyboard(id)
+      case "sendAnimation" =>
+        val id = call.sentMessageId.getOrElse(-1L)
+        val refused = if call.sentMessageId.isEmpty then " refused" else ""
+        s"$at bot #$id [animation$refused], caption:" :: body(call.text("caption").getOrElse("(no caption)")) ++ keyboard(id)
       case "sendDocument" =>
         val id = call.sentMessageId.getOrElse(-1L)
         s"$at bot #$id [document], caption:" :: body(call.text("caption").getOrElse("(no caption)"))

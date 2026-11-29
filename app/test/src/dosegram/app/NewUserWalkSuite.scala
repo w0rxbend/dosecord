@@ -33,6 +33,7 @@ import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.ImageTheme
 import dosegram.infra.Adapter
 import dosegram.infra.Environment
+import dosegram.infra.RenderSettings
 import dosegram.infra.LogFormat
 import dosegram.infra.LogLevel
 import dosegram.infra.Role
@@ -70,6 +71,7 @@ class NewUserWalkSuite extends PgSuite:
   private val day = LocalDate.parse("2026-09-21")
   private val ukrainian = NewUserWalk.User(8101L, "CanaryWalkerUk", Some("uk"), 10_000L)
   private val english = NewUserWalk.User(8102L, "CanaryWalkerEn", Some("en"), 20_000L)
+  private val recapper = NewUserWalk.User(8103L, "CanaryRecapper", Some("en"), 30_000L)
 
   override def beforeEach(context: BeforeEach): Unit =
     withConnection { conn =>
@@ -103,7 +105,7 @@ class NewUserWalkSuite extends PgSuite:
     "555000111:fake-wire-token",
     FakeTelegramTransport.Bot.id,
     TelegramUpdates.Poll,
-    Set(ukrainian.id, english.id)
+    Set(ukrainian.id, english.id, recapper.id)
   )
 
   private def settings: Settings =
@@ -167,12 +169,24 @@ class NewUserWalkSuite extends PgSuite:
          |  AND next_attempt_at <= '${clock.now()}'::timestamptz""".stripMargin
     ).head.toInt > 0
 
-  /** Runs `script` as `user` and returns what the walk left. */
-  private def walk(user: NewUserWalk.User, zone: ZoneId, startAt: String)(script: NewUserWalk => Unit): Walked =
-    val clock = SteppedClock(NewUserWalk.at(day, startAt, zone))
-    val wire = FakeTelegramTransport(clock)
+  /** Runs `script` as `user` from `startAt` on `on` and returns what the walk left. With `resvg` the process draws as
+    * on live (`RESVG_PATH`, `RENDER_FONTS_DIR`, the durable stores), so an animation is encoded from real frames;
+    * otherwise every card is drawn by [[AnyBytes]]. `wire` lets a test aim a failure at one call.
+    */
+  private def walk(
+      user: NewUserWalk.User,
+      zone: ZoneId,
+      startAt: String,
+      on: LocalDate = day,
+      resvg: Option[Path] = None,
+      wireOf: SteppedClock => FakeTelegramTransport = FakeTelegramTransport(_)
+  )(script: NewUserWalk => Unit): Walked =
+    val clock = SteppedClock(NewUserWalk.at(on, startAt, zone))
+    val wire = wireOf(clock)
     val rasteriser = AnyBytes()
-    val images = StatusImages.over(rasteriser, StatusImages.Stores.inMemory, _ => ())
+    val images = resvg.fold(StatusImages.over(rasteriser, StatusImages.Stores.inMemory, _ => ())): binary =>
+      val stores = StatusImages.Stores.durable(dataSource, telegram.botId, clock, DataKeys.development)
+      StatusImages.from(Some(RenderSettings(binary.toString, sys.env("DOSEGRAM_FONTS_DIR"))), stores, _ => ())
     supervised:
       val config = settings
       val adapter = TelegramAssembly.adapter(config, telegram, wire, clock)(images, Some(PgInboundInbox(dataSource, DataKeys.development)))
@@ -596,4 +610,104 @@ class NewUserWalkSuite extends PgSuite:
     assertRhythm(Lang.En, lines, zone)
     assertSettings(Lang.En, lines)
     assertImageTapsSayTheySent(Lang.En, lines)
+  // ---------- The month with "Animated recaps" on (VISUALS IMG-31) ----------
+
+  // OPERATIONS section 34 left it unrehearsed (verification of 2026-11-29, second round): the first monthly report
+  // with "Animated recaps" on, on the production assembly, set up through the chat and drawn as on live.
+  private val recapStart = LocalDate.parse("2026-11-14")
+  private val firstOfDecember = LocalDate.parse("2026-12-01")
+  private val recapMarker = "The 1st, 10:00: the monthly report"
+
+  /** Onboarding, water, the images consent, the monthly report and "Animated recaps", all from the chat; water typed at
+    * noon on each of the 17 days to the end of November; then the clock through the half hour of the pre-render and
+    * across the 1st 10:00, as the prompt loop and the report worker see it on live.
+    */
+  private def monthWithRecaps(zone: ZoneId)(chat: NewUserWalk): Unit = Lang.within(Lang.En):
+    def at(date: LocalDate, local: String) = NewUserWalk.at(date, local, zone)
+    chat.note("Onboarding, water, the images consent, the monthly report and Animated recaps, all through the chat")
+    chat.say("/start")
+    chat.tap(ConsentCopy.onboardingLabel(ConsentPurpose.Medication))
+    chat.tap(ConsentCopy.Agree)
+    chat.tap(ConsentCopy.Confirm)
+    if !chat.newestButtons.contains(Labels.Yes) then chat.tapWhere(zone.getId)(_.contains(zone.getId))
+    chat.tap(Labels.Yes)
+    chat.say("250 ml")
+    chat.tap(ConsentCopy.Agree)
+    chat.tap(ConsentCopy.Confirm)
+    chat.tap(WaterCopy.goalChoice(2000))
+    chat.say("/stats")
+    chat.tap(WaterCopy.ShowAsImage)
+    chat.tap(ConsentCopy.Agree)
+    chat.tap(ConsentCopy.Confirm)
+    chat.say("/reminders")
+    chat.tap(PromptCopy.kindName(PromptKind.MonthlyReport))
+    chat.tap(PromptCopy.presetName(PromptPresets.MonthlyReport.id))
+    chat.tap(PromptCopy.TurnOn)
+    chat.say("/settings")
+    chat.tap(SettingsCopy.RecapsButton(false))
+    chat.note("Water typed at noon on every day to the end of November")
+    (1 to 16).foreach: n =>
+      assert(chat.jumpTo(at(recapStart.plusDays(n.toLong), "12:00"), () => true), s"day $n settled")
+      chat.say(s"${200 + 10 * n} ml")
+    chat.note("The 1st: the pages and the month in motion are drawn in the half hour before 10:00")
+    assert(chat.jumpTo(at(firstOfDecember, "09:29"), () => true), "the 1st settled")
+    // Thirty-second steps, each with a pause, as the pre-render polls the clock on live.
+    while chat.clock.now().isBefore(at(firstOfDecember, "09:59:30")) do
+      chat.clock.advance(Duration.ofSeconds(30))
+      Thread.sleep(150)
+    val deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos
+    while !strings("SELECT mime FROM render_assets").contains("video/mp4") && System.nanoTime() < deadline do
+      Thread.sleep(50)
+    assert(strings("SELECT mime FROM render_assets").contains("video/mp4"), "the month in motion is drawn before 10:00")
+    chat.note(recapMarker)
+    chat.passUntil(at(firstOfDecember, "10:01"))
+    chat.awaitLabel(ReportCopy.StopThese)
+    chat.note("End")
+
+  /** The lines of the 1st from 10:00: the album of the pages, the month in motion, its still in place of a refused
+    * upload, and the text with "Stop these", each picture captioned with its text equivalent.
+    */
+  private def assertMonthWithRecap(lines: List[String], refused: Boolean): Unit =
+    val day = lines.dropWhile(!_.endsWith(recapMarker))
+    def first(clue: String)(matches: String => Boolean): Int =
+      val at = day.indexWhere(matches)
+      assert(at > 0, s"$clue on the 1st: ${day.mkString("\n")}")
+      at
+    val album = first("the album of the pages")(_.contains(" bot [album of "))
+    val animation = first("the month in motion")(_.contains("[animation"))
+    val text = first("the monthly text")(line => line.matches(""".* bot #\d+:""") && day.lift(day.indexOf(line) + 1).exists(_.contains(ReportCopy.monthlyTitle)))
+    assert(album < animation && animation < text, s"the album, then the month in motion, then the text: ${day.mkString("\n")}")
+    val caption = "November 2026, your month in motion. 17 of 30 days with records."
+    def captionOf(at: Int): String = day.drop(at + 1).takeWhile(_.startsWith("      | ")).map(_.drop(8)).mkString(" ")
+    assert(captionOf(animation).startsWith(caption), s"the month in motion's text equivalent: ${captionOf(animation)}")
+    assert(captionOf(animation).contains("Water: "), captionOf(animation))
+    val between = day.slice(animation + 1, text)
+    val stills = between.zipWithIndex.collect { case (line, i) if line.contains("[image], caption:") => animation + 1 + i }
+    if refused then
+      assert(day(animation).contains("[animation refused]"), day(animation))
+      assertEquals(stills.size, 1, s"the still in place of the refused video: $between")
+      assertEquals(captionOf(stills.head), captionOf(animation), "the still carries the same text equivalent")
+    else
+      assert(!day(animation).contains("refused"), day(animation))
+      assertEquals(stills, Nil, s"no still beside a video that arrived: $between")
+    assert(day.drop(text).takeWhile(!_.contains("-- End")).exists(_.contains(s"[${ReportCopy.StopThese}]")), "Stop these on the text")
+    assertEquals(strings("SELECT count(*) FROM render_assets WHERE mime = 'video/mp4'"), List("1"), "drawn ahead, once")
+
+  test("a month with Animated recaps on: the pages, the month in motion, then the text, drawn as on live"):
+    val zone = ZoneId.of("Europe/London")
+    val Walked(lines, _, _) = walk(recapper, zone, "12:00", recapStart, Some(TestResvg.binary()))(monthWithRecaps(zone))
+    assertClean(lines)
+    assertMonthWithRecap(lines, refused = false)
+
+  test("a month with Animated recaps on whose video the Bot API refuses gets the closing frame as its still"):
+    val zone = ZoneId.of("Europe/London")
+    def refusing(clock: SteppedClock): FakeTelegramTransport =
+      val wire = FakeTelegramTransport(clock)
+      val refusal = ujson.Obj("ok" -> false, "error_code" -> 400, "description" -> "Bad Request: VIDEO_CONTENT_TYPE_INVALID")
+      wire.replyNext("sendAnimation", 400, refusal)
+      wire
+    val Walked(lines, _, _) =
+      walk(recapper, zone, "12:00", recapStart, Some(TestResvg.binary()), refusing)(monthWithRecaps(zone))
+    assertClean(lines)
+    assertMonthWithRecap(lines, refused = true)
 end NewUserWalkSuite
