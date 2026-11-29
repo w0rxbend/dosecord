@@ -44,14 +44,13 @@ class ExportChatPgSuite extends PgSuite:
     CallbackCodec(CallbackKeys(CallbackKey(1, Array.tabulate[Byte](16)(i => (i + 1).toByte)), None))
   private val messages = ExportMessages(codec)
 
-  private final class Rig(val account: UUID):
+  private final class Rig(val account: UUID, renderer: RecordSummaryRenderer = _ => Right("%PDF".getBytes)):
     val clock = MutableClock(now)
     val uow = PgUnitOfWork(dataSource, clock, DataKeys.development)
     val requests = Application.exportRequests(clock, codec)
     val handler = ExportChat(clock, requests, messages, inner = (_, _, _) => Reply(toast = Some("inner")))
     val summaries = RecordSummaries(RollupService(uow, clock))
-    val worker = ExportWorker(uow, clock, ids, summaries, (_ => Right("%PDF".getBytes)): RecordSummaryRenderer,
-      messages, _ => ())
+    val worker = ExportWorker(uow, clock, ids, summaries, renderer, messages, _ => ())
     private val principal = Principal(IdentityId(UUID.randomUUID()), Some(AccountId(account)), linked = true)
     private val source = MessageHandle("fake", "chat", "m1")
     private var seq = 0
@@ -332,4 +331,51 @@ class ExportChatPgSuite extends PgSuite:
     val named = words(withNames = true)
     assert(named.exists(_.contains(fixture.medicationName)) && named.exists(_.contains(instructions)), named)
     assert(!named.contains(ExportCopy.namesLeftOut))
+
+  // ---------- The drawing outside the transaction (ARCHITECTURE section 9.7, verification of 2026-11-29) ----------
+
+  /** What another session sees while the renderer draws: the transactions left open on the database, and whether the
+    * queued job's row can be locked at once.
+    */
+  private def whileDrawing(): (Int, Boolean) =
+    withConnection: conn =>
+      val st = conn.createStatement()
+      try
+        val open = st.executeQuery(
+          """SELECT count(*) FROM pg_stat_activity
+            |WHERE datname = current_database() AND pid <> pg_backend_pid() AND state LIKE 'idle in transaction%'""".stripMargin
+        )
+        open.next()
+        val transactions = open.getInt(1)
+        val free =
+          try
+            st.executeQuery("SELECT id FROM export_jobs WHERE status = 'queued' FOR UPDATE NOWAIT").next()
+          catch case e: java.sql.SQLException if e.getSQLState == "55P03" => false
+        (transactions, free)
+      finally st.close()
+
+  test("the worker draws the record summary outside every transaction: its job's row is free while it draws"):
+    val seen = java.util.concurrent.atomic.AtomicReference(Option.empty[(Int, Boolean)])
+    val rig = Rig(seeded().account, _ => { seen.set(Some(whileDrawing())); Right("%PDF".getBytes) })
+    rig.tap("export.start", rig.account, 30L)
+    rig.drain()
+    assertEquals(seen.get(), Some((0, true)), "(open transactions, the job's row free) while drawing")
+    assertEquals(rig.jobs.head.status, ExportStatus.Ready)
+    assertEquals(outboxPayloads(rig.account).size, 1, "the chat hears once that the file is ready")
+
+  test("a job that is no longer queued when its drawing ends is neither stored nor announced"):
+    val rig = Rig(
+      seeded().account,
+      _ =>
+        // A lock timeout: a worker that drew inside its transaction would hold the row, and wait for this forever.
+        withConnection: conn =>
+          conn.createStatement().execute("SET lock_timeout = '2s'")
+          conn.createStatement().executeUpdate("UPDATE export_jobs SET status = 'failed' WHERE status = 'queued'")
+        Right("%PDF".getBytes)
+    )
+    rig.tap("export.start", rig.account, 30L)
+    rig.drain()
+    assertEquals(rig.jobs.head.status, ExportStatus.Failed)
+    assertEquals(rig.jobs.head.fileName, None)
+    assertEquals(outboxPayloads(rig.account), Nil)
 end ExportChatPgSuite

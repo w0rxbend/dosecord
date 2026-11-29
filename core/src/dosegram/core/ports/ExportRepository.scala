@@ -102,6 +102,12 @@ trait ExportRepository:
   /** Takes the oldest queued job for this transaction; another transaction skips it. */
   def claimQueued(): Option[ExportJob]
 
+  /** Locks a job for this transaction while it is still queued; `false` when it is not queued any more (another worker
+    * stored it, or it was deleted or failed meanwhile). The worker stores a file it drew outside its transactions only
+    * after this.
+    */
+  def lockQueued(id: UUID): Boolean
+
   /** Stores the file of a claimed job: the job is ready until `expiresAt`. */
   def complete(id: UUID, file: ExportFile, at: Instant, expiresAt: Instant): Unit
 

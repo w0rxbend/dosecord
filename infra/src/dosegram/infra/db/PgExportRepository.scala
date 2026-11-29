@@ -102,6 +102,9 @@ final class PgExportRepository(conn: Connection, ids: IdSource, audit: AuditLog,
       Vector.empty
     ).queryOne[ExportJob]()
 
+  override def lockQueued(id: UUID): Boolean =
+    sql"SELECT id FROM export_jobs WHERE id = $id AND status = 'queued' FOR UPDATE".queryOne[UUID]().isDefined
+
   override def complete(id: UUID, file: ExportFile, at: Instant, expiresAt: Instant): Unit =
     sql"SELECT account_id FROM export_jobs WHERE id = $id AND status = 'queued'"
       .queryOne[UUID]()

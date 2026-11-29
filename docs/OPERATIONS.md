@@ -1851,4 +1851,7 @@ is named by `TELEGRAM_API_BASE_URL`, which the settings refuse while `ENVIRONMEN
 The steps of section 32 hold with `<sha>` the head of `main` at or after the commit that adds this section, and these
 differences: there is still no migration (V28 to V30 stay unused) and no new setting live needs; if the network fails
 at start, the log shows `telegram ... failed at start (...)` lines and the start goes on by itself for up to 5 minutes
-of pauses before it ends with the same exception as on 2026-11-29. Rollback is section 32's, to `580bcd2`.
+of pauses before it ends with the same exception as on 2026-11-29. The export worker now draws a record summary
+between two transactions (ARCHITECTURE section 9.7): it no longer holds a database connection and its job's row while
+the pictures are drawn, and a job deleted or ended while it was drawn is neither stored nor announced. Rollback is
+section 32's, to `580bcd2`.
