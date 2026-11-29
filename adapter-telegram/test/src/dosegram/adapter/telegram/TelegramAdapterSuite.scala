@@ -71,6 +71,47 @@ class TelegramAdapterSuite extends munit.FunSuite:
     val unauthorized = BotApiFixtures.error("unauthorized-401")
     rig.wire.replyNext("getMe", unauthorized.status, unauthorized.body)
     assert(intercept[IllegalStateException](rig.started()).getMessage.contains("TokenInvalid"))
+    assertEquals(rig.wire.calls.map(_.method), List("getMe"), "a rejected token is not asked again")
+
+  // The start incident of 2026-11-29: one getMe that timed out ended the process.
+  test("a getMe without an answer, a 5xx or a 429 at start is asked again after a growing pause, and the start goes on"):
+    val rig = TelegramRig()
+    val flood = BotApiFixtures.error("flood-429")
+    val gateway = BotApiFixtures.error("gateway-502")
+    rig.wire.replyNext("getMe", WireReply.Failed(WireFailure.Timeout))
+    rig.wire.replyNext("getMe", gateway.status, gateway.body)
+    rig.wire.replyNext("getMe", WireReply.Failed(WireFailure.Connection))
+    rig.wire.replyNext("getMe", flood.status, flood.body)
+    val before = rig.timer.now()
+    rig.started()
+    assertEquals(rig.wire.calls.map(_.method), List("getMe", "getMe", "getMe", "getMe", "getMe", "setChatMenuButton"))
+    val retryAfter = flood.body("parameters")("retry_after").num.toLong
+    // 1, 2 and 4 seconds, then the longer of 8 and the flood wait the API asked for.
+    assertEquals(Duration.between(before, rig.timer.now()), Duration.ofSeconds(1 + 2 + 4 + retryAfter.max(8)))
+    val retries = rig.logs.filter(_.startsWith("telegram getMe failed at start"))
+    assertEquals(retries.size, 4, rig.logs)
+    assertEquals(retries.head, "telegram getMe failed at start (Unavailable), attempt 1; asking again in 1 s")
+    assert(retries.forall(line => !line.contains("/") && !line.contains("telegram.org")), retries)
+
+  test("a getMe that stays unavailable ends the start once the pauses would pass the start budget"):
+    val rig = TelegramRig()
+    (1 to 100).foreach(_ => rig.wire.replyNext("getMe", WireReply.Failed(WireFailure.Timeout)))
+    val before = rig.timer.now()
+    val error = intercept[IllegalStateException](rig.started())
+    assertEquals(error.getMessage, "telegram: getMe failed at start (Unavailable)")
+    val waited = Duration.between(before, rig.timer.now())
+    assert(waited.compareTo(TelegramAdapter.StartRetry.Default.budget) <= 0, waited.toString)
+    assert(waited.compareTo(TelegramAdapter.StartRetry.Default.budget.minus(TelegramAdapter.StartRetry.Default.longest)) > 0, waited.toString)
+    assertEquals(rig.wire.calls("setChatMenuButton"), Nil)
+
+  test("the other calls of the start are asked again after a transient failure too"):
+    val rig = TelegramRig()
+    rig.wire.replyNext("setChatMenuButton", WireReply.Failed(WireFailure.Timeout))
+    rig.started()
+    assertEquals(rig.wire.calls.map(_.method), List("getMe", "setChatMenuButton", "setChatMenuButton"))
+    rig.wire.replyNext("setMyCommands", WireReply.Failed(WireFailure.Connection))
+    rig.adapter.registerCommands(List(CommandSpec("water", "Log water")))
+    assertEquals(rig.wire.calls("setMyCommands").size, dosegram.core.domain.copy.Lang.values.length + 1)
 
   test("polling deletes the webhook of a development bot only, then runs the reader"):
     val dev = TelegramRig(TelegramRig.webhook.copy(updates = UpdatesMode.Poll, developmentBot = true))

@@ -18,6 +18,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
+import scala.annotation.tailrec
 
 /** How updates reach the adapter. Long polling and a webhook exclude each other (research brief 02, section 4.1). */
 enum UpdatesMode:
@@ -62,7 +63,9 @@ final case class TelegramConfig(
     ack: AckTiming = AckTiming.Default,
     limits: FloodGate.Limits = FloodGate.Limits.Default,
     /** In webhook mode, what start-up registers with `setWebhook`; without it the webhook is left as it is. */
-    webhook: Option[WebhookRegistration] = None
+    webhook: Option[WebhookRegistration] = None,
+    /** How long the start-up asks again after a transient failure. */
+    startRetry: TelegramAdapter.StartRetry = TelegramAdapter.StartRetry.Default
 )
 
 /** What `setWebhook` registers (ARCHITECTURE section 7.9, ROADMAP G1.7): the public URL, which carries the path secret,
@@ -119,13 +122,13 @@ final class TelegramAdapter(api: BotApi, config: TelegramConfig, runtime: Telegr
   override def start(sink: InboundSink, resumeFrom: Option[String]): Unit =
     val identity = verifiedIdentity()
     botUsername.set(identity.username)
-    required(api.setChatMenuButton(None, defaultMenuButton), "setChatMenuButton")
+    required("setChatMenuButton")(api.setChatMenuButton(None, defaultMenuButton))
     this.sink.set(Some(sink))
     config.updates match
       case UpdatesMode.Webhook =>
-        config.webhook.foreach(registration => required(api.setWebhook(registration), "setWebhook"))
+        config.webhook.foreach(registration => required("setWebhook")(api.setWebhook(registration)))
       case UpdatesMode.Poll =>
-        if config.developmentBot then required(api.deleteWebhook(), "deleteWebhook")
+        if config.developmentBot then required("deleteWebhook")(api.deleteWebhook())
         val polling =
           LongPollReader(api, receive, resumeFrom.flatMap(_.toLongOption), runtime.log, runtime.sleep)
         reader.set(Some(polling))
@@ -143,15 +146,42 @@ final class TelegramAdapter(api: BotApi, config: TelegramConfig, runtime: Telegr
     config.miniAppUrl.fold(MenuButton.Commands)(url => MenuButton.WebApp(AdapterCopy.menuButton, url))
 
   private def verifiedIdentity(): BotIdentity =
-    val identity = required(api.getMe(), "getMe")
+    val identity = required("getMe")(api.getMe())
     if config.expectedBotId.exists(_ != identity.id) then
       throw IllegalStateException("telegram: the token belongs to another bot than TELEGRAM_BOT_ID names")
     identity
 
-  private def required[A](result: Either[TelegramError, A], method: String): A =
-    result match
-      case Right(value) => value
-      case Left(error)  => throw IllegalStateException(s"telegram: $method failed at start (${error.productPrefix})")
+  /** One call of the start-up. A transient failure (no answer in time, no connection, a 5xx, a 429) is asked again
+    * after a pause that doubles up to [[StartRetry.longest]], and at least as long as a 429 asks for, while the pauses
+    * stay inside [[StartRetry.budget]]; any other failure, or the last transient one, ends the start. Each retry is
+    * logged by method, error kind and pause, never with the token or the URL.
+    */
+  private def required[A](method: String)(call: => Either[TelegramError, A]): A =
+    val retry = config.startRetry
+    @tailrec def attempt(number: Int, backoff: Duration, waited: Duration): A =
+      call match
+        case Right(value) => value
+        case Left(error)  =>
+          startPause(error, backoff).filter(pause => waited.plus(pause).compareTo(retry.budget) <= 0) match
+            case None => throw IllegalStateException(s"telegram: $method failed at start (${error.productPrefix})")
+            case Some(pause) =>
+              runtime.log(
+                s"telegram $method failed at start (${error.productPrefix}), attempt $number; asking again in ${pause.toSeconds} s"
+              )
+              runtime.sleep(pause)
+              attempt(number + 1, shorter(backoff.multipliedBy(2), retry.longest), waited.plus(pause))
+    attempt(1, retry.first, Duration.ZERO)
+
+  /** The pause before a start-up call is asked again, or none when its failure is not transient. */
+  private def startPause(error: TelegramError, backoff: Duration): Option[Duration] =
+    error match
+      case TelegramError.Unavailable             => Some(backoff)
+      case TelegramError.RateLimited(retryAfter) => Some(longer(backoff, retryAfter))
+      case _                                     => None
+
+  private def longer(a: Duration, b: Duration): Duration = if a.compareTo(b) >= 0 then a else b
+
+  private def shorter(a: Duration, b: Duration): Duration = if a.compareTo(b) <= 0 then a else b
 
   // ---------- Inbound ----------
 
@@ -485,9 +515,8 @@ final class TelegramAdapter(api: BotApi, config: TelegramConfig, runtime: Telegr
         specs.map: spec =>
           BotCommand(spec.name, CommandCopy.description(spec.name, spec.description).take(MaxCommandDescriptionChars))
       val languageCode = Option.when(lang != Lang.En)(lang.code)
-      api.setMyCommands(commands, languageCode) match
-        case Right(())   => ()
-        case Left(error) => failed(error, NoChat, "registerCommands")
+      // The command list is set at start only, so a transient failure is asked again as the other start-up calls are.
+      required("setMyCommands")(api.setMyCommands(commands, languageCode))
 
   /** That the private chat id equals the user id is an assumption (ARCHITECTURE section 7.3). Nothing in the product
     * path relies on this method: a delivery address is the `chat.id` of an update the user sent.
@@ -531,6 +560,16 @@ end TelegramAdapter
 object TelegramAdapter:
 
   val Vendor = "telegram"
+
+  /** The retries of the start-up calls: the first pause, the longest, and how long the pauses may take together. */
+  final case class StartRetry(first: Duration, longest: Duration, budget: Duration)
+
+  object StartRetry:
+    /** Pauses of 1, 2, 4, 8, 16 and then 30 seconds for at most 5 minutes in all (supervisor decision, 2026-11-28,
+      * ARCHITECTURE section 7.9): the live bot has no supervisor that restarts it, and a network blip of a few minutes
+      * at start must not end it.
+      */
+    val Default: StartRetry = StartRetry(Duration.ofSeconds(1), Duration.ofSeconds(30), Duration.ofMinutes(5))
 
   /** The failure code of an update offered before the adapter started: it comes again. */
   val NotStarted = "adapter_not_started"

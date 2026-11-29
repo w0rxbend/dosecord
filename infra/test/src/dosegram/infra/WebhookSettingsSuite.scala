@@ -60,3 +60,24 @@ class WebhookSettingsSuite extends munit.FunSuite:
   test("no text form of the settings shows a webhook secret"):
     val Right(settings) = parse(webhook): @unchecked
     assert(!settings.toString.contains("CANARY"), settings.toString)
+
+  // ---------- The Bot API base URL of a start test (the start incident of 2026-11-29) ----------
+
+  private val poll = webhook - "TELEGRAM_WEBHOOK_PATH_SECRET" - "TELEGRAM_WEBHOOK_SECRET_TOKEN" +
+    ("TELEGRAM_UPDATES_MODE" -> "poll")
+
+  test("without TELEGRAM_API_BASE_URL the adapter talks to Telegram"):
+    val Right(settings) = parse(poll): @unchecked
+    assertEquals(settings.telegram.flatMap(_.apiBaseUrl), None)
+
+  test("outside production TELEGRAM_API_BASE_URL points the adapter at a local fake Bot API"):
+    val Right(settings) =
+      parse(poll ++ Map("ENVIRONMENT" -> "test", "TELEGRAM_API_BASE_URL" -> "http://127.0.0.1:41234")): @unchecked
+    assertEquals(settings.telegram.flatMap(_.apiBaseUrl), Some("http://127.0.0.1:41234"))
+
+  test("TELEGRAM_API_BASE_URL is refused in production, and must be an http or https address with a host"):
+    val Left(production) = parse(poll + ("TELEGRAM_API_BASE_URL" -> "http://127.0.0.1:41234")): @unchecked
+    assertEquals(production, List("TELEGRAM_API_BASE_URL is refused while ENVIRONMENT=production"))
+    for bad <- List("ftp://x", "http://", "127.0.0.1:41234", "http://host/path/") do
+      val Left(errors) = parse(poll ++ Map("ENVIRONMENT" -> "test", "TELEGRAM_API_BASE_URL" -> bad)): @unchecked
+      assertEquals(errors, List("TELEGRAM_API_BASE_URL must be an http or https address of a host, without a path"), bad)

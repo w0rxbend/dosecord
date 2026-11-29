@@ -1799,3 +1799,56 @@ restore of step 1 was rehearsed too. Found by this verification and open: the ex
 pictures inside its transaction, so a record summary holds a database connection and its claimed row for the seconds
 the drawing takes (ARCHITECTURE section 9.7 says outside any transaction); nothing waits on that row. Not rehearsed: a
 real client, the Telegram transport, the PDF opened in a real viewer, and the step-1 backup taken off the host.
+
+## 33. The start incident of 2026-11-29 and deploying the head over the live V27 database
+
+This section replaces section 32 as the owner's deploy. The live bot runs `580bcd2`.
+
+### 33.1 What happened
+
+On 2026-11-29 at 01:42 and 01:46 UTC the deploy of section 32 (`e4da6d8`, production assembly, long polling) logged
+`workers started: outbox vendors=telegram` and then, 12 s and 5.4 s later, ended with
+`java.lang.IllegalStateException: telegram: getMe failed at start (Unavailable)`. `580bcd2` started at 01:48 on the
+same host and network. `Unavailable` at that point means the HTTP transport got no connection within its 5-second
+connect timeout, or no answer within the 10-second call timeout (`HttpTelegramTransport`, `BotApi.CallTimeout`).
+
+### 33.2 Cause
+
+Not a change of `e4da6d8`. Between `580bcd2` and `e4da6d8` nothing touches the start-up's Bot API path: the transport,
+`BotApi`, the flood gate and `TelegramAdapter.start` are unchanged, the only adapter change is a trace hook that
+production leaves off (`AckTrace.Off`), and no dependency changed. The thread dump of the failed start shows every
+worker fork asleep or waiting, none in a Bot API call. Reproduced with both unmodified live jars (copied from
+`.live/wt-580bcd2` and `.live/wt-e4da6d8`) started as `.live/run.sh` starts them (`ENVIRONMENT=production`, resvg, the
+font pack), against a throwaway Postgres made like the live database through the chat (`LiveLikeSeed`: onboarding, a
+daily medication due 20 minutes before the start, water with the hourly plan, mood, sleep and meals, the weekly and
+monthly reports, two weeks of use) and a local stand-in for `api.telegram.org` (a CONNECT proxy that ends TLS with a
+certificate in the JVM's trust store, so the jars run unchanged and nothing reaches Telegram):
+
+| Bot API stand-in | `580bcd2` | `e4da6d8` |
+|---|---|---|
+| Answers at once | started, 3 of 3 runs (0.23 to 0.27 s after the workers) | started, 7 of 7 runs (0.23 to 0.51 s after the workers) |
+| Holds every connection without an answer, as a network blip does | `getMe failed at start (Unavailable)` 10 s after the workers | `getMe failed at start (Unavailable)` 10 s after the workers |
+
+So the start ended on the first failed `getMe` whatever the release, and the network path to Telegram failed at that
+moment: the same log shows `580bcd2`'s long poll failing with `Unavailable` on 2026-11-27 (17:34 to 17:49 and 19:58 to
+20:08 UTC), on 2026-11-28 at 01:12 and at 23:46 to 23:47 UTC. Which part of the path failed (DNS, route, Telegram) is
+not known; no live call was made to find out.
+
+### 33.3 The fix
+
+Every Bot API call of the start-up is asked again after a transient failure, with pauses of 1, 2, 4, 8, 16 and then
+30 seconds, for at most 5 minutes of pauses (ARCHITECTURE section 7.9, supervisor decision, 2026-11-28). Each retry
+logs one line such as `telegram getMe failed at start (Unavailable), attempt 1; asking again in 1 s`, without the
+token or the URL. The head's assembly, against the stand-in that holds the first two connections (the start's `getMe`
+and the due dose's send, which the dispatcher makes before the adapter has started), logged that line once and
+`adapter started: telegram` 11 s after the workers. `TelegramStartSuite` (in `./mill __.test`) starts the production
+`main` in a child JVM against a local Bot API on a database made like the live one, and fails when the adapter is not
+up within 5 s of the workers or does not come up through a 502 and a dropped connection of `getMe`. The local Bot API
+is named by `TELEGRAM_API_BASE_URL`, which the settings refuse while `ENVIRONMENT=production`; live never sets it.
+
+### 33.4 Deploy
+
+The steps of section 32 hold with `<sha>` the head of `main` at or after the commit that adds this section, and these
+differences: there is still no migration (V28 to V30 stay unused) and no new setting live needs; if the network fails
+at start, the log shows `telegram ... failed at start (...)` lines and the start goes on by itself for up to 5 minutes
+of pauses before it ends with the same exception as on 2026-11-29. Rollback is section 32's, to `580bcd2`.

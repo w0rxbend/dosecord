@@ -99,7 +99,9 @@ final case class TelegramSettings(
     botId: Long,
     updates: TelegramUpdates,
     allowedUserIds: Set[Long],
-    webhook: Option[TelegramWebhookSettings] = None
+    webhook: Option[TelegramWebhookSettings] = None,
+    // A local fake Bot API for a start test (`TELEGRAM_API_BASE_URL`); never set in production.
+    apiBaseUrl: Option[String] = None
 ):
   // The token must not show in a log line that prints the settings.
   override def toString: String = s"TelegramSettings(***, $botId, $updates, ${allowedUserIds.size} allowed)"
@@ -252,6 +254,13 @@ object Settings:
       secret = false,
       "Comma-separated Telegram user ids that may use the bot; may be empty in development only.",
       "123456789"
+    ),
+    EnvSpec(
+      "TELEGRAM_API_BASE_URL",
+      required = false,
+      secret = false,
+      "Bot API address of a local fake for a start test, http://host:port; refused while ENVIRONMENT=production.",
+      ""
     ),
     EnvSpec(
       "MINI_APP_URL",
@@ -604,12 +613,24 @@ object Settings:
     val webhook = updates match
       case Right(TelegramUpdates.Webhook) => parseWebhook(lookup).map(Some(_))
       case _                              => Right(None)
-    val problems = List(token, botId, updates, allowed).collect { case Left(problem) => problem } ++
+    val apiBaseUrl = parseApiBaseUrl(lookup("TELEGRAM_API_BASE_URL"), environment)
+    val problems = List(token, botId, updates, allowed, apiBaseUrl).collect { case Left(problem) => problem } ++
       webhook.left.toOption.toList.flatten
-    (token, botId, updates, allowed, webhook) match
-      case (Right(t), Right(id), Right(mode), Right(ids), Right(hook)) =>
-        Right(TelegramSettings(t, id, mode, ids, hook))
+    (token, botId, updates, allowed, webhook, apiBaseUrl) match
+      case (Right(t), Right(id), Right(mode), Right(ids), Right(hook), Right(base)) =>
+        Right(TelegramSettings(t, id, mode, ids, hook, base))
       case _ => Left(problems)
+
+  /** The Bot API address of a start test against a local fake (the start incident of 2026-11-29): a scheme and a host
+    * with its port, nothing after it. Production always talks to Telegram.
+    */
+  private def parseApiBaseUrl(value: Option[String], environment: Environment): Either[String, Option[String]] =
+    value match
+      case None                                             => Right(None)
+      case Some(_) if environment == Environment.Production =>
+        Left("TELEGRAM_API_BASE_URL is refused while ENVIRONMENT=production")
+      case Some(url) if url.matches("https?://[^/\\s]+") => Right(Some(url))
+      case Some(_) => Left("TELEGRAM_API_BASE_URL must be an http or https address of a host, without a path")
 
   /** The webhook of ROADMAP G1.7: an https base URL and two secrets of the characters Telegram accepts in a
     * `secret_token` (research brief 02). No message quotes a secret.

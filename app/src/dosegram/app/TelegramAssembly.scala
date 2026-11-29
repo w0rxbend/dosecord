@@ -39,7 +39,8 @@ object TelegramAssembly:
       images: StatusImages,
       inbox: InboundInbox
   )(using Ox): TelegramAdapter =
-    val transport = useCloseableInScope(HttpTelegramTransport(BotToken(telegram.token)))
+    val baseUrl = telegram.apiBaseUrl.getOrElse(HttpTelegramTransport.ProductionBaseUrl)
+    val transport = useCloseableInScope(HttpTelegramTransport(BotToken(telegram.token), baseUrl))
     adapter(settings, telegram, transport, clock)(images, Some(inbox))
 
   def adapter(settings: Settings, telegram: TelegramSettings, transport: TelegramTransport, clock: Clock)(
