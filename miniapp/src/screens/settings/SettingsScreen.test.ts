@@ -59,6 +59,21 @@ describe('Settings', () => {
     }
   });
 
+  it('sets the region of an account that has none through the settings API (ROADMAP G2.8)', async () => {
+    const harness = createHarness();
+    const user = open(SettingsScreen, harness);
+
+    const region = (await screen.findByRole('combobox', { name: 'Region' })) as HTMLSelectElement;
+    expect(region.value).toBe('');
+    expect(within(region).getByRole('option', { name: 'Not set' })).toBeTruthy();
+    await user.selectOptions(region, 'ua');
+
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect((await harness.api.settings()).region).toBe('ua');
+    expect((screen.getByRole('combobox', { name: 'Region' }) as HTMLSelectElement).value).toBe('ua');
+    expect(screen.queryByRole('option', { name: 'Not set' })).toBeNull();
+  });
+
   it('turns "Animated mood" on and off through the settings API; it is off for a new account', async () => {
     const harness = createHarness();
     const user = open(SettingsScreen, harness);

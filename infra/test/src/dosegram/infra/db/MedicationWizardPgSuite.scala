@@ -5,6 +5,7 @@ import dosegram.contracts.*
 import dosegram.core.application.Application
 import dosegram.core.application.CommandRegistry
 import dosegram.core.application.capture.CaptureParts
+import dosegram.core.domain.Region
 import dosegram.core.ports.IdSource
 import dosegram.core.ports.StatusCards
 import dosegram.core.chat.*
@@ -144,7 +145,7 @@ class MedicationWizardPgSuite extends PgSuite:
 
     def restartEngine(): WizardEngine =
       WizardEngine(
-        flows = Application.flows(clock, ScheduleLifecycle(uow, clock), codec),
+        flows = Application.flows(clock, ScheduleLifecycle(uow, clock), codec, Region.values.toSet),
         flowCommands = Map.empty,
         codec = codec,
         clock = clock,

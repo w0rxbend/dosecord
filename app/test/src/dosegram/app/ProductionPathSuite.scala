@@ -1,6 +1,7 @@
 package dosegram.app
 
 import dosegram.adapter.telegram.FakeTelegramTransport
+import dosegram.core.domain.Region
 import dosegram.contracts.CapabilityProfile
 import dosegram.contracts.DigestItem
 import dosegram.contracts.Inline
@@ -115,7 +116,8 @@ class ProductionPathSuite extends PgSuite:
       telegram = Some(telegram),
       publicBaseUrl = None,
       healthPort = freePort(),
-      environment = Environment.Development
+      environment = Environment.Development,
+      onboardingRegions = Region.values.toSet
     )
 
   private val updateIds = java.util.concurrent.atomic.AtomicLong(500)
@@ -256,13 +258,18 @@ class ProductionPathSuite extends PgSuite:
 
   // ---------- The owner's set-up, through the chat only ----------
 
-  /** `/start`, the medication consent in two stages, and the timezone: the account exists only after this. */
+  /** `/start`, the age and the region, the medication consent in two stages, names shown, and the timezone: the
+    * account exists only after this.
+    */
   protected def onboard(chat: Chat): Unit =
     val medication = ConsentPurpose.Medication
-    chat.say("/start", ConsentCopy.notice.head)
+    chat.say("/start", IdentityCopy.ageQuestion)
+    chat.tapLabel(IdentityCopy.Adult, IdentityCopy.regionQuestion)
+    chat.tapLabel(IdentityCopy.regionLabel(Region.Ua), ConsentCopy.notice.head)
     chat.tapLabel(ConsentCopy.onboardingLabel(medication), ConsentCopy.statement(medication))
     chat.tapLabel(ConsentCopy.Agree, ConsentCopy.confirmation(medication))
-    chat.tapLabel(ConsentCopy.Confirm, IdentityCopy.timezonePrompt)
+    chat.tapLabel(ConsentCopy.Confirm, IdentityCopy.discreetQuestion)
+    chat.tapLabel(IdentityCopy.ShowNames, IdentityCopy.timezonePrompt)
     chat.tap(_.endsWith("— UTC"), "UTC")
     chat.tapLabel(Labels.Yes, ConsentCopy.receipt(medication, "21 Sep 2026"))
     eventually("the account exists")(strings("SELECT 1 FROM users").size == 1)

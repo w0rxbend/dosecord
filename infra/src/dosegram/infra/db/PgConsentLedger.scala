@@ -54,10 +54,23 @@ final class PgConsentLedger(conn: Connection, ids: IdSource, audit: AuditLog, re
               WHERE NOT consent_state.granted OR consent_state.policy_version <> EXCLUDED.policy_version"""
         .execute() == 1
     if changed then
-      val shown = ShownNotice(hashOf(notice.statement), notice.locale, taps.agreedAt)
-      append(ConsentEvent(accountId, purpose, "granted", notice.policyVersion, Some(shown)), at)
+      val shown = ShownNotice(hashOf(notice.statement), notice.locale, Some(taps.agreedAt))
+      append(ConsentEvent(accountId, purpose.id, "granted", notice.policyVersion, Some(shown)), at)
       audited(AuditEventType.ConsentGranted, accountId, purpose, "grant", notice.policyVersion)
     changed
+
+  /** The attestation has no state row and no first tap: one event, with the statement's hash and locale, and its audit
+    * row naming the declared region (codes only).
+    */
+  override def attest(accountId: UUID, statement: ConsentNotice, at: Instant): Unit =
+    val shown = ShownNotice(hashOf(statement.statement), statement.locale, agreedAt = None)
+    append(ConsentEvent(accountId, AttestationKind, "attested", statement.policyVersion, Some(shown)), at)
+    val region = sql"SELECT region FROM users WHERE id = $accountId AND region IS NOT NULL".queryOne[String]()
+    audit.record(
+      AuditEvent
+        .byUser(AuditEventType.AgeAttested, accountId, "consent", None, "attest", AuditChannel.Bot)
+        .copy(reasonCode = region, policyVersion = Some(s"v${statement.policyVersion}"))
+    )
 
   override def withdraw(accountId: UUID, purpose: ConsentPurpose, at: Instant): Boolean =
     reads.forgetConsents(accountId)
@@ -66,7 +79,7 @@ final class PgConsentLedger(conn: Connection, ids: IdSource, audit: AuditLog, re
             WHERE account_id = $accountId AND purpose = ${purpose.id} AND granted
             RETURNING policy_version""".queryOne[Int]()
     version.foreach: v =>
-      append(ConsentEvent(accountId, purpose, "withdrawn", v, shown = None), at)
+      append(ConsentEvent(accountId, purpose.id, "withdrawn", v, shown = None), at)
       audited(AuditEventType.ConsentWithdrawn, accountId, purpose, "revoke", v)
     version.isDefined
 
@@ -74,24 +87,31 @@ final class PgConsentLedger(conn: Connection, ids: IdSource, audit: AuditLog, re
     sql"""SELECT purpose, updated_at, policy_version FROM consent_state
           WHERE account_id = $accountId AND granted ORDER BY updated_at, purpose""".query[GrantedConsent]()
 
-  /** What a grant adds to its event: the hash and locale of the statement, and the first of the two taps. */
-  private final case class ShownNotice(hash: Array[Byte], locale: String, agreedAt: Instant)
+  /** The ledger kind of the adult attestation, which is not a purpose (PRODUCT_SPEC R-IDC-6). */
+  private val AttestationKind = "attestation"
+
+  /** What a grant or an attestation adds to its event: the hash and locale of the statement, and for a grant the first
+    * of the two taps.
+    */
+  private final case class ShownNotice(hash: Array[Byte], locale: String, agreedAt: Option[Instant])
 
   private final case class ConsentEvent(
       accountId: UUID,
-      purpose: ConsentPurpose,
+      purpose: String,
       action: String,
       policyVersion: Int,
       shown: Option[ShownNotice]
   )
 
+  /** Every event records the region the account declared when it was written (PRODUCT_SPEC R-IDC-8); an account created
+    * before onboarding asked it has none.
+    */
   private def append(event: ConsentEvent, at: Instant): Unit =
     sql"""INSERT INTO consent_events (id, account_id, purpose, action, policy_version, notice_hash, locale, agreed_at,
-                                      channel, occurred_at)
-          VALUES (${ids.next(at)}, ${event.accountId}, ${event.purpose.id}, ${event.action}, ${event.policyVersion},
-                  ${event.shown.map(_.hash)}, ${event.shown.map(_.locale)}, ${event.shown.map(
-        _.agreedAt
-      )}, 'bot', $at)"""
+                                      channel, occurred_at, region)
+          VALUES (${ids.next(at)}, ${event.accountId}, ${event.purpose}, ${event.action}, ${event.policyVersion},
+                  ${event.shown.map(_.hash)}, ${event.shown.map(_.locale)}, ${event.shown.flatMap(_.agreedAt)}, 'bot',
+                  $at, (SELECT region FROM users WHERE id = ${event.accountId}))"""
       .execute()
     ()
 

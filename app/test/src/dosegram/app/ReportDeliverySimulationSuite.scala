@@ -1,8 +1,10 @@
 package dosegram.app
 
 import dosegram.adapter.telegram.FakeTelegramTransport
+import dosegram.core.domain.Region
 import dosegram.core.application.Application
 import dosegram.core.domain.copy.ConsentCopy
+import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.Labels
 import dosegram.core.domain.copy.PromptCopy
 import dosegram.core.domain.copy.ReportCopy
@@ -95,7 +97,8 @@ class ReportDeliverySimulationSuite extends PgSuite:
       telegram = Some(telegram),
       publicBaseUrl = None,
       healthPort = freePort(),
-      environment = Environment.Development
+      environment = Environment.Development,
+      onboardingRegions = Region.values.toSet
     )
 
   private def strings(query: String): List[String] = withConnection { conn =>
@@ -129,9 +132,12 @@ class ReportDeliverySimulationSuite extends PgSuite:
     */
   private def setUp(chat: NewUserWalk): Unit =
     chat.say("/start")
+    chat.tap(IdentityCopy.Adult)
+    chat.tap(IdentityCopy.regionLabel(Region.Eu))
     chat.tap(ConsentCopy.onboardingLabel(ConsentPurpose.Medication))
     chat.tap(ConsentCopy.Agree)
     chat.tap(ConsentCopy.Confirm)
+    chat.tap(IdentityCopy.ShowNames)
     if !chat.newestButtons.contains(Labels.Yes) then chat.tapWhere(zone.getId)(_.contains(zone.getId))
     chat.tap(Labels.Yes)
     chat.say("250 ml")

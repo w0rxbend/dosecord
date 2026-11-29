@@ -5,6 +5,7 @@ import dosegram.core.application.MedicationWizardRig.Profile
 import dosegram.core.application.capture.CaptureParts
 import dosegram.core.chat.ActionRegistry
 import dosegram.core.chat.CallbackMode
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.ConsentCopy
 import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.Labels
@@ -62,6 +63,7 @@ class SettingsChatSuite extends munit.FunSuite:
         SettingsCopy.regionSection,
         "Language: English",
         "Time zone: Europe/Kyiv, now ",
+        "Region: not set",
         SettingsCopy.daySection,
         "Wake 07:00 · Breakfast 08:00 · Lunch 13:00 · Dinner 19:00 · Bedtime 23:00",
         "Work: Mon to Fri 09:00–18:00",
@@ -81,6 +83,7 @@ class SettingsChatSuite extends munit.FunSuite:
         rig.lastChoiceMap(SettingsCopy.title).map(_.label),
         List(
           "Українська",
+          "Region",
           "Time zone",
           "Day and hours",
           "Theme: Auto",
@@ -116,6 +119,28 @@ class SettingsChatSuite extends munit.FunSuite:
       rig.tapOn(SettingsCopy.title, SettingsCopy.DiscreetButton(true))
       assert(rig.uow.accounts.settingsOf(account).exists(!_.isDiscreet))
       assertEquals(settingsAudits(rig), List(List("discreet"), List("discreet")))
+
+  test("the region of an account created before onboarding asked it is set from the card, audited by its code"):
+    withRig: rig =>
+      val account = rig.seedAccount()
+      hub(rig)
+      val picker = texts(rig.tapOn(SettingsCopy.title, SettingsCopy.RegionButton))
+      assert(picker.contains(SettingsCopy.regionAsk("not set")), picker)
+      // Every region of the list, and Back to the card.
+      List("EU or EEA", "Ukraine", "Other", Labels.Back).foreach(label => rig.controlOn("Where do you live", label))
+      val saved = texts(rig.tapOn("Where do you live", "Ukraine"))
+      assert(saved.contains(SettingsCopy.changed(SettingsCopy.regionName, "not set", "Ukraine")), saved)
+      assert(saved.contains("Region: Ukraine"), saved)
+      assertEquals(rig.uow.accounts.settingsOf(account).flatMap(_.region), Some(Region.Ua))
+      assertEquals(settingsAudits(rig), List(List("region")))
+      // Any region of the list may be set here: the region list decides who may sign up, not where an account lives.
+      rig.tapOn(SettingsCopy.title, SettingsCopy.RegionButton)
+      rig.tapOn("Where do you live", "Other")
+      assertEquals(rig.uow.accounts.settingsOf(account).flatMap(_.region), Some(Region.Other))
+      // The same choice again writes nothing.
+      rig.tapOn(SettingsCopy.title, SettingsCopy.RegionButton)
+      rig.tapOn("Where do you live", "Other")
+      assertEquals(settingsAudits(rig), List(List("region"), List("region")))
 
   test("the image theme goes from Auto to Light to Dark and back, the value the Mini App reads"):
     withRig: rig =>

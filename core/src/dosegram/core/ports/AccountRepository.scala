@@ -3,6 +3,7 @@ package dosegram.core.ports
 import dosegram.contracts.AccountId
 import dosegram.contracts.IdentityId
 import dosegram.core.domain.QuietHours
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.Lang
 
 import java.time.Instant
@@ -22,7 +23,8 @@ object ImageTheme:
 
 /** What an account set for itself besides its time zone: the locale (absent until the user chooses one), the quiet
   * hours (absent when off), discreet reminders, the image theme, "Animated mood" (VISUALS section 4.6) and "Animated
-  * recaps" (VISUALS IMG-31), each off until the user turns it on.
+  * recaps" (VISUALS IMG-31), each off until the user turns it on, and the region of residence declared at onboarding
+  * (PRODUCT_SPEC R-IDC-4), absent for an account created before onboarding asked it (ROADMAP G2.8).
   */
 final case class AccountSettings(
     locale: Option[String],
@@ -30,7 +32,8 @@ final case class AccountSettings(
     isDiscreet: Boolean,
     imageTheme: ImageTheme,
     animatedMood: Boolean = false,
-    animatedRecaps: Boolean = false
+    animatedRecaps: Boolean = false,
+    region: Option[Region] = None
 ):
   /** The language of everything sent to the account; English until it has chosen one (PRODUCT_SPEC R-LOC-1). */
   def lang: Lang = Lang.resolve(locale, None)

@@ -1,6 +1,7 @@
 package dosegram.app
 
 import dosegram.adapter.telegram.FakeTelegramTransport
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.CheckInCopy
 import dosegram.core.domain.copy.CompareCopy
 import dosegram.core.domain.copy.ConsentCopy
@@ -122,7 +123,8 @@ class NewUserWalkSuite extends PgSuite:
       telegram = Some(telegram),
       publicBaseUrl = None,
       healthPort = freePort(),
-      environment = Environment.Development
+      environment = Environment.Development,
+      onboardingRegions = Region.values.toSet
     )
 
   /** Draws every card: the bytes do not matter here, the caption (its text equivalent) does. Every scene drawn is kept,
@@ -213,6 +215,39 @@ class NewUserWalkSuite extends PgSuite:
     assertEquals(strings("SELECT status FROM outbox_messages WHERE status IN ('dead', 'failed_permanent')"), Nil)
     assertEquals(strings("SELECT status FROM inbound_inbox WHERE status = 'quarantined'"), Nil)
     assert(!lines.exists(_.contains("(no caption)")), "an image without its text equivalent")
+
+  /** The region each walk declares at onboarding: Ukraine in Ukrainian, the EU or EEA in English. */
+  private def regionOf(lang: Lang): Region = if lang == Lang.Uk then Region.Ua else Region.Eu
+
+  /** ROADMAP G2.8 on the production path: the age, the region and the discreet choice cost three taps, and "Account
+    * ready" is reached in at most nine (BOT_UX section 5.8), with every choice recorded: the attestation and the consent
+    * in the ledger with the region, the region and the names choice as the account's settings, audited by codes.
+    */
+  private def assertOnboarding(lang: Lang, lines: List[String]): Unit =
+    def l(text: => String): String = Lang.within(lang)(text)
+    val from = lines.indexWhere(_.endsWith("you: /start"))
+    val ready = lines.indexWhere(_.contains(l(IdentityCopy.accountReadyMedication)))
+    assert(from >= 0 && ready > from, s"/start (line $from) before the closing message (line $ready)")
+    val taps = lines.slice(from, ready).count(_.contains(" you tap: ["))
+    assert(taps <= 9, s"$taps taps from /start to Account ready")
+    assert(lines.slice(from, ready).exists(_.contains(l(IdentityCopy.ageQuestion))), "the age question")
+    assert(lines.slice(from, ready).exists(_.contains(l(IdentityCopy.discreetQuestion))), "the discreet choice")
+    val region = regionOf(lang).code
+    assertEquals(
+      strings("SELECT purpose || ':' || action || ':' || coalesce(region, '-') FROM consent_events ORDER BY occurred_at, purpose")
+        .take(2),
+      List(s"attestation:attested:$region", s"medication:granted:$region")
+    )
+    assertEquals(strings("SELECT region || ':' || discreet_default::text FROM users"), List(s"$region:false"))
+    assertEquals(strings("SELECT reason_code FROM audit_log WHERE event_type = 'age.attested'"), List(region))
+    assertEquals(
+      strings("SELECT array_to_string(changed_fields, ',') FROM audit_log WHERE event_type = 'record.updated' ORDER BY occurred_at")
+        .headOption,
+      Some("locale,discreet,region"),
+      "the settings onboarding set, audited by their codes"
+    )
+    val regionLine = l(SettingsCopy.line(SettingsCopy.regionName, IdentityCopy.regionLabel(regionOf(lang))))
+    assert(lines.exists(_.contains(regionLine)), s"the settings card shows '$regionLine'")
 
   /** The fixes of the review, as the production path shows them (docs/verification/new-user-review-2026-11-27.md). */
   private def assertReviewed(lang: Lang, lines: List[String], labels: Set[String]): Unit =
@@ -440,6 +475,10 @@ class NewUserWalkSuite extends PgSuite:
       val (en, uk) = (Lang.within(Lang.En)(label), Lang.within(Lang.Uk)(label))
       Option.when(en != uk)(en)
     List(
+      english(IdentityCopy.Adult),
+      english(IdentityCopy.regionLabel(Region.Ua)),
+      english(IdentityCopy.ShowNames),
+      english(SettingsCopy.RegionButton),
       english(ConsentCopy.onboardingLabel(ConsentPurpose.Medication)),
       english(ConsentCopy.Agree),
       english(ConsentCopy.Confirm),
@@ -469,11 +508,14 @@ class NewUserWalkSuite extends PgSuite:
     def tap(label: => String): Unit =
       val (own, english) = (l(label), Lang.within(Lang.En)(label))
       chat.tapWhere(own)(shown => shown == own || shown == english)
-    chat.note("Onboarding: /start, the medication consent in two taps, the time zone")
+    chat.note("Onboarding: /start, the age, the region, the medication consent in two taps, names, the time zone")
     chat.say("/start")
+    tap(IdentityCopy.Adult)
+    tap(IdentityCopy.regionLabel(regionOf(lang)))
     tap(ConsentCopy.onboardingLabel(ConsentPurpose.Medication))
     tap(ConsentCopy.Agree)
     tap(ConsentCopy.Confirm)
+    tap(IdentityCopy.ShowNames)
     // Finding 16: a zone suggested by the language goes straight to the live echo; otherwise the picker comes first.
     if !chat.newestButtons.contains(l(Labels.Yes)) then chat.tapWhere(zone.getId)(_.contains(zone.getId))
     tap(Labels.Yes)
@@ -580,6 +622,7 @@ class NewUserWalkSuite extends PgSuite:
     val zone = ZoneId.of("Europe/Kyiv")
     val Walked(lines, shown, drawn) = walk(ukrainian, zone, "08:00")(firstDay(Lang.Uk, zone))
     assertClean(lines)
+    assertOnboarding(Lang.Uk, lines)
     assertReviewed(Lang.Uk, lines, shown)
     assertAnalytics(Lang.Uk, lines, drawn)
     assertMoodHistory(Lang.Uk, lines, drawn)
@@ -603,6 +646,7 @@ class NewUserWalkSuite extends PgSuite:
     val zone = ZoneId.of("Europe/London")
     val Walked(lines, shown, drawn) = walk(english, zone, "08:00")(firstDay(Lang.En, zone))
     assertClean(lines)
+    assertOnboarding(Lang.En, lines)
     assertReviewed(Lang.En, lines, shown)
     assertAnalytics(Lang.En, lines, drawn)
     assertMoodHistory(Lang.En, lines, drawn)
@@ -626,9 +670,12 @@ class NewUserWalkSuite extends PgSuite:
     def at(date: LocalDate, local: String) = NewUserWalk.at(date, local, zone)
     chat.note("Onboarding, water, the images consent, the monthly report and Animated recaps, all through the chat")
     chat.say("/start")
+    chat.tap(IdentityCopy.Adult)
+    chat.tap(IdentityCopy.regionLabel(Region.Eu))
     chat.tap(ConsentCopy.onboardingLabel(ConsentPurpose.Medication))
     chat.tap(ConsentCopy.Agree)
     chat.tap(ConsentCopy.Confirm)
+    chat.tap(IdentityCopy.ShowNames)
     if !chat.newestButtons.contains(Labels.Yes) then chat.tapWhere(zone.getId)(_.contains(zone.getId))
     chat.tap(Labels.Yes)
     chat.say("250 ml")

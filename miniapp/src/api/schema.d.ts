@@ -2281,6 +2281,11 @@ export interface components {
         RefillInput: {
             quantity: string;
         };
+        /** RegionChoice */
+        RegionChoice: {
+            code: string;
+            label: string;
+        };
         /** ReminderKindView */
         ReminderKindView: {
             kind: string;
@@ -2571,6 +2576,7 @@ export interface components {
             countsInReports?: boolean;
             whatsNew?: boolean;
             animatedRecaps?: boolean;
+            region?: string;
         };
         /** SettingsView */
         SettingsView: {
@@ -2585,6 +2591,8 @@ export interface components {
             /** Format: int64 */
             version: number;
             animatedMoodOffered: boolean;
+            region?: string;
+            regions?: components["schemas"]["RegionChoice"][];
         };
         /** SleepCheckinInput */
         SleepCheckinInput: {

@@ -531,7 +531,8 @@ final class WizardEngine(
         val data = dataOf(session)
         cleanup(session, tx)
         flow.onComplete(data, FlowContext(event, principal, tx))
-      case StepTransition.Abort => abort(session, source, tx)
+      case StepTransition.Abort     => abort(session, source, tx)
+      case StepTransition.End(text) => end(session, source, tx, text, "ended")
 
   /** The one write path for a step change: render the prompt (minting fresh slots at the new `step_seq`), then persist
     * step/data/`last_prompt`/expiry in the versioned save — persist-then-send, because the mediator delivers the reply
@@ -587,12 +588,22 @@ final class WizardEngine(
     )
 
   private def abort(session: ConversationSession, source: Option[MessageHandle], tx: Tx): Reply =
+    end(session, source, tx, WizardCopy.setupCancelled, "cancelled")
+
+  /** Closes the session and puts `text` in place of the card. */
+  private def end(
+      session: ConversationSession,
+      source: Option[MessageHandle],
+      tx: Tx,
+      text: String,
+      outcome: String
+  ): Reply =
     cleanup(session, tx)
     Reply(replace =
       Some(
         OutboundMessage(
-          body = List(paragraph(WizardCopy.setupCancelled)),
-          dedupeKey = s"wizard:${session.id}:${session.stepSeq}:cancelled",
+          body = List(paragraph(text)),
+          dedupeKey = s"wizard:${session.id}:${session.stepSeq}:$outcome",
           correlationId = s"wizard:${session.id}",
           replaces = source
         )

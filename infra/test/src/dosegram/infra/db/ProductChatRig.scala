@@ -4,6 +4,7 @@ import dosegram.contracts.*
 import dosegram.core.application.Application
 import dosegram.core.application.CommandRegistry
 import dosegram.core.application.capture.CaptureParts
+import dosegram.core.domain.Region
 import dosegram.core.chat.CallbackCodec
 import dosegram.core.chat.CallbackKey
 import dosegram.core.chat.CallbackKeys
@@ -38,7 +39,9 @@ final class ProductChatRig(dataSource: DataSource, val clock: MutableClock, purg
   val chat: ChatRef = ChatRef("fake", s"dm:$user")
   private val adapters: Map[String, ChatAdapter] = Map("fake" -> adapter)
   private val parts =
-    CaptureParts.over(uow, clock, IdSource.uuidV7(SecureRandom()), StatusCards.textOnly).copy(purgeList = purgeList)
+    CaptureParts
+      .over(uow, clock, IdSource.uuidV7(SecureRandom()), StatusCards.textOnly)
+      .copy(purgeList = purgeList, regions = Region.values.toSet)
   private val mediator =
     ChatMediator(
       uow,
@@ -104,9 +107,12 @@ final class ProductChatRig(dataSource: DataSource, val clock: MutableClock, purg
   /** Onboarding as BOT_UX section 21.1 runs it, with water as the first domain and Kyiv as the zone. */
   def onboard(): UUID =
     line("/start")
-    tap("Welcome to Dosegram", "Water")
+    tap("Dosegram is for adults", "I am 18 or older")
+    tap("Where do you live", "Ukraine")
+    tap("Before you choose", "Water")
     tap("I agree that", "I agree")
     tap("Please confirm", "Confirm")
+    tap("Should reminders", "Show names")
     tap("Pick your timezone", "Europe/Kyiv")
     tap("Correct?", "Yes")
     accountId.getOrElse(throw IllegalStateException("onboarding created no account"))

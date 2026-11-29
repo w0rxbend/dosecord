@@ -1,5 +1,6 @@
 package dosegram.core.domain.copy
 
+import dosegram.core.domain.Region
 import dosegram.core.domain.reminders.Anchor
 import dosegram.core.domain.reminders.PromptKind
 import dosegram.core.ports.ImageTheme
@@ -26,6 +27,7 @@ object SettingsCopy:
 
   def languageName: String = tr("Language", "Мова")
   def zoneName: String = tr("Time zone", "Часовий пояс")
+  def regionName: String = tr("Region", "Регіон")
   def themeName: String = tr("Image theme", "Тема зображень")
   def discreetName: String = tr("Discreet reminders", "Стримані нагадування")
   def animatedName: String = tr("Animated mood", "Анімований настрій")
@@ -107,6 +109,15 @@ object SettingsCopy:
     s"${line(quietName, current)}. Виберіть нові тихі години або напишіть /reminders quiet 22:00-07:00."
   )
 
+  /** The region declared at onboarding (ROADMAP G2.8), or "not set" for an account created before it was asked. */
+  def regionValue(region: Option[Region]): String =
+    region.fold(tr("not set", "не вказано"))(IdentityCopy.regionLabel)
+
+  def regionAsk(current: String): String = tr(
+    s"${line(regionName, current)}. Where do you live? Pick one to change it.",
+    s"${line(regionName, current)}. Де ви живете? Виберіть, щоб змінити."
+  )
+
   /** The morning summary's time, or "off", as its line and its button show it. */
   def summaryValue(at: Option[LocalTime]): String = at.fold(off)(PromptCopy.clock)
 
@@ -121,6 +132,7 @@ object SettingsCopy:
   def SummaryButton(at: Option[LocalTime]): String =
     tr(s"Morning summary: ${summaryValue(at)}", s"Підсумок: ${summaryValue(at)}")
   def ZoneButton: String = tr("Time zone", "Часовий пояс")
+  def RegionButton: String = tr("Region", "Регіон")
   def DayButton: String = tr("Day and hours", "День і години")
   def ThemeButton(theme: ImageTheme): String = tr(s"Theme: ${themeValue(theme)}", s"Тема: ${themeValue(theme)}")
   def DiscreetButton(isOn: Boolean): String = tr(s"Discreet: ${state(isOn)}", s"Стримано: ${state(isOn)}")
@@ -136,7 +148,7 @@ object SettingsCopy:
 
   /** Every button label of the hub, for the test of BUX-KB-01. */
   def buttons: List[String] =
-    List(ZoneButton, DayButton, RemindersButton, PrivacyButton, WorkButton, QuietButton) ++
+    List(ZoneButton, RegionButton, DayButton, RemindersButton, PrivacyButton, WorkButton, QuietButton) ++
       ImageTheme.values.toList.map(ThemeButton) ++
       List(true, false).flatMap(isOn => List(DiscreetButton(isOn), AnimatedButton(isOn), CountsButton(isOn))) ++
       List(true, false).map(NotesButton) ++
@@ -154,6 +166,8 @@ object SettingsCopy:
       CopyEntry("settings.section.reports", reportsSection),
       CopyEntry("settings.language", line(languageName, LanguageCopy.name(Lang.En))),
       CopyEntry("settings.zone", line(zoneName, zoneValue("Europe/Kyiv", "21:14"))),
+      CopyEntry("settings.region", line(regionName, regionValue(None))),
+      CopyEntry("settings.region_ask", regionAsk(regionValue(Some(Region.Ua)))),
       CopyEntry("settings.theme", line(themeName, themeValue(ImageTheme.Auto))),
       CopyEntry("settings.discreet", line(discreetName, state(true))),
       CopyEntry("settings.animated", line(animatedName, animatedValue(isOn = true, isDiscreet = true))),

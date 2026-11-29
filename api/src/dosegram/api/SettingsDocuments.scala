@@ -17,13 +17,18 @@ object ImageThemeChoice:
 
 final case class LanguageChoice(code: String, label: String) derives ReadWriter, Schema
 
+/** One region of the onboarding list (PRODUCT_SPEC R-IDC-4), named in the reader's language. */
+final case class RegionChoice(code: String, label: String) derives ReadWriter, Schema
+
 /** `languages` are the shipped locales; `imageTheme` is the theme of the images the bot sends, not of the app (MINI_APP
   * MA-THEME-2); `animatedMood` is "Animated mood": the answer to a mood check-in in the chat moves (VISUALS section
   * 4.6). It has no effect while discreet mode is on. `countsInReports` is "Counts in reports" (PRODUCT_SPEC R-GAM-5)
   * and `whatsNew` "Notes after updates" (BOT_UX section 6.5): the same stored values as the switches of the chat's
   * `/settings` (BOT_UX section 17). `animatedMoodOffered` says the mood consent is given: without it the switch is not
   * shown and cannot be turned on (BOT_UX BUX-SET-09). `animatedRecaps` is "Animated recaps": the monthly report ends
-  * with the month in motion (VISUALS IMG-31); in discreet mode it draws no value.
+  * with the month in motion (VISUALS IMG-31); in discreet mode it draws no value. `region` is the region of residence
+  * declared at onboarding, absent for an account created before onboarding asked it, and `regions` the codes it may be
+  * set to (ROADMAP G2.8).
   */
 final case class SettingsView(
     language: String,
@@ -35,13 +40,15 @@ final case class SettingsView(
     whatsNew: Boolean,
     animatedRecaps: Boolean,
     version: Long,
-    animatedMoodOffered: Boolean = false
+    animatedMoodOffered: Boolean = false,
+    region: Option[String] = None,
+    regions: List[RegionChoice] = Nil
 ) derives ReadWriter,
       Schema
 
-/** The editable set; every member is sent, except `animatedMood`, `countsInReports`, `whatsNew` and `animatedRecaps`,
-  * which a client written before them may leave out to keep the stored choice. A new time zone moves the schedules that
-  * follow the account.
+/** The editable set; every member is sent, except `animatedMood`, `countsInReports`, `whatsNew`, `animatedRecaps` and
+  * `region`, which a client written before them may leave out to keep the stored choice. A new time zone moves the
+  * schedules that follow the account.
   */
 final case class SettingsInput(
     language: String,
@@ -50,7 +57,8 @@ final case class SettingsInput(
     animatedMood: Option[Boolean] = None,
     countsInReports: Option[Boolean] = None,
     whatsNew: Option[Boolean] = None,
-    animatedRecaps: Option[Boolean] = None
+    animatedRecaps: Option[Boolean] = None,
+    region: Option[String] = None
 ) derives ReadWriter,
       Schema
 

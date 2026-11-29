@@ -5,7 +5,9 @@ import dosegram.contracts.*
 import dosegram.core.application.CommandRegistry
 import dosegram.core.application.FirstFlows
 import dosegram.core.chat.*
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.IdentityCopy
+import dosegram.core.ports.AuditLog
 import dosegram.core.ports.Clock
 import dosegram.core.ports.InboundEventRepository
 import dosegram.core.ports.NewInboundEvent
@@ -40,7 +42,7 @@ class FirstFlowsPgSuite extends PgSuite:
       val st = conn.createStatement()
       try
         st.execute(
-          "TRUNCATE inbound_events, domain_events, auth_audit_log, rendered_messages, outbox_messages, " +
+          "TRUNCATE inbound_events, domain_events, auth_audit_log, audit_log, rendered_messages, outbox_messages, " +
             "conversation_sessions, form_runs, callback_slots, delivery_channels, " +
             "platform_identities, users CASCADE"
         )
@@ -79,6 +81,8 @@ class FirstFlowsPgSuite extends PgSuite:
         val inbound = tx.inboundEvents
         val fenced = new Tx:
           export tx.{inboundEvents as _, *}
+          // `export` skips the members `Tx` already defines; the audit log is one of them.
+          override def auditLog: AuditLog = tx.auditLog
           override val inboundEvents: InboundEventRepository = new InboundEventRepository:
             export inbound.complete
             override def insert(event: NewInboundEvent): Boolean =
@@ -112,7 +116,7 @@ class FirstFlowsPgSuite extends PgSuite:
       barrier.uow,
       adapters,
       codec,
-      FirstFlows.handler(uow, adapters, codec, FixedClock(t0)),
+      FirstFlows.handler(uow, adapters, codec, FixedClock(t0), Set(Region.Eu, Region.Ua)),
       FixedClock(t0),
       commands = CommandRegistry.byName
     )
@@ -164,12 +168,19 @@ class FirstFlowsPgSuite extends PgSuite:
     ox.supervised:
       val rig = Rig()
 
-      val notice = rig.line("/start")
-      assert(notice.exists(_.contains("health data")), s"the notice is the first card: $notice")
+      val age = rig.line("/start")
+      assert(age.exists(_.contains(IdentityCopy.ageQuestion)), s"the age question is the first card: $age")
+      rig.line("1") // I am 18 or older
+      val notice = rig.line("2") // Ukraine
+      assert(notice.exists(_.contains("health data")), s"the notice follows the region: $notice")
       rig.line("1") // Medication
       rig.line("1") // I agree
       assertEquals(countSql("SELECT count(*) FROM users"), 0L, "no account before the confirming tap")
-      val picker = rig.line("1") // Confirm
+      val discreet = rig.line("1") // Confirm
+      assert(discreet.exists(_.contains(IdentityCopy.discreetQuestion)), s"the discreet choice: $discreet")
+      assertEquals(countSql("SELECT count(*) FROM users"), 0L, "no account before the time zone")
+      assertEquals(countSql("SELECT count(*) FROM consent_events"), 0L, "no ledger row before the account")
+      val picker = rig.line("2") // Hide names
       assert(picker.exists(_.contains("Pick your timezone:")), s"picker shown: $picker")
       assert(picker.exists(_.contains("Europe/Kyiv")), "the picker lists zones grouped by current offset")
 
@@ -194,9 +205,23 @@ class FirstFlowsPgSuite extends PgSuite:
       // the user chose, both taps and the locale of the statement.
       withConnection { conn =>
         given Connection = conn
-        val ledger = sql"""SELECT purpose || '|' || action || '|' || locale || '|' || (agreed_at <= occurred_at)::text
-                           FROM consent_events""".query[String]()
-        assertEquals(ledger, List("medication|granted|en|true"))
+        val ledger = sql"""SELECT concat_ws('|', purpose, action, locale, region, (agreed_at <= occurred_at)::text,
+                             (notice_hash IS NOT NULL)::text)
+                           FROM consent_events ORDER BY purpose""".query[String]()
+        // ROADMAP G2.8: the attestation is a ledger event of its own (no first tap), and every event records the
+        // region the person declared (PRODUCT_SPEC R-IDC-8).
+        assertEquals(ledger, List("attestation|attested|en|ua|true", "medication|granted|en|ua|true|true"))
+        assertEquals(
+          sql"SELECT concat_ws('|', region, discreet_default::text, locale) FROM users".query[String](),
+          List("ua|true|en"),
+          "the region and the discreet choice are the account's settings"
+        )
+        // Audited by codes only: the attestation with the region code, the settings with their field names.
+        assertEquals(
+          sql"""SELECT concat_ws('|', event_type, action, coalesce(reason_code, '-'), array_to_string(changed_fields, ','))
+                FROM audit_log ORDER BY event_type""".query[String](),
+          List("age.attested|attest|ua|", "consent.granted|grant|medication|", "record.updated|update|-|locale,discreet,region")
+        )
         assertEquals(sql"SELECT purpose FROM consent_state WHERE granted".query[String](), List("medication"))
       }
 
@@ -248,19 +273,37 @@ class FirstFlowsPgSuite extends PgSuite:
         events.foreach((_, _, account) => assertEquals(account, user.id, "account_id = principal"))
         // The stored reply of the confirming event carries the created account id too (C2).
         val confirmAccount =
-          sql"SELECT account_id FROM inbound_events WHERE vendor_event_id = 'fake:msg:pg:8'".queryOne[UUID]()
+          sql"SELECT account_id FROM inbound_events WHERE vendor_event_id = 'fake:msg:pg:11'".queryOne[UUID]()
         assertEquals(confirmAccount, Some(user.id), "the confirm event's stored reply carries the new account")
       }
 
   private given RowMapper[(String, String, UUID)] = rs =>
     (rs.getString("type"), rs.getString("source"), rs.uuid("account_id"))
 
+  // ROADMAP G2.8 (AC-IDC-15, BUX-ONB-04): "I am under 18" and a region the region list does not enable end the flow
+  // and leave no account, no ledger or audit row and no set-up session.
+  test("under 18, or a region that is not enabled, ends onboarding and stores nothing"):
+    ox.supervised:
+      val rig = Rig()
+      def nothingStored(): Unit =
+        List("users", "consent_events", "consent_state", "audit_log", "conversation_sessions").foreach: table =>
+          assertEquals(countSql(s"SELECT count(*) FROM $table"), 0L, s"no row in $table")
+      rig.line("/start")
+      val minor = rig.line("2") // I am under 18
+      assert(minor.exists(_.contains(IdentityCopy.under18)), s"the end of the flow: $minor")
+      nothingStored()
+      rig.line("/start")
+      rig.line("1") // I am 18 or older
+      val closed = rig.line("3") // Other: not in the region list
+      assert(closed.exists(_.contains(IdentityCopy.regionClosed)), s"the end of the flow: $closed")
+      nothingStored()
+
   // Acceptance 4: a second create from an already-linked identity replies with the catalogue error and writes no row.
   test("a second create is refused with the catalogue error and writes nothing"):
     ox.supervised:
       val rig = Rig()
       rig.line("/start")
-      (1 to 3).foreach(_ => rig.line("1")) // Medication, I agree, Confirm
+      (1 to 6).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Confirm, Show names
       rig.line("13")
       rig.line("1")
       assertEquals(countSql("SELECT count(*) FROM users"), 1L)
@@ -280,7 +323,7 @@ class FirstFlowsPgSuite extends PgSuite:
     ox.supervised:
       val rig = Rig()
       rig.line("/start")
-      (1 to 3).foreach(_ => rig.line("1")) // Medication, I agree, Confirm
+      (1 to 6).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Confirm, Show names
       rig.line("13")
       rig.line("1")
       val help = rig.line("/help")

@@ -1,5 +1,6 @@
 package dosegram.core.domain.copy
 
+import dosegram.core.domain.Region
 import dosegram.core.domain.input.InputText
 
 /** Identity and onboarding copy (ROADMAP M0.12d, M1.4a catalogue). Account creation opens with the notice and the
@@ -60,6 +61,68 @@ object IdentityCopy:
     "Готово — ваш акаунт створено. Додати перші ліки зараз?"
   )
 
+  // ---------- the steps before the notice and after the consent (ROADMAP G2.8; BOT_UX section 5.3) ----------
+
+  /** `onb.welcome`: the service and the best-effort statement, first in onboarding (PRODUCT_SPEC R-IDC-4). */
+  def welcome: String = tr(
+    "Welcome to Dosegram: a private record of your own medications, water, mood, sleep and meals, kept in this chat. " +
+      "Reminders are best effort, and Dosegram gives no medical advice.",
+    "Вітаємо в Dosegram — це приватний запис ваших ліків, води, настрою, сну й їжі в цьому чаті. " +
+      "Нагадування надсилаються без гарантії, і Dosegram не дає медичних порад."
+  )
+
+  /** `onb.age` (BOT_UX step A): no date of birth is asked. */
+  def ageQuestion: String =
+    tr("Dosegram is for adults. Are you 18 or older?", "Dosegram — для дорослих. Вам є 18 років?")
+
+  def Adult: String = tr("I am 18 or older", "Мені є 18 років")
+  def Minor: String = tr("I am under 18", "Мені менше 18")
+
+  /** The statement the attestation records the hash of: the question and the answer, as the card showed them. */
+  def ageStatement: String = s"$ageQuestion $Adult"
+
+  def ageHint: String = tr("Tap one of the two buttons.", "Натисніть одну з двох кнопок.")
+
+  /** `onb.under18` (BUX-ONB-04): the flow ends and the set-up session is deleted at once. */
+  def under18: String = tr(
+    "Dosegram is for adults only, so set-up ends here. Nothing was stored.",
+    "Dosegram лише для дорослих, тож налаштування завершено. Нічого не збережено."
+  )
+
+  /** `onb.region` (BOT_UX step G): the region of residence from a short list. */
+  def regionQuestion: String = tr("Where do you live?", "Де ви живете?")
+
+  def regionLabel(region: Region): String = region match
+    case Region.Eu    => tr("EU or EEA", "ЄС або ЄЕЗ")
+    case Region.Ua    => tr("Ukraine", "Україна")
+    case Region.Other => tr("Other", "Інша країна")
+
+  def regionHint: String = tr("Choose where you live.", "Виберіть, де ви живете.")
+
+  /** `onb.region.closed` (PRODUCT_SPEC R-IDC-4, AC-IDC-15): a region that is not enabled ends the flow. */
+  def regionClosed: String = tr(
+    "Dosegram is not available in your region yet, so set-up ends here. Nothing was stored.",
+    "Dosegram поки що недоступний у вашому регіоні, тож налаштування завершено. Нічого не збережено."
+  )
+
+  /** `onb.discreet` (BOT_UX step D, BUX-DISC-01): a forced choice between two equal buttons. */
+  def discreetQuestion: String = tr(
+    "Should reminders and images show your medication names? With names hidden, a reminder reads " +
+      "\"Time for your 09:00 dose.\" You can change this later in /settings.",
+    "Показувати назви ліків у нагадуваннях і зображеннях? Якщо назви приховано, нагадування виглядає так: " +
+      "«Нагадування про дозу на 09:00.» Це можна змінити пізніше в /settings."
+  )
+
+  def ShowNames: String = tr("Show names", "Показувати назви")
+  def HideNames: String = tr("Hide names", "Приховати назви")
+
+  def discreetHint: String =
+    tr("Tap Show names or Hide names.", "Натисніть «Показувати назви» або «Приховати назви».")
+
+  /** The buttons of the onboarding steps, for the label-length check (BOT_UX BUX-KB-01). */
+  def onboardingButtons: List[String] =
+    List(Adult, Minor, ShowNames, HideNames) ++ Region.values.toList.map(regionLabel)
+
   /** Unlinked principals reach only identity flows and help (DESIGN.md section 6). */
   def createFirst = tr("Create your account first with /start.", "Спершу створіть акаунт командою /start.")
 
@@ -74,6 +137,19 @@ object IdentityCopy:
     CopyEntry("identity.already_linked", alreadyLinked),
     CopyEntry("identity.account_ready_medication", accountReadyMedication),
     CopyEntry("identity.account_created", accountCreated),
-    CopyEntry("identity.create_first", createFirst)
-  )
+    CopyEntry("identity.create_first", createFirst),
+    CopyEntry("onb.welcome", welcome),
+    CopyEntry("onb.age", ageQuestion),
+    CopyEntry("onb.age.adult", Adult),
+    CopyEntry("onb.age.minor", Minor),
+    CopyEntry("onb.age.hint", ageHint),
+    CopyEntry("onb.under18", under18),
+    CopyEntry("onb.region", regionQuestion),
+    CopyEntry("onb.region.hint", regionHint),
+    CopyEntry("onb.region.closed", regionClosed),
+    CopyEntry("onb.discreet", discreetQuestion),
+    CopyEntry("onb.discreet.show", ShowNames),
+    CopyEntry("onb.discreet.hide", HideNames),
+    CopyEntry("onb.discreet.hint", discreetHint)
+  ) ++ Region.values.toList.map(region => CopyEntry(s"onb.region.${region.code}", regionLabel(region)))
 end IdentityCopy

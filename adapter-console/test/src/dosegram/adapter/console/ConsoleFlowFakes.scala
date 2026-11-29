@@ -563,6 +563,7 @@ private object ConsoleFlowFakes:
         val changed = !state.get((accountId, purpose)).exists(_.policyVersion == notice.policyVersion)
         if changed then state((accountId, purpose)) = GrantedConsent(purpose, taps.confirmedAt, notice.policyVersion)
         changed
+    override def attest(accountId: UUID, statement: ConsentNotice, at: Instant): Unit = ()
     override def withdraw(accountId: UUID, purpose: ConsentPurpose, at: Instant): Boolean =
       this.synchronized(state.remove((accountId, purpose)).isDefined)
     override def granted(accountId: UUID): List[GrantedConsent] =
@@ -609,6 +610,8 @@ private object ConsoleFlowFakes:
       override def channels: DeliveryChannelRepository = InMemoryUnitOfWork.this.channels
       override def heartbeat: WorkerHeartbeatRepository = InMemoryUnitOfWork.this.heartbeat
       override def consents: ConsentLedger = InMemoryUnitOfWork.this.consents
+      // Account creation audits the settings onboarding set (ROADMAP G2.8); the console suites read no audit row.
+      override def auditLog: AuditLog = _ => ()
       // ROADMAP G2.1: a call on a group this double does not implement names the group.
       override def tracking: TrackingRepositories =
         throw UnsupportedOperationException("this double has no repository group 'tracking'")
@@ -627,6 +630,8 @@ private object ConsoleFlowFakes:
         val inbound = tx.inboundEvents
         val fenced = new Tx:
           export tx.{inboundEvents as _, *}
+          // An export skips a member the trait already defines, so the audit log is forwarded by hand.
+          override def auditLog: AuditLog = tx.auditLog
           override val inboundEvents: InboundEventRepository = new InboundEventRepository:
             export inbound.complete
             override def insert(event: NewInboundEvent): Boolean =

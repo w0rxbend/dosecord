@@ -7,6 +7,7 @@
   import Screen from '../../ui/Screen.svelte';
   import LinkRow from '../../ui/LinkRow.svelte';
   import DeviceSettings from './DeviceSettings.svelte';
+  import SelectSection from './SelectSection.svelte';
 
   interface Loaded {
     readonly account: AccountSettings;
@@ -72,15 +73,8 @@
   {#if failure}<p class="section error" role="alert">{failure}</p>{/if}
   <AsyncView resource={loaded} loadingLabel={en.settings.loading} skeletonRows={5}>
     {#snippet children(data)}
-      <section class="section" aria-labelledby="set-language">
-        <h2 class="section-title" id="set-language">{en.settings.language}</h2>
-        <div class="section-body pad">
-          <label class="visually-hidden" for="set-language-choice">{en.settings.language}</label>
-          <select id="set-language-choice" class="input" value={data.account.language} onchange={(event) => saveAccount({ language: event.currentTarget.value })}>
-            {#each data.account.languages as choice (choice.value)}<option value={choice.value}>{choice.label}</option>{/each}
-          </select>
-        </div>
-      </section>
+      <SelectSection id="set-language" title={en.settings.language} value={data.account.language} choices={data.account.languages} onchange={(language) => saveAccount({ language })} />
+      <SelectSection id="set-region" title={en.settings.region} value={data.account.region} choices={data.account.regions} placeholder={en.settings.regionNotSet} onchange={(region) => saveAccount({ region })} />
 
       <div class="section section-body">
         <LinkRow path="/settings/tz" label={en.settings.timeZone} value={data.account.timeZone} />

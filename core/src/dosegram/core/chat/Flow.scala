@@ -42,6 +42,11 @@ enum StepTransition:
     */
   case Abort
 
+  /** The flow ends here with `text` in place of the card, and the session is deleted at once, so nothing it held stays
+    * (BOT_UX BUX-ONB-04: "I am under 18", or a region that is not served). Like [[Abort]], it writes no row.
+    */
+  case End(text: String)
+
 /** What kind of input a step takes. The engine renders the prompt controls from this and routes inputs accordingly. */
 enum StepKind:
   /** Tappable options as (payload key, label), computed from the accumulated data at render time so steps like the

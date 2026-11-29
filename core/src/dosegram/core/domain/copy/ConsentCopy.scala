@@ -281,14 +281,14 @@ object ConsentCopy:
     "Облік ліків вимкнено, тож нічого не збережено. Надішліть /meds, щоб його увімкнути."
   )
 
-  /** `onb.notice` (BOT_UX BUX-CONS-01), the first card of onboarding. */
+  /** `onb.notice` (BOT_UX BUX-CONS-01), after the welcome, the age and the region (ROADMAP G2.8). */
   def notice: List[String] =
     Lang.current match
       case Lang.En => EnglishNotice
       case Lang.Uk => UkrainianNotice
 
   private val UkrainianNotice: List[String] = List(
-    "Вітаємо в Dosegram. Перш ніж почати, прочитайте, будь ласка, ось що.",
+    "Перш ніж вибрати, прочитайте, будь ласка, ось що.",
     "Dosegram зберігає те, що ви тут записуєте: ліки, розклади й дози, воду, настрій, сон. Це дані про здоров’я.",
     "Цей чат не має наскрізного шифрування: месенджер може читати повідомлення й зображення, які надсилає бот.",
     "Ваші записи зберігаються на сервері Dosegram. Тут їх бачите лише ви; люди, які обслуговують сервіс, мають " +
@@ -300,7 +300,7 @@ object ConsentCopy:
   )
 
   private val EnglishNotice: List[String] = List(
-    "Welcome to Dosegram. Before you start, please read this.",
+    "Before you choose, please read this.",
     "Dosegram stores what you record here: medications, schedules and doses, water, mood, sleep. This is health " +
       "data.",
     "This chat is not end-to-end encrypted: the messenger can read the messages and images the bot sends.",

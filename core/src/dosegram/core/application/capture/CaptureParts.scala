@@ -8,6 +8,7 @@ import dosegram.core.application.mood.MoodService
 import dosegram.core.application.nutrition.NutritionService
 import dosegram.core.application.reports.CardDelivery
 import dosegram.core.application.sleep.SleepService
+import dosegram.core.domain.Region
 import dosegram.core.ports.Clock
 import dosegram.core.ports.IdSource
 import dosegram.core.ports.PurgeList
@@ -20,8 +21,9 @@ import dosegram.core.scheduling.ScheduleLifecycle
   * `withdrawal` is what ends with the medication consent. `purgeList` is where a deleted account is listed outside the
   * database (ROADMAP G2.17); without one an account deletion fails and deletes nothing. `appOpens` is whether an app
   * button opens the Mini App (its address is set); without it the chat names its own way instead of the app (finding 3
-  * of the verification of 2026-11-27). The composition root builds one and hands it to
-  * [[dosegram.core.application.Application.withCapture]].
+  * of the verification of 2026-11-27). `regions` is the region-list setting of onboarding (PRODUCT_SPEC R-IDC-4), empty
+  * by default: a new person goes on past the region step only in a region it names. The composition root builds one and
+  * hands it to [[dosegram.core.application.Application.withCapture]].
   */
 final case class CaptureParts(
     hydration: HydrationService,
@@ -33,7 +35,8 @@ final case class CaptureParts(
     nutrition: NutritionService,
     delivery: CardDelivery,
     purgeList: PurgeList = CaptureParts.NoPurgeList,
-    appOpens: Boolean = true
+    appOpens: Boolean = true,
+    regions: Set[Region] = Set.empty
 )
 
 object CaptureParts:

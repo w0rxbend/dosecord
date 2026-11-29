@@ -595,6 +595,8 @@ export const en = {
     saved: 'Saved',
     notSaved: 'Not saved. The previous value is back.',
     language: 'Language',
+    region: 'Region',
+    regionNotSet: 'Not set',
     timeZone: 'Time zone',
     notifications: 'Notifications',
     quietHours: 'Quiet hours',

@@ -185,7 +185,11 @@ object ActionRegistry:
     ActionEntry(603, "export.summary_make", requiresSession = false),
     // The month in motion (motion track, 614 to 633; supervisor decision, 2026-11-28): the "Animated recaps" switch of
     // the /settings card, direct mode on the account, value 1 on and 0 off.
-    ActionEntry(614, "settings.recaps", requiresSession = false)
+    ActionEntry(614, "settings.recaps", requiresSession = false),
+    // The region of the /settings card (onboarding track, 645 to 664; ROADMAP G2.8): the picker, value 0, and the
+    // choice, direct mode on the account, the value the region's ordinal.
+    ActionEntry(645, "settings.region_pick", requiresSession = false),
+    ActionEntry(646, "settings.region_set", requiresSession = false)
   )
 
   require(entries.forall(e => e.id >= 0 && e.id <= 0xffff), "action ids are UInt16")

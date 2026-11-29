@@ -2,6 +2,7 @@ package dosegram.infra
 
 import dosegram.core.chat.CallbackKey
 import dosegram.core.chat.CallbackKeys
+import dosegram.core.domain.Region
 import dosegram.infra.crypto.KekRing
 
 import java.net.InetAddress
@@ -147,7 +148,11 @@ final case class Settings(
     purgeListPath: String = Settings.DefaultPurgeListPath,
     // The key-encryption keys of ARCHITECTURE SEC-02. Production refuses to start without its own; development and
     // tests use the development key.
-    kek: KekRing = KekRing.development
+    kek: KekRing = KekRing.development,
+    // The region-list setting of onboarding (PRODUCT_SPEC R-IDC-4): empty by default, so a new person is turned away at
+    // the region step until the owner enables the regions with a cleared legal position. Existing accounts are never
+    // asked.
+    onboardingRegions: Set[Region] = Set.empty
 ):
   /** Where the owner alerts go (supervisor decision, 2026-11-14, ARCHITECTURE section 18.4): `OWNER_ALERT_CHAT`, else
     * the private chat of the only allowlisted Telegram user (a private chat's id is the user's id). With several
@@ -405,6 +410,14 @@ object Settings:
         "Read from KEK, or from the file KEK_FILE names (the Docker secret convention; KEK wins when both are set). " +
         "Required in production; keep it outside the database volume and its backups. New key: openssl rand -base64 32.",
       "kek-2026:REPLACE-WITH-BASE64-OF-32-RANDOM-BYTES"
+    ),
+    EnvSpec(
+      "ONBOARDING_REGIONS",
+      required = false,
+      secret = false,
+      "Regions a new person may sign up from: eu, ua, other, comma-separated. Empty by default, which turns every new " +
+        "person away at the region step; enable a region only with a cleared legal position (OA-11).",
+      "ua"
     )
   )
 
@@ -527,6 +540,11 @@ object Settings:
 
     val consoleUserId = lookup("CONSOLE_USER_ID")
 
+    val onboardingRegions = lookup("ONBOARDING_REGIONS").fold(Set.empty[Region]): raw =>
+      Region.parseList(raw) match
+        case Right(regions) => regions
+        case Left(problem)  => { errors = errors :+ s"ONBOARDING_REGIONS: $problem"; Set.empty }
+
     val miniAppUrl = lookup("MINI_APP_URL").filter: url =>
       val secure = isHttpsAddress(url)
       if !secure then errors = errors :+ "MINI_APP_URL must be an https address"
@@ -585,7 +603,8 @@ object Settings:
           httpAddress = httpAddress,
           ownerAlertChat = ownerAlertChat,
           purgeListPath = lookup("PURGE_LIST_PATH").getOrElse(DefaultPurgeListPath),
-          kek = kek.get
+          kek = kek.get,
+          onboardingRegions = onboardingRegions
         )
       )
 

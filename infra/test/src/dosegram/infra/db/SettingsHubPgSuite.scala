@@ -87,5 +87,7 @@ class SettingsHubPgSuite extends PgSuite:
       later(rig.tap(SettingsCopy.title, SettingsCopy.NotesButton(true)))
       later(rig.tap(SettingsCopy.title, SettingsCopy.ThemeButton(ImageTheme.Auto)))
       val rows = settingsAudits(account).filterNot(_.endsWith("timezone"))
-      assertEquals(rows, List("bot:discreet", "bot:counts", "bot:whats_new", "bot:image_theme"))
+      // The first row is onboarding's: the settings the account was created with (ROADMAP G2.8).
+      val switches = List("bot:discreet", "bot:counts", "bot:whats_new", "bot:image_theme")
+      assertEquals(rows, "bot:locale,discreet,region" :: switches)
 end SettingsHubPgSuite
