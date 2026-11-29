@@ -15,7 +15,6 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -101,30 +100,27 @@ final class ResvgWorkerPool private[resvg] (config: ResvgConfig, launch: Process
       current = Some(starting)
       starting
 
-    /** One request against the rest of the deadline. A worker whose deadline fired is discarded even when its answer
-      * came in time, because the alarm may have killed it after the answer.
+    /** One request against the rest of the deadline. The request runs on a thread of its own and the caller waits for
+      * its answer only until the deadline: a worker that has not answered by then is discarded, which kills it off the
+      * caller's thread and so ends the request. Killing walks the host's process table, which took longer than a
+      * deadline's margin on a loaded host (verification of 2026-11-29, second round).
       */
     private def ask(running: Worker, svg: String, zoom: Int, deadline: Long): Either[RasterFailure, PngImage] =
       val remaining = deadline - System.nanoTime()
       if remaining <= 0 then Left(RasterFailure.TimedOut)
       else
-        val hasExpired = AtomicBoolean(false)
-        val alarm = Deadlines.alarms.schedule(
-          (() => { hasExpired.set(true); running.kill() }): Runnable,
-          remaining,
-          TimeUnit.NANOSECONDS
-        )
+        val answer = CompletableFuture.supplyAsync(() => running.ask(svg, zoom), Deadlines.requests)
         val result =
-          try running.ask(svg, zoom)
-          finally if !alarm.cancel(false) then hasExpired.set(true)
-        if result.isLeft || hasExpired.get then discard()
-        result.left.map(failure => if hasExpired.get then RasterFailure.TimedOut else failure)
+          try answer.get(remaining, TimeUnit.NANOSECONDS)
+          catch
+            case _: TimeoutException        => Left(RasterFailure.TimedOut)
+            case failed: ExecutionException => throw failed.getCause
+        if result.isLeft then discard()
+        result
 
 private object Deadlines:
-  /** One daemon thread for the deadlines of every pool: it only kills processes. */
-  val alarms: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor(task =>
-    Thread.ofPlatform().daemon().name("dosegram-raster-deadline").unstarted(task)
-  )
+  /** A virtual thread per request, blocked on the worker's pipe until it answers or is killed. */
+  val requests: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
 
   /** Daemon threads that start and end worker processes, so a caller waits for neither longer than its deadline. */
   val starts: ExecutorService =

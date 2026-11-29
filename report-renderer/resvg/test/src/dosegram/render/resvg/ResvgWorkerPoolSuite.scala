@@ -156,6 +156,31 @@ class ResvgWorkerPoolSuite extends munit.FunSuite:
     assertEquals(holding.get().left.toOption, Some(RasterFailure.TimedOut))
     first.shutdown()
 
+  /** A process whose walk of the process table for its children takes `walk`, as on a host under a load average of 68
+    * (the full test run of the verification of 2026-11-29, second round: a render returned 346 ms after its deadline).
+    */
+  private final class SlowWalk(process: Process, walk: Long) extends Process:
+    override def getOutputStream = process.getOutputStream
+    override def getInputStream = process.getInputStream
+    override def getErrorStream = process.getErrorStream
+    override def waitFor(): Int = process.waitFor()
+    override def exitValue(): Int = process.exitValue()
+    override def destroy(): Unit = process.destroy()
+    override def destroyForcibly(): Process = { process.destroyForcibly(); this }
+    override def isAlive: Boolean = process.isAlive
+    override def pid(): Long = process.pid()
+    override def descendants(): java.util.stream.Stream[ProcessHandle] =
+      Thread.sleep(walk)
+      process.descendants()
+
+  test("a render returns at its deadline, however long ending the hung worker takes"):
+    val config = ResvgConfig(fakeWorker("exec sleep 30"), PinnedFonts.dir, PinnedFonts.dir, 400, 1024, 1)
+    val slowKill = ResvgWorkerPool(config, builder => SlowWalk(builder.start(), 1500))
+    val (result, elapsed) = elapsedMillis(slowKill.rasterise(waterSvg(Theme.Dark), 1))
+    assertEquals(result.left.toOption, Some(RasterFailure.TimedOut))
+    assert(elapsed < 1200, s"the caller waited $elapsed ms against a 400 ms deadline")
+    slowKill.close()
+
   test("a slow worker start counts against the deadline, and the worker it started draws the next image"):
     val slowStart: ProcessBuilder => Process = builder =>
       Thread.sleep(1500)
