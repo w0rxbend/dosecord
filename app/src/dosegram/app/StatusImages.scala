@@ -686,10 +686,11 @@ object StatusImages:
   val MotionBudgetMillis: Long = 4000
 
   /** How long the pre-render may spend on the video of a scheduled report (VISUALS IMG-31): a month in motion took
-    * about 6 seconds on the development host (PERFORMANCE.md section 4.8), and nobody waits on it, since it is drawn in
-    * the 30 minutes before the report.
+    * about 6 seconds with the worker and 8 seconds with one resvg process a frame on an idle development host, and 20
+    * to 35 seconds with the worker on a loaded one (PERFORMANCE.md section 4.8), where 30 seconds left the recap out.
+    * Nobody waits on it, since it is drawn in the 30 minutes before the report (supervisor decision, 2026-11-29).
     */
-  val AheadMotionBudgetMillis: Long = 30000
+  val AheadMotionBudgetMillis: Long = 120000
 
   /** The largest video kept and sent (VISUALS IMG-31): a month in motion measured about 1.3 MB; Telegram takes 50 MB.
     */

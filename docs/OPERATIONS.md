@@ -1870,7 +1870,7 @@ decisions, 2026-11-28 and 2026-11-29):
 - The month in motion (merge `4bd5c64`, VISUALS IMG-31): with "Animated recaps" on (`/settings`, action id 614, off by
   default), the monthly report's album is followed by one short silent animation (`sendAnimation`, about 6.7 s,
   about 1.3 MB), then the text with "Stop these". The pre-render draws the video in the 30 minutes before the report
-  with a 30 s budget; a video that is not ready is left out and counted (`card.month.motion.v1`), a video over 4 MB
+  with a 30 s budget (120 s from the head after the fixes below); a video that is not ready is left out and counted (`card.month.motion.v1`), a video over 4 MB
   is not kept.
 - A pattern card for every insight rule (merge `3705bcf`, VISUALS section 6.14): "Show as image" on `/insights` now
   appears whenever a pattern is listed (IR-07 and IR-11 included) and sends one card per pattern as one album of up to
@@ -1883,6 +1883,17 @@ so PostgreSQL rewrites no row; no table, no environment variable, no binary and 
 unused. In the API, `GET /insights/correlations` items now carry `chart`, `period` and `evidence`, and `SettingsView`
 carries `animatedRecaps`; the container serves the backend and the Mini App together (the Mini App is off on live). The
 settings version (ETag) includes the new switch, so each account's version changes once after the deploy.
+
+A head at or after `2c142e8` also carries the fixes of the verification of 2026-11-29, second round (supervisor
+decision, 2026-11-29; BOT_UX section 4.4, ADR-019 addendum of 2026-11-29): a tap is answered when its processing
+ends, with its words, however slow the host; the watchdog answers with no words only 10 s after processing started
+(it was 1.5 s from then), and a tap taken from the inbox within 30 s of its receipt is answered. No migration, no
+environment variable, no change to these steps. On a healthy host nothing shows; on a slow one the button's progress
+indicator turns longer and then shows the toast ("Sent below.", "This button no longer works. Open /today.") instead
+of stopping with nothing to read. The same head draws the record summary's pictures into the PDF in one pass
+(`f397e3a`): the file is about a third larger (1.7 MB in place of 1.25 MB for the 16-day fixture, under the 8 MB cap)
+and made in about two thirds of the time. The pre-render may spend 120 s, not 30 s, on the month in motion, which took
+20 to 35 s on a loaded host (VISUALS section 6.31).
 
 Every step is the owner's; `<sha>` is that head and `<pg>` is `dosegram-live-pg`.
 

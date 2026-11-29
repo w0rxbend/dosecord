@@ -217,5 +217,9 @@ pinned sources, after two warm-up frames (`MotionSuite`, VISUALS IMG-31). The ty
 | Draw, read back and encode the typical month | 6.0 s |
 | Size of the typical month | 1.34 MB, under the 4 MB cap (`StatusImages.MaxAnimationBytes`) |
 
-The pre-render gives one recap 30 seconds (`StatusImages.AheadMotionBudgetMillis`), five times the measured time, and
-nobody waits on it: it runs in the 30 minutes before the monthly report. It is drawn once per account and month.
+The pre-render gives one recap 120 seconds (`StatusImages.AheadMotionBudgetMillis`), and nobody waits on it: it runs in
+the 30 minutes before the monthly report. It is drawn once per account and month. Supervisor decision, 2026-11-29: the
+first budget, 30 seconds, left the recap out on a loaded host. Measured in the verification of 2026-11-29, second
+round: the typical month took 20.1 to 34.9 s through the worker in `MotionSuite` during full test runs (load average
+up to 68 on 16 cores), and 8.1 s on an idle host with one resvg 0.49.0 process a frame, as live draws (2.9 s drawing,
+1.0 s reading back, 4.2 s encoding).
