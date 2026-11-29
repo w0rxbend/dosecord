@@ -1597,7 +1597,7 @@ Text equivalent: the chat's lines with the counts kept, whatever the counts swit
 
 ### 6.31 The month in motion (IMG-31)
 
-Supervisor decision, 2026-11-28 (motion track, no human in the loop). IMG-31, `card.month.motion.v1` (`MonthMotionCard`), is an optional animated recap of a calendar month: a silent H.264 MP4 sent with `sendAnimation` after the pages of the monthly report (IMG-05 and IMG-24), with "Animated recaps" on (`users.animated_recaps`, V29, off by default; BOT_UX section 17, MINI_APP MA-SET-14). Each frame is a square 1080 px card with its header ("Your month in motion" and the month) and its footer, drawn at two thirds for the video (720 by 720 px, a multiple of 16 for the encoder; the type sizes of section 3.4 are those of the 1080 px canvas, which the lints judge). Every frame is a function of the month's figures and the frame number only, so the same month draws the same frames.
+Supervisor decision, 2026-11-28 (motion track, no human in the loop). IMG-31, `card.month.motion.v1` (`MonthMotionCard`), is an optional animated recap of a calendar month: a silent H.264 MP4 sent with `sendAnimation` after the pages of the monthly report (IMG-05 and IMG-24), with "Animated recaps" on (`users.animated_recaps`, V28, off by default; BOT_UX section 17, MINI_APP MA-SET-14). Each frame is a square 1080 px card with its header ("Your month in motion" and the month) and its footer, drawn at two thirds for the video (720 by 720 px, a multiple of 16 for the encoder; the type sizes of section 3.4 are those of the 1080 px canvas, which the lints judge). Every frame is a function of the month's figures and the frame number only, so the same month draws the same frames.
 
 | Part | Frames at 15 a second | What it draws |
 |---|---|---|

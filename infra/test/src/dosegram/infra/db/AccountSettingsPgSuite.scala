@@ -53,7 +53,7 @@ class AccountSettingsPgSuite extends PgSuite:
     uow.transaction(_.accounts.saveSettings(account, chosen.copy(animatedMood = false), t0))
     assertEquals(settingsOf(account).map(_.animatedMood), Some(false))
 
-  test("Animated recaps are off for a new account, and a saved choice is read back apart from Animated mood (V29)"):
+  test("Animated recaps are off for a new account, and a saved choice is read back apart from Animated mood (V28)"):
     val account = fixtures.account("Europe/Kyiv")
     assertEquals(settingsOf(account).map(_.animatedRecaps), Some(false))
     val chosen = AccountSettings(None, None, isDiscreet = true, ImageTheme.Dark, animatedRecaps = true)
