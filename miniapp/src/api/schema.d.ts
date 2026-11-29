@@ -2567,6 +2567,7 @@ export interface components {
             animatedMood?: boolean;
             countsInReports?: boolean;
             whatsNew?: boolean;
+            animatedRecaps?: boolean;
         };
         /** SettingsView */
         SettingsView: {
@@ -2577,6 +2578,7 @@ export interface components {
             animatedMood: boolean;
             countsInReports: boolean;
             whatsNew: boolean;
+            animatedRecaps: boolean;
             /** Format: int64 */
             version: number;
             animatedMoodOffered: boolean;

@@ -842,6 +842,8 @@ export interface AccountSettings {
   readonly countsInReports: boolean;
   /** "Notes after updates" (BOT_UX section 6.5), the switch of the chat's /settings. */
   readonly whatsNew: boolean;
+  /** "Animated recaps": the monthly report ends with the month in motion (VISUALS IMG-31). */
+  readonly animatedRecaps: boolean;
   readonly version: number;
 }
 
@@ -853,6 +855,7 @@ export interface AccountSettingsInput {
   /** Absent keeps the stored choice, as the server does for a client written before it. */
   readonly countsInReports?: boolean;
   readonly whatsNew?: boolean;
+  readonly animatedRecaps?: boolean;
 }
 
 export interface QuietHours {

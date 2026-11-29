@@ -9767,6 +9767,9 @@
           },
           "whatsNew" : {
             "type" : "boolean"
+          },
+          "animatedRecaps" : {
+            "type" : "boolean"
           }
         }
       },
@@ -9780,6 +9783,7 @@
           "animatedMood",
           "countsInReports",
           "whatsNew",
+          "animatedRecaps",
           "version",
           "animatedMoodOffered"
         ],
@@ -9806,6 +9810,9 @@
             "type" : "boolean"
           },
           "whatsNew" : {
+            "type" : "boolean"
+          },
+          "animatedRecaps" : {
             "type" : "boolean"
           },
           "version" : {

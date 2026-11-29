@@ -29,6 +29,7 @@ object SettingsCopy:
   def themeName: String = tr("Image theme", "Тема зображень")
   def discreetName: String = tr("Discreet reminders", "Стримані нагадування")
   def animatedName: String = tr("Animated mood", "Анімований настрій")
+  def recapsName: String = tr("Animated recaps", "Анімовані підсумки")
   def countsName: String = tr("Counts in reports", "Підрахунки у звітах")
   def notesName: String = tr("Notes after updates", "Примітки після оновлень")
   def workName: String = tr("Work", "Робота")
@@ -48,6 +49,12 @@ object SettingsCopy:
   def animatedValue(isOn: Boolean, isDiscreet: Boolean): String =
     if isOn && isDiscreet then
       tr("on, still while reminders are discreet", "увімк., нерухомий, поки нагадування стримані")
+    else state(isOn)
+
+  /** The month in motion moves a generic blob and shows no value while reminders are discreet (VISUALS IMG-31). */
+  def recapsValue(isOn: Boolean, isDiscreet: Boolean): String =
+    if isOn && isDiscreet then
+      tr("on, without values while reminders are discreet", "увімк., без значень, поки нагадування стримані")
     else state(isOn)
 
   def anchorName(anchor: Anchor): String = anchor match
@@ -119,6 +126,8 @@ object SettingsCopy:
   def DiscreetButton(isOn: Boolean): String = tr(s"Discreet: ${state(isOn)}", s"Стримано: ${state(isOn)}")
   def AnimatedButton(isOn: Boolean): String = tr(s"Animated mood: ${state(isOn)}", s"Анімація: ${state(isOn)}")
   def CountsButton(isOn: Boolean): String = tr(s"Counts: ${state(isOn)}", s"Підрахунки: ${state(isOn)}")
+  def RecapsButton(isOn: Boolean): String =
+    tr(s"Animated recaps: ${state(isOn)}", s"Анім. підсумки: ${state(isOn)}")
   def NotesButton(isOn: Boolean): String = tr(s"Update notes: ${state(isOn)}", s"Примітки: ${state(isOn)}")
   def RemindersButton: String = tr("Reminders and reports", "Нагадування й звіти")
   def PrivacyButton: String = tr("Privacy", "Приватність")
@@ -131,6 +140,7 @@ object SettingsCopy:
       ImageTheme.values.toList.map(ThemeButton) ++
       List(true, false).flatMap(isOn => List(DiscreetButton(isOn), AnimatedButton(isOn), CountsButton(isOn))) ++
       List(true, false).map(NotesButton) ++
+      List(true, false).map(RecapsButton) ++
       List(None, Some(LocalTime.of(10, 30))).map(SummaryButton)
 
   private val sampleAt = LocalTime.of(7, 0)
@@ -147,6 +157,7 @@ object SettingsCopy:
       CopyEntry("settings.theme", line(themeName, themeValue(ImageTheme.Auto))),
       CopyEntry("settings.discreet", line(discreetName, state(true))),
       CopyEntry("settings.animated", line(animatedName, animatedValue(isOn = true, isDiscreet = true))),
+      CopyEntry("settings.recaps", line(recapsName, recapsValue(isOn = true, isDiscreet = true))),
       CopyEntry("settings.counts", line(countsName, state(false))),
       CopyEntry("settings.notes", line(notesName, state(true))),
       CopyEntry("settings.anchor", anchorAt(Anchor.Wake, sampleAt)),

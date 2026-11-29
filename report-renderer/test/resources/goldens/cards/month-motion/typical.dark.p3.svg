@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<rect width="1080" height="1080" fill="#0f222b"/>
+<text x="64" y="120" font-family="IBM Plex Sans Condensed" font-weight="500" font-size="64" fill="#e8f0f4">Your month in motion</text>
+<text x="1016" y="120" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#b1c0c8" text-anchor="end">November 2026</text>
+<text x="64" y="260" font-family="IBM Plex Sans" font-weight="600" font-size="56" fill="#e8f0f4">27 of 30 days with records</text>
+<g>
+  <circle cx="78" cy="346" r="14" fill="#b45689"/>
+</g>
+<text x="108" y="360" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#b1c0c8">Mood</text>
+<text x="108" y="416" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#e8f0f4">23 check-in days</text>
+<g>
+  <circle cx="78" cy="486" r="14" fill="#0072be"/>
+</g>
+<text x="108" y="500" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#b1c0c8">Water</text>
+<text x="108" y="556" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#e8f0f4">1.72 l a day on average, 25 days</text>
+<g>
+  <circle cx="78" cy="626" r="14" fill="#9d7aef"/>
+</g>
+<text x="108" y="640" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#b1c0c8">Sleep</text>
+<text x="108" y="696" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#e8f0f4">7 h 05 min on average, 20 nights</text>
+<text x="64" y="1016" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#8b9ba3">Recorded entries only. Not medical advice.</text>
+</svg>

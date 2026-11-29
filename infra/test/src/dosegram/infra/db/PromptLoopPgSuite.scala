@@ -35,9 +35,11 @@ import dosegram.core.domain.reminders.PromptPresets
 import dosegram.core.domain.reminders.TimeRef
 import dosegram.core.domain.reminders.PromptStatus
 import dosegram.core.domain.reminders.SuppressReason
+import dosegram.core.ports.AccountSettings
 import dosegram.core.ports.AuditChannel
 import dosegram.core.ports.CardDrawing
 import dosegram.core.ports.CardLook
+import dosegram.core.ports.CardMotion
 import dosegram.core.ports.CardPage
 import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.DayCardView
@@ -582,6 +584,96 @@ class PromptLoopPgSuite extends PgSuite:
       List("asset-card.month.p1", "asset-card.month.p2", "asset-card.month.poster.v1")
     )
     assert(text.toString.contains("Your month"), text)
+
+  /** As [[KeptDrawing]], and a page with a video becomes an animation that carries its still, unless `makesVideo` is
+    * off, when only the still is kept, as after a video that timed out.
+    */
+  private final class KeptMotionDrawing(makesVideo: Boolean) extends CardDrawing:
+    val drawn = java.util.concurrent.ConcurrentLinkedQueue[String]()
+    private val kept = java.util.concurrent.ConcurrentHashMap[String, AttachmentRef]()
+
+    override def draw(page: CardPage, chat: Option[ChatRef]): Either[String, AttachmentRef] =
+      drawn.add(page.templateId)
+      val still = AttachmentRef(MediaKind.Photo, s"asset-${page.templateId}", "image/png", page.altText)
+      page.sharedKey.foreach(kept.put(_, still))
+      val video = page.motion.filter(_ => makesVideo).map: motion =>
+        val animation = AttachmentRef(MediaKind.Animation, motion.sharedKey, "video/mp4", page.altText, still = Some(still))
+        kept.put(motion.sharedKey, animation)
+        animation
+      Right(video.getOrElse(still))
+
+    override def ready(page: CardPage): Option[AttachmentRef] =
+      page.sharedKey.flatMap(key => Option(kept.get(key))).map: still =>
+        page.motion.flatMap(motion => Option(kept.get(motion.sharedKey))).getOrElse(still)
+
+    def drawnTemplates: List[String] = drawn.toArray(Array.empty[String]).toList
+
+  /** Two pages and the month in motion (VISUALS IMG-31), as the renderer lays them out, without drawing. */
+  private val movingMonth: StatusCards =
+    val pages = StatusCards.textOnly
+    new StatusCards:
+      export pages.{mood, water, day, sleep, food}
+      override def month(view: MonthCardView, look: CardLook): List[CardPage] =
+        (1 to 2).toList.map(page => CardPage(s"card.month.p$page", "<svg/>", s"Page $page of the month.", "month.png", false))
+      override def monthMotion(view: MonthCardView, look: CardLook): Option[CardPage] =
+        val motion = CardMotion(List("<svg>1</svg>", "<svg>2</svg>"), 15, "card.motion.frames", "dosegram-month-motion.mp4", drawnAhead = true)
+        Some(CardPage("card.month.motion.v1", "<svg>close</svg>", "November 2026, your month in motion.", "month-motion.png", false, motion = Some(motion)))
+
+  private def monthOfWater(rig: Rig, prefix: String): Unit =
+    fixtures.grant(rig.account, ConsentPurpose.ImagesInChat)
+    (1 to 14).foreach { day =>
+      rig.clock.at = Instant.parse(f"2026-11-$day%02dT12:00:00+02:00")
+      rig.drink(500, s"$prefix-$day")
+    }
+
+  private def recapsOn(rig: Rig): Unit =
+    rig.uow.transaction(tx => tx.accounts.saveSettings(rig.account, AccountSettings.Default.copy(animatedRecaps = true), rig.clock.now()))
+
+  test("with Animated recaps on, the month in motion follows the album as one animation, then the text (IMG-31)"):
+    val drawing = KeptMotionDrawing(makesVideo = true)
+    val rig = Rig(start = Instant.parse("2026-12-01T09:00:00+02:00"), preset = PromptPresets.MonthlyReport, cards = movingMonth, drawing = drawing)
+    monthOfWater(rig, "recap")
+    recapsOn(rig)
+    assertEquals(rig.prerender(Instant.parse("2026-12-01T09:45:00+02:00")), 3, "the pages and the video, drawn ahead")
+    assertEquals(drawing.drawnTemplates, List("card.month.p1", "card.month.p2", "card.month.motion.v1"))
+    rig.clock.at = Instant.parse("2026-12-01T10:00:05+02:00")
+    rig.tickAndSend()
+    val List((_, album), (_, recap), (_, text)) = chatOf(rig): @unchecked
+    assertEquals(album.album.map(_.altText), List("Page 1 of the month.", "Page 2 of the month."))
+    val animation = recap.attachment.getOrElse(fail("the recap has no attachment"))
+    assertEquals(animation.kind, MediaKind.Animation)
+    assert(animation.assetKey.startsWith("report."), s"keyed by the account: ${animation.assetKey}")
+    assert(animation.still.isDefined, "the closing frame stands in for the video")
+    assert(recap.toString.contains("November 2026, your month in motion."), recap)
+    assertEquals(recap.controls, Nil, "the controls stay on the text")
+    assertEquals(rig.labels(text), List("Stop these"))
+    assertEquals(drawing.drawnTemplates.size, 3, "nothing is drawn at the send")
+    assertEquals(rig.notReady.toList, Nil)
+
+  test("a month in motion whose video was not drawn ahead is left out: the album and the text go, counted (IMG-31)"):
+    val drawing = KeptMotionDrawing(makesVideo = false)
+    val rig = Rig(start = Instant.parse("2026-12-01T09:00:00+02:00"), preset = PromptPresets.MonthlyReport, cards = movingMonth, drawing = drawing)
+    monthOfWater(rig, "recap-late")
+    recapsOn(rig)
+    assertEquals(rig.prerender(Instant.parse("2026-12-01T09:45:00+02:00")), 3)
+    assertEquals(rig.prerender(Instant.parse("2026-12-01T09:50:00+02:00")), 0, "a page whose still is kept is not drawn again")
+    rig.clock.at = Instant.parse("2026-12-01T10:00:05+02:00")
+    rig.tickAndSend()
+    val List((_, album), (_, text)) = chatOf(rig): @unchecked
+    assertEquals(album.album.size, 2)
+    assert(text.toString.contains("Your month"), text)
+    assertEquals(rig.notReady.toList, List("card.month.motion.v1"))
+
+  test("with Animated recaps off nothing moves: the month in motion is neither drawn nor sent"):
+    val drawing = KeptMotionDrawing(makesVideo = true)
+    val rig = Rig(start = Instant.parse("2026-12-01T09:00:00+02:00"), preset = PromptPresets.MonthlyReport, cards = movingMonth, drawing = drawing)
+    monthOfWater(rig, "recap-off")
+    assertEquals(rig.prerender(Instant.parse("2026-12-01T09:45:00+02:00")), 2)
+    rig.clock.at = Instant.parse("2026-12-01T10:00:05+02:00")
+    rig.tickAndSend()
+    val List((_, album), (_, _)) = chatOf(rig): @unchecked
+    assertEquals(album.album.size, 2)
+    assertEquals(drawing.drawnTemplates, List("card.month.p1", "card.month.p2"))
 
   test("a monthly report of a month short of the gate sends nothing"):
     val first = Instant.parse("2027-01-01T09:00:00+02:00")

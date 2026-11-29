@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<defs>
+  <radialGradient id="g1" gradientUnits="userSpaceOnUse" cx="495" cy="500" r="165"><stop offset="0" stop-color="#a2b6b8"/><stop offset="1" stop-color="#758f92"/></radialGradient>
+</defs>
+<rect width="1080" height="1080" fill="#0f222b"/>
+<text x="64" y="120" font-family="IBM Plex Sans Condensed" font-weight="500" font-size="64" fill="#e8f0f4">Your month in motion</text>
+<text x="1016" y="120" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#b1c0c8" text-anchor="end">February 2026</text>
+<text x="64" y="260" font-family="IBM Plex Sans" font-weight="400" font-size="44" fill="#b1c0c8">Your month in motion.</text>
+<g>
+  <ellipse cx="540" cy="737" rx="97.5" ry="4.5" fill="#2f434d"/>
+  <path d="M695.49 560 C695.24 589.26 678.62 624.49 660.1 647.26 C641.58 670.02 612.01 687.65 584.37 696.57 C556.74 705.48 522.86 708.11 494.27 700.75 C465.67 693.39 431.17 675.87 412.81 652.41 C394.45 628.95 381.79 589.12 384.11 560 C386.43 530.88 408.46 501.43 426.73 477.71 C445.01 453.98 467.07 427.94 493.75 417.65 C520.42 407.37 558.82 406.99 586.79 415.99 C614.76 425 643.46 447.67 661.58 471.67 C679.69 495.67 695.74 530.74 695.49 560 Z" fill="url(#g1)" stroke="#b1c0c8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="499.5" cy="545" rx="11.25" ry="8.77" fill="#13242e"/>
+  <circle cx="495.6" cy="541.49" r="3.9" fill="#a2b6b8"/>
+  <ellipse cx="580.5" cy="545" rx="11.25" ry="8.77" fill="#13242e"/>
+  <circle cx="576.6" cy="541.49" r="3.9" fill="#a2b6b8"/>
+  <path d="M507 596 Q540 596 573 596" fill="none" stroke="#13242e" stroke-width="6.75" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="64" y="1016" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#8b9ba3">Recorded entries only. Not medical advice.</text>
+</svg>

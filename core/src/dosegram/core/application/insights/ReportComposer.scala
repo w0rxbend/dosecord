@@ -5,6 +5,7 @@ import dosegram.contracts.Block
 import dosegram.contracts.Choice
 import dosegram.contracts.ChoiceSet
 import dosegram.contracts.Inline
+import dosegram.contracts.MediaKind
 import dosegram.contracts.Node
 import dosegram.contracts.OutboundMessage
 import dosegram.core.application.capture.DoseMarks
@@ -32,6 +33,7 @@ import dosegram.core.domain.reminders.PromptKind
 import dosegram.core.ports.AccountSettings
 import dosegram.core.ports.CardDrawing
 import dosegram.core.ports.CardLook
+import dosegram.core.ports.CardMotion
 import dosegram.core.ports.CardPage
 import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.DayCardView
@@ -207,13 +209,17 @@ final class ReportComposer(
         val images = prepared(accountId, draft)
         ReportOutcome.Send(compose(PromptKind.DailyReport, accountId, draft.lines, images, key, silent))
 
-  /** The calendar month before `planDate`; produced only when a domain meets the gate of R-INS-11. */
+  /** The calendar month before `planDate`; produced only when a domain meets the gate of R-INS-11. With "Animated
+    * recaps" on, the month in motion (VISUALS IMG-31) follows the pages when its video was drawn ahead; otherwise the
+    * pages, which hold the still month cards, are the report's pictures.
+    */
   def monthly(tx: Tx, accountId: UUID, planDate: LocalDate, key: String, silent: Boolean): ReportOutcome =
     monthDraft(tx, accountId, planDate) match
       case None        => ReportOutcome.NoRecords
       case Some(draft) =>
         val images = prepared(accountId, draft)
-        ReportOutcome.Send(compose(PromptKind.MonthlyReport, accountId, draft.lines, images, key, silent))
+        val recap = if images.isEmpty then None else draft.recap.flatMap(animated(accountId, _))
+        ReportOutcome.Send(compose(PromptKind.MonthlyReport, accountId, draft.lines, images, key, silent, recap))
 
   /** The pages a report of `kind` due on `planDate` would carry now, each under its [[ReportComposer.preparedKey]]:
     * what [[ReportPrerender]] draws ahead of the send time (VISUALS VA-PS-08). Empty for a period without records or
@@ -226,7 +232,7 @@ final class ReportComposer(
       case PromptKind.MonthlyReport => monthDraft(tx, accountId, planDate)
       case PromptKind.DailyReport   => dayDraft(tx, accountId, planDate, withImages = true)
       case _                        => None
-    draft.fold(Nil)(_.pages.map(ReportComposer.keyed(accountId, _)))
+    draft.fold(Nil)(found => (found.pages ++ found.recap).map(ReportComposer.keyed(accountId, _)))
 
   /** The weekly text before its counts, and the week card then its highlights with the same pattern sentence (VISUALS
     * IMG-25), as one album. `None` for a week without records (VA-PS-05).
@@ -271,13 +277,14 @@ final class ReportComposer(
         val monthText =
           if tx.accounts.gamificationOf(accountId) then MonthCopy.lines(view.figures, view.zone)
           else MonthCopy.linesOmittingGates(view.figures, view.zone)
-        val pages =
-          if !imagesAllowed(tx, accountId) then Nil
+        val (pages, recap) =
+          if !imagesAllowed(tx, accountId) then (Nil, None)
           else
             val month = views.month(tx, accountId, view.figures, planDate)
             val look = views.look(tx, accountId)
-            cards.month(month, look) ++ cards.monthPoster(month, look).toList
-        Some(Draft(ReportCopy.monthlyTitle :: monthText, pages))
+            val recap = if look.hasRecaps then cards.monthMotion(month, look) else None
+            (cards.month(month, look) ++ cards.monthPoster(month, look).toList, recap)
+        Some(Draft(ReportCopy.monthlyTitle :: monthText, pages, recap))
 
   /** The day counts of the week, the round counts it passed, and a one-year line when that day falls in the week
     * (PRODUCT_SPEC section 8.14). Nothing with the switch off.
@@ -346,6 +353,14 @@ final class ReportComposer(
     missing.foreach(notReady)
     if missing.isEmpty then found.flatMap(_._2) else Nil
 
+  /** The recap's video when it was drawn ahead; a recap whose video is missing is left out and counted, because its
+    * still would repeat the month's pages.
+    */
+  private def animated(accountId: UUID, recap: CardPage): Option[AttachmentRef] =
+    val found = drawing.ready(ReportComposer.keyed(accountId, recap)).filter(_.kind == MediaKind.Animation)
+    if found.isEmpty then notReady(recap.templateId)
+    found
+
   private def imagesAllowed(tx: Tx, accountId: UUID): Boolean =
     tx.consents.isGranted(accountId, ConsentPurpose.ImagesInChat)
 
@@ -355,7 +370,8 @@ final class ReportComposer(
       lines: List[String],
       images: List[AttachmentRef],
       key: String,
-      silent: Boolean
+      silent: Boolean,
+      recap: Option[AttachmentRef] = None
   ): ComposedReport =
     // Pages of one report go as one album, each page captioned with its text equivalent (VISUALS section 6.6); a
     // single page is a photo with its caption.
@@ -381,6 +397,15 @@ final class ReportComposer(
             correlationId = key
           )
         )
+    // The month in motion is a message of its own after the pages: an album cannot hold an animation.
+    val motion = recap.map: animation =>
+      OutboundMessage(
+        body = List(Node.Paragraph(List(Inline.Text(animation.albumCaption)))),
+        attachment = Some(animation),
+        silent = silent,
+        dedupeKey = ReportComposer.imageKey(key, photos.size),
+        correlationId = key
+      )
     val entry = ActionRegistry
       .byName(ReportComposer.StopAction)
       .getOrElse(throw IllegalStateException(s"action '${ReportComposer.StopAction}' is missing"))
@@ -395,7 +420,7 @@ final class ReportComposer(
       dedupeKey = key,
       correlationId = key
     )
-    ComposedReport(photos, main)
+    ComposedReport(photos ++ motion, main)
 end ReportComposer
 
 object ReportComposer:
@@ -450,11 +475,24 @@ object ReportComposer:
   val PreparedContext = "dosegram.report-pages.v1"
   val PreparedPrefixBytes = 8
 
+  /** A page drawn ahead is keyed by the account and its picture; its video, when it has one, by the account and its
+    * frames, under the same prefix, so the account deletion finds it too.
+    */
   private def keyed(accountId: UUID, page: CardPage): CardPage =
-    page.copy(sharedKey = Some(preparedKey(accountId, page)))
+    page.copy(
+      sharedKey = Some(preparedKey(accountId, page)),
+      motion = page.motion.map(motion => motion.copy(sharedKey = preparedMotionKey(accountId, motion)))
+    )
+
+  private def preparedMotionKey(accountId: UUID, motion: CardMotion): String =
+    val digest = MessageDigest.getInstance("SHA-256")
+    (accountId.toString :: motion.fileName :: motion.framesPerSecond.toString :: motion.frames).foreach: part =>
+      digest.update(part.getBytes(UTF_8))
+      digest.update(0.toByte)
+    s"${preparedPrefix(accountId)}${HexFormat.of().formatHex(digest.digest())}"
 
   /** The seven complete days before the day a weekly report is due (PRODUCT_SPEC R-INS-4). */
   private def weekOf(planDate: LocalDate): DateRange = DateRange.endingOn(planDate.minusDays(1), 7)
 
-/** A report's text and the pages it carries when they are ready. */
-final private case class Draft(lines: List[String], pages: List[CardPage])
+/** A report's text, the pages it carries when they are ready, and the month in motion after them. */
+final private case class Draft(lines: List[String], pages: List[CardPage], recap: Option[CardPage] = None)

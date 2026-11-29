@@ -57,7 +57,8 @@ import java.util.UUID
   * the Mini App's settings API, with its audit row. The day profile and the morning summary's time are edited with the
   * use cases of `/reminders`; the other reports and the consents are links to `/reminders` and `/privacy`. Nothing here
   * records or shows a health entry, so the card needs no consent of its own; "Animated mood" is offered with the mood
-  * consent only.
+  * consent only. "Animated recaps" is offered to every account, since the month in motion draws only what the monthly
+  * report's pages may draw.
   */
 final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: ReminderSettings, inner: ChatHandler)
     extends ChatHandler:
@@ -88,6 +89,7 @@ final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: Reminder
       case Some("settings.theme")       => ImageTheme.values.lift(ref.value.toInt).fold(stale)(theme(turn, _))
       case Some("settings.discreet")    => switch(ref.value)(discreet(turn, _))
       case Some("settings.animated")    => switch(ref.value)(animated(turn, _))
+      case Some("settings.recaps")      => switch(ref.value)(recaps(turn, _))
       case Some("settings.counts")      => switch(ref.value)(counts(turn, _))
       case Some("settings.whatsnew")    => switch(ref.value)(notes(turn, _))
       case Some("settings.day")         => day(turn, None)
@@ -125,6 +127,10 @@ final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: Reminder
   private def animated(turn: Turn, isOn: Boolean): Reply =
     if !hasMood(turn) then stale
     else saved(turn, SettingsCopy.animatedName, s => SettingsCopy.state(s.animatedMood))(_.copy(animatedMood = isOn))
+
+  /** "Animated recaps" (VISUALS IMG-31): the month in motion after the monthly report's pages. */
+  private def recaps(turn: Turn, isOn: Boolean): Reply =
+    saved(turn, SettingsCopy.recapsName, s => SettingsCopy.state(s.animatedRecaps))(_.copy(animatedRecaps = isOn))
 
   private def counts(turn: Turn, isOn: Boolean): Reply =
     val changed = edits.setCounts(turn.tx, turn.account, AuditChannel.Bot, isOn)
@@ -304,6 +310,12 @@ final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: Reminder
       Some(SettingsCopy.line(SettingsCopy.themeName, SettingsCopy.themeValue(settings.imageTheme))),
       Some(SettingsCopy.line(SettingsCopy.discreetName, SettingsCopy.state(settings.isDiscreet))),
       Option.when(state.mood)(SettingsCopy.line(SettingsCopy.animatedName, animated)),
+      Some(
+        SettingsCopy.line(
+          SettingsCopy.recapsName,
+          SettingsCopy.recapsValue(settings.animatedRecaps, settings.isDiscreet)
+        )
+      ),
       Some(SettingsCopy.line(SettingsCopy.countsName, SettingsCopy.state(state.counts))),
       Some(SettingsCopy.line(SettingsCopy.notesName, SettingsCopy.state(state.notes)))
     ).flatten
@@ -327,7 +339,10 @@ final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: Reminder
         ),
         Some(toggle(turn, SettingsCopy.CountsButton(state.counts), Counts, state.counts))
       ).flatten,
-      List(toggle(turn, SettingsCopy.NotesButton(state.notes), WhatsNew, state.notes)),
+      List(
+        toggle(turn, SettingsCopy.NotesButton(state.notes), WhatsNew, state.notes),
+        toggle(turn, SettingsCopy.RecapsButton(settings.animatedRecaps), Recaps, settings.animatedRecaps)
+      ),
       List(button(turn, SettingsCopy.SummaryButton(state.summary), SummaryPick, 0)),
       List(
         button(turn, SettingsCopy.RemindersButton, RemindersHub, 0),
@@ -371,6 +386,7 @@ object SettingsChat:
   private val Theme = named("settings.theme")
   private val Discreet = named("settings.discreet")
   private val Animated = named("settings.animated")
+  private val Recaps = named("settings.recaps")
   private val Counts = named("settings.counts")
   private val WhatsNew = named("settings.whatsnew")
   private val Day = named("settings.day")

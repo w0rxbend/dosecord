@@ -56,6 +56,9 @@ trait ImageCopy:
 
   /** The rhythm of the day (IMG-28), one block per language. */
   def rhythm: RhythmImageCopy
+
+  /** The month in motion (IMG-31), one block per language. */
+  def monthMotion: MonthMotionImageCopy
   def domainName(domain: Domain): String
   def itemLabel(position: Int): String
   def dayDate(date: LocalDate): String

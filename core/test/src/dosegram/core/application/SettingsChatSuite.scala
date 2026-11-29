@@ -70,6 +70,7 @@ class SettingsChatSuite extends munit.FunSuite:
         "Image theme: Auto",
         "Discreet reminders: off",
         "Animated mood: off",
+        "Animated recaps: off",
         "Counts in reports: on",
         "Notes after updates: on",
         SettingsCopy.reportsSection,
@@ -87,6 +88,7 @@ class SettingsChatSuite extends munit.FunSuite:
           "Animated mood: off",
           "Counts: on",
           "Update notes: on",
+          "Animated recaps: off",
           "Morning summary: off",
           "Reminders and reports",
           "Privacy"
@@ -172,6 +174,19 @@ class SettingsChatSuite extends munit.FunSuite:
       rig.tapOn(SettingsCopy.title, SettingsCopy.AnimatedButton(false))
       assert(rig.uow.accounts.settingsOf(account).exists(_.animatedMood))
       assertEquals(settingsAudits(rig), List(List("animated_mood")))
+
+  test("animated recaps switch on and off for every account, audited, and say when discreet mode keeps their values"):
+    withRig: rig =>
+      val account = rig.seedAccount()
+      hub(rig)
+      val on = texts(rig.tapOn(SettingsCopy.title, SettingsCopy.RecapsButton(false)))
+      assert(rig.uow.accounts.settingsOf(account).exists(_.animatedRecaps))
+      assert(on.contains(SettingsCopy.changed(SettingsCopy.recapsName, "off", "on")), on)
+      val discreet = texts(rig.tapOn(SettingsCopy.title, SettingsCopy.DiscreetButton(false)))
+      assert(discreet.contains("Animated recaps: on, without values while reminders are discreet"), discreet)
+      rig.tapOn(SettingsCopy.title, SettingsCopy.RecapsButton(true))
+      assert(rig.uow.accounts.settingsOf(account).exists(!_.animatedRecaps))
+      assertEquals(settingsAudits(rig), List(List("animated_recaps"), List("discreet"), List("animated_recaps")))
 
   test("Reminders and reports opens the /reminders hub, and Privacy the /privacy card, in the card's place"):
     withRig: rig =>

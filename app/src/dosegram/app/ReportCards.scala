@@ -27,11 +27,14 @@ import dosegram.render.card.MonthData
 import dosegram.render.card.MonthDaysData
 import dosegram.render.card.MonthFoodDay
 import dosegram.render.card.MonthMeals
+import dosegram.render.card.MonthMotionData
 import dosegram.render.card.MonthNightsData
 import dosegram.render.card.MonthPosterData
 import dosegram.render.card.MonthWaterDay
 import dosegram.render.card.MonthWeek
 import dosegram.render.card.MoodCalendarData
+import dosegram.render.card.MotionMood
+import dosegram.render.card.MotionSeries
 import dosegram.render.card.PosterDay
 import dosegram.render.card.SleepEvidence
 import dosegram.render.card.SleepNightBar
@@ -167,6 +170,26 @@ object ReportCards:
         PosterDay(recorded.filter(tracked), figures.moodDays.get(date).filter(_ => tracked(Domain.Mood)).map(dayMood))
       }
       MonthPosterData(figures.month, WeekStart, tracked, days)
+
+  /** IMG-31 (supervisor decision, 2026-11-28): each of mood, water and sleep that met the gate of R-INS-11, as page 2
+    * and page 3 draw them, with each day's record and the month's figures. Medication and food are never on it. `None`
+    * when none of the three met its gate.
+    */
+  def monthMotion(figures: MonthFigures): Option[MonthMotionData] =
+    val dates = MonthStats.window(figures.month).dates.toVector
+    val mood = figures.mood.filter(_.meetsGate).map { domain =>
+      MotionMood(dates.map(date => figures.moodDays.get(date).map(dayMood)), domain.figures.checkInDays)
+    }
+    val water = figures.hydration.filter(_.meetsGate).map { domain =>
+      val days = dates.map(date => figures.hydrationDays.get(date).filter(_.entries > 0).map(_.totalMl))
+      MotionSeries(days, domain.recordedDays, domain.figures.meanMl.shown)
+    }
+    val sleep = figures.sleep.filter(_.meetsGate).map { domain =>
+      val days = dates.map(date => figures.sleepDays.get(date).map(_.minutes))
+      MotionSeries(days, domain.recordedDays, domain.figures.averageMinutes.shown.map(Math.round(_).toInt))
+    }
+    Option.when(mood.isDefined || water.isDefined || sleep.isDefined):
+      MonthMotionData(figures.month, figures.daysWithRecords, mood, water, sleep)
 
   /** IMG-30 (analytics round 6): each shown area among water, food, sleep and mood with its recorded days per week from
     * the week of 1 January and per month, in the card's order. Medication is never on it (VISUALS section 7.3). `None`

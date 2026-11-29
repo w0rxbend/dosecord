@@ -343,7 +343,9 @@ class CallbackCodecSuite extends munit.ScalaCheckSuite:
         // The record summary, version 2 (supervisor decision, 2026-11-28).
         601 -> "export.summary_month",
         602 -> "export.summary_names",
-        603 -> "export.summary_make"
+        603 -> "export.summary_make",
+        // The month in motion (supervisor decision, 2026-11-28).
+        614 -> "settings.recaps"
       )
     )
 

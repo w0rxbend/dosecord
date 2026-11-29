@@ -189,15 +189,16 @@ final case class WeekObservation(windowDays: Int, sentence: String)
 final case class WeekHighlightsView(from: LocalDate, rows: List[DayHighlight], observation: Option[WeekObservation])
 
 /** How the account wants its images drawn: the image theme (VISUALS_AND_ANALYTICS section 3.3.3), discreet mode
-  * (VA-PV-03) and whether a mood answer moves (VISUALS section 4.6). All are account settings the Mini App changes.
-  * `isNamed` draws medication names (privacy L3), which only the record summary asks for (VISUALS DOC-01); a chat image
-  * never does.
+  * (VA-PV-03), whether a mood answer moves (VISUALS section 4.6) and whether the monthly report ends with the month in
+  * motion (IMG-31). All are account settings the chat and the Mini App change. `isNamed` draws medication names
+  * (privacy L3), which only the record summary asks for (VISUALS DOC-01); a chat image never does.
   */
 final case class CardLook(
     theme: ImageTheme,
     isDiscreet: Boolean,
     isAnimated: Boolean = false,
-    isNamed: Boolean = false
+    isNamed: Boolean = false,
+    hasRecaps: Boolean = false
 ):
   require(!(isNamed && isDiscreet), "a discreet card names nothing")
 
@@ -206,19 +207,42 @@ object CardLook:
   /** The record summary's cards (VISUALS DOC-01): light theme only, still, named when the user's names are shown. */
   def document(withNames: Boolean): CardLook = CardLook(ImageTheme.Light, isDiscreet = false, isNamed = withNames)
 
-  /** Discreet mode keeps every image still (supervisor decision, 2026-11-28): a moving picture draws the eye to a chat
-    * the user asked to keep quiet, so the still card is sent as before.
+  /** Discreet mode keeps every mood answer still (supervisor decision, 2026-11-28): a moving picture draws the eye to a
+    * chat the user asked to keep quiet, so the still card is sent as before. The month in motion is a scheduled report
+    * the user turned on for itself; in discreet mode it moves a generic blob and draws no value (VISUALS IMG-31).
     */
   def of(settings: AccountSettings): CardLook =
-    CardLook(settings.imageTheme, settings.isDiscreet, isAnimated = settings.animatedMood && !settings.isDiscreet)
+    CardLook(
+      settings.imageTheme,
+      settings.isDiscreet,
+      isAnimated = settings.animatedMood && !settings.isDiscreet,
+      hasRecaps = settings.animatedRecaps
+    )
 
 /** The animated form of a card (VISUALS section 4.6): its frames as SVG documents of profile 1, the frame rate, the key
   * of the picture, which is the same for everyone (a mood state, VA-BL-11), and a neutral file name. The report worker
   * draws it after the still card it belongs to and sends the still in its place when the video cannot be made in time.
+  * A video `drawnAhead` is one of a scheduled report (the month in motion, VISUALS IMG-31): the pre-render draws it
+  * outside every request, within its own longer budget, and its key is the account's.
   */
-final case class CardMotion(frames: List[String], framesPerSecond: Int, sharedKey: String, fileName: String):
+final case class CardMotion(
+    frames: List[String],
+    framesPerSecond: Int,
+    sharedKey: String,
+    fileName: String,
+    drawnAhead: Boolean = false
+):
   require(frames.nonEmpty, "an animation has frames")
   require(framesPerSecond > 0, "a positive frame rate")
+  require(
+    frames.size <= framesPerSecond * CardMotion.MaxSeconds,
+    s"an animation lasts at most ${CardMotion.MaxSeconds} s"
+  )
+
+object CardMotion:
+
+  /** No animation lasts longer (VISUALS IMG-31): a recap is a short look back, not a film. */
+  val MaxSeconds: Int = 8
 
 /** One card as an event lays it out (stages 2 to 4 of ARCHITECTURE section 12.1, pure and without input or output): the
   * SVG document of profile 1, its text equivalent, a neutral file name and the spoiler flag. It holds no image bytes
@@ -256,6 +280,11 @@ trait StatusCards:
 
   /** IMG-24, the month in one image, sent after the pages of IMG-05; `None` when no area it draws is shown. */
   def monthPoster(view: MonthCardView, look: CardLook): Option[CardPage] = None
+
+  /** IMG-31, the month in motion: its closing frame as the still page and its video as the page's motion, drawn ahead;
+    * `None` when none of mood, water and sleep met its gate.
+    */
+  def monthMotion(view: MonthCardView, look: CardLook): Option[CardPage] = None
 
   /** IMG-30, the one-year card of `/stats year`; `None` when no area it draws has a record in the year. */
   def year(view: YearFigures, look: CardLook): Option[CardPage] = None

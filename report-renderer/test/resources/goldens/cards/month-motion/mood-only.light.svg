@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<defs>
+  <radialGradient id="g1" gradientUnits="userSpaceOnUse" cx="482.46" cy="338.39" r="169.44"><stop offset="0" stop-color="#bbd3b5"/><stop offset="1" stop-color="#8dac86"/></radialGradient>
+</defs>
+<rect width="1080" height="1080" fill="#eef5f8"/>
+<text x="64" y="120" font-family="IBM Plex Sans Condensed" font-weight="500" font-size="64" fill="#13242e">Your month in motion</text>
+<text x="1016" y="120" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#435561" text-anchor="end">February 2026</text>
+<g>
+  <ellipse cx="528.67" cy="577" rx="105" ry="4.5" fill="#cdd6db"/>
+  <path d="M683.82 400 C685.32 434.44 668.23 481.06 642.37 506.11 C616.52 531.17 565.8 551.03 528.67 550.33 C491.53 549.64 444.57 526.99 419.55 501.94 C394.54 476.88 379.41 435.25 378.58 400 C377.75 364.75 389.54 315.17 414.55 290.45 C439.57 265.73 492.2 250.17 528.67 251.67 C565.14 253.18 607.5 274.77 633.36 299.49 C659.22 324.21 682.32 365.56 683.82 400 Z" fill="url(#g1)" stroke="#435561" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="487.08" cy="384.6" rx="11.55" ry="6.35" fill="#13242e"/>
+  <circle cx="483.07" cy="382.05" r="4" fill="#bbd3b5"/>
+  <ellipse cx="570.26" cy="384.6" rx="11.55" ry="6.35" fill="#13242e"/>
+  <circle cx="566.25" cy="382.05" r="4" fill="#bbd3b5"/>
+  <path d="M497.49 436.97 Q528.67 444.67 559.84 436.97" fill="none" stroke="#13242e" stroke-width="6.93" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="540" y="680" font-family="IBM Plex Sans" font-weight="600" font-size="56" fill="#13242e" text-anchor="middle">Day 14 of 28</text>
+<g>
+  <circle cx="81" cy="780" r="8" fill="none" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g>
+  <circle cx="115" cy="780" r="8" fill="none" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g>
+  <circle cx="149" cy="780" r="8" fill="none" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g>
+  <circle cx="183" cy="780" r="8" fill="none" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g>
+  <circle cx="217" cy="780" r="10" fill="#940f52"/>
+</g>
+<g>
+  <circle cx="251" cy="780" r="10" fill="#940f52"/>
+</g>
+<g>
+  <circle cx="285" cy="780" r="8" fill="none" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g>
+  <circle cx="319" cy="780" r="10" fill="#940f52"/>
+</g>
+<g>
+  <circle cx="353" cy="780" r="10" fill="#940f52"/>
+</g>
+<g>
+  <circle cx="387" cy="780" r="8" fill="none" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g>
+  <circle cx="421" cy="780" r="10" fill="#940f52"/>
+</g>
+<g>
+  <circle cx="455" cy="780" r="10" fill="#940f52"/>
+</g>
+<g>
+  <circle cx="489" cy="780" r="8" fill="none" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g>
+  <circle cx="523" cy="780" r="10" fill="#940f52"/>
+</g>
+<g>
+  <circle cx="557" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="591" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="625" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="659" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="693" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="727" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="761" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="795" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="829" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="863" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="897" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="931" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="965" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="999" cy="780" r="4" fill="#cdd6db"/>
+</g>
+<g>
+  <circle cx="86" cy="852" r="10" fill="#940f52"/>
+</g>
+<text x="120" y="866" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Day with a check-in</text>
+<g>
+  <circle cx="528.44" cy="852" r="8" fill="none" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="562.44" y="866" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">No record</text>
+<text x="64" y="1016" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78">Recorded entries only. Not medical advice.</text>
+</svg>

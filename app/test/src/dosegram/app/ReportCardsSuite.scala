@@ -225,4 +225,35 @@ class ReportCardsSuite extends munit.FunSuite:
     assert(!page.altText.contains("Medication"), page.altText)
     assertEquals(cards.year(year(None, None), look), None, "medication alone has no year card")
     assertEquals(cards.year(year(Some(Map.empty), None), look), None, "an area without a record draws no year card")
+
+  test("the month in motion shows mood, water and sleep at their gate only, drawn ahead, its close the still (IMG-31)"):
+    val doses = Some(days(1 to 20)(_ => MedicationDay(Map(medication -> DoseBuckets.ofResolved(AdherenceCounts(2, 0, 0, 0))))))
+    val month = figures(
+      medicationDays = doses,
+      water = Some(days(1 to 20)(_ => HydrationDay(1800, 3, Some(2000)))),
+      mood = Some(days(1 to 20)(day => MoodDay(1, 1 + day % 5, 1, 5, 0, 0))),
+      sleep = Some(days(1 to 10)(_ => SleepNight(420, None))),
+      food = Some(days(1 to 20)(_ => dosegram.core.domain.insights.MealDay(1, 1, 1, 0)))
+    )
+    val data = ReportCards.monthMotion(month).getOrElse(fail("no month in motion"))
+    assertEquals((data.mood.map(_.checkInDays), data.water.map(_.recordedDays), data.sleep), (Some(20), Some(20), None))
+    assertEquals(data.water.flatMap(_.mean), Some(1800))
+    assertEquals(data.mood.get.days.count(_.isDefined), 20)
+    val page = cards.monthMotion(view(month), look).getOrElse(fail("no page"))
+    assertEquals(page.templateId, "card.month.motion.v1")
+    assertEquals(page.sharedKey, None, "a personal picture, keyed by the report")
+    assert(page.svg.contains("20 check-in days"), "the still is the closing frame")
+    assert(!page.altText.contains("Medication") && !page.altText.contains("Food"), page.altText)
+    assert(page.altText.contains("Water: 1.8 l a day on average, 20 days."), page.altText)
+    val motion = page.motion.getOrElse(fail("no video"))
+    assert(motion.drawnAhead, "drawn by the pre-render")
+    assertEquals((motion.frames.size, motion.framesPerSecond, motion.fileName), (31 + 10 + 34 + 26, 15, "dosegram-month-motion.mp4"))
+    assert(motion.frames.forall(_.contains("""width="720"""")))
+    assert(motion.sharedKey.startsWith("card.motion."), motion.sharedKey)
+    assertEquals(dosegram.core.ports.CardMotion.MaxSeconds, dosegram.render.card.MonthMotionCard.MaxSeconds)
+    val discreet = cards.monthMotion(view(month), look.copy(isDiscreet = true)).getOrElse(fail("no discreet page"))
+    assertEquals((discreet.hasSpoiler, discreet.discreetCaption), (true, Some("Your month in motion.")))
+    assertEquals(cards.monthMotion(view(figures(medicationDays = doses)), look), None, "medication alone does not move")
+    val belowGate = figures(water = Some(days(1 to 13)(_ => HydrationDay(1800, 3, Some(2000)))))
+    assertEquals(cards.monthMotion(view(belowGate), look), None, "no area at its gate")
 end ReportCardsSuite

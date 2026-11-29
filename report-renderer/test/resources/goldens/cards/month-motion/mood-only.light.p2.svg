@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<rect width="1080" height="1080" fill="#eef5f8"/>
+<text x="64" y="120" font-family="IBM Plex Sans Condensed" font-weight="500" font-size="64" fill="#13242e">Your month in motion</text>
+<text x="1016" y="120" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#435561" text-anchor="end">February 2026</text>
+<text x="64" y="260" font-family="IBM Plex Sans" font-weight="600" font-size="56" fill="#13242e">16 of 28 days with records</text>
+<g>
+  <circle cx="78" cy="346" r="14" fill="#940f52"/>
+</g>
+<text x="108" y="360" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Mood</text>
+<text x="108" y="416" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#13242e">16 check-in days</text>
+<text x="64" y="1016" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78">Recorded entries only. Not medical advice.</text>
+</svg>

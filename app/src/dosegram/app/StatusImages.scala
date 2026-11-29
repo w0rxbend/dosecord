@@ -73,6 +73,7 @@ import dosegram.render.card.MealProgress
 import dosegram.render.card.MedicationRow
 import dosegram.render.card.MedicationStripCard
 import dosegram.render.card.MonthCard
+import dosegram.render.card.MonthMotionCard
 import dosegram.render.card.MonthPages
 import dosegram.render.card.MonthPosterCard
 import dosegram.render.card.MoodCard
@@ -122,6 +123,7 @@ import dosegram.render.text.TextFitter
 import dosegram.render.tokens.Domain
 import dosegram.render.tokens.Theme
 
+import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -277,6 +279,23 @@ final class RenderedStatusCards extends StatusCards:
   override def monthPoster(view: MonthCardView, look: CardLook): Option[CardPage] =
     ReportCards.monthPoster(view.figures).map(data => page(look)(MonthPosterCard.render(data, contextOf(look))))
 
+  /** IMG-31 (supervisor decision, 2026-11-28): the month in motion. The page is its closing frame, the still that the
+    * adapter sends when the video's bytes are gone; the video is drawn ahead by the pre-render. Both are personal: the
+    * report keys them by the account, and until then the video's key is its frames' digest.
+    */
+  override def monthMotion(view: MonthCardView, look: CardLook): Option[CardPage] =
+    ReportCards
+      .monthMotion(view.figures)
+      .map: data =>
+        val context = contextOf(look)
+        val output = MonthMotionCard.render(data, context)
+        val frames = output.frames.toList.map(SvgEmitter.emit)
+        val digest = MessageDigest.getInstance("SHA-256")
+        frames.foreach(frame => digest.update(frame.getBytes(UTF_8)))
+        val key = s"card.motion.${HexFormat.of().formatHex(digest.digest())}"
+        val motion = CardMotion(frames, output.framesPerSecond, key, output.fileName, drawnAhead = true)
+        page(look)(MonthMotionCard.still(data, context)).copy(motion = Some(motion))
+
   /** IMG-30 (analytics round 6): the one-year card, when water, food, sleep or mood has a record in the year. */
   override def year(view: YearFigures, look: CardLook): Option[CardPage] =
     ReportCards.year(view).map(data => page(look)(YearCard.render(data, contextOf(look))))
@@ -406,7 +425,9 @@ final class RenderedCardDrawing(
     store: AssetStore,
     fileIds: FileIdCache,
     log: String => Unit,
-    notices: DrawingNotices
+    notices: DrawingNotices,
+    aheadMotions: MotionRenderer,
+    maxAnimationBytes: Int = StatusImages.MaxAnimationBytes
 ) extends CardDrawing:
 
   import RenderedStatusCards.*
@@ -441,7 +462,8 @@ final class RenderedCardDrawing(
           reference(key, page)
 
   // An animation is the same for everyone in its state and theme: once it is stored or uploaded it is not drawn again.
-  // A video that cannot be made is logged by its template and the kind of failure only, and the still is sent.
+  // A video that cannot be made, or that is larger than the cap, is logged by its template and the kind of failure
+  // only, and the still is sent. A video drawn ahead of a scheduled report has the pre-render's longer budget.
   private def animated(
       motion: CardMotion,
       photo: AttachmentRef,
@@ -450,7 +472,11 @@ final class RenderedCardDrawing(
   ): Option[AttachmentRef] =
     val isReady = isKept(motion.sharedKey, MediaKind.Animation)
     def drawn: Boolean =
-      withNotice(chat)(motions.render(motion.frames.toVector, motion.framesPerSecond)) match
+      val drawer = if motion.drawnAhead then aheadMotions else motions
+      withNotice(chat)(drawer.render(motion.frames.toVector, motion.framesPerSecond)) match
+        case Right(video) if video.byteCount > maxAnimationBytes =>
+          log(s"animation not drawn, still sent: template=${page.templateId} reason=TooLarge")
+          false
         case Right(video) =>
           store.put(motion.sharedKey, video.toArray, AssetStore.Mp4)
           true
@@ -659,18 +685,31 @@ object StatusImages:
     */
   val MotionBudgetMillis: Long = 4000
 
-  /** `motionBudgetMillis` is [[MotionBudgetMillis]] in production; a suite on a loaded build host gives more, as the
-    * pixel tests give their rasteriser a minute.
+  /** How long the pre-render may spend on the video of a scheduled report (VISUALS IMG-31): a month in motion took
+    * about 6 seconds on the development host (PERFORMANCE.md section 4.8), and nobody waits on it, since it is drawn in
+    * the 30 minutes before the report.
+    */
+  val AheadMotionBudgetMillis: Long = 30000
+
+  /** The largest video kept and sent (VISUALS IMG-31): a month in motion measured about 1.3 MB; Telegram takes 50 MB.
+    */
+  val MaxAnimationBytes: Int = 4 * 1024 * 1024
+
+  /** `motionBudgetMillis` is [[MotionBudgetMillis]] and `aheadMotionBudgetMillis` [[AheadMotionBudgetMillis]] in
+    * production; a suite on a loaded build host gives more, as the pixel tests give their rasteriser a minute.
     */
   def over(
       rasteriser: Rasteriser,
       stores: Stores,
       log: String => Unit,
-      motionBudgetMillis: Long = MotionBudgetMillis
+      motionBudgetMillis: Long = MotionBudgetMillis,
+      aheadMotionBudgetMillis: Long = AheadMotionBudgetMillis
   ): StatusImages =
     val notices = DrawingNotices(log)
     val motions = MotionRenderer(rasteriser, motionBudgetMillis)
-    val drawing = RenderedCardDrawing(CardRenderer(rasteriser), motions, stores.assets, stores.fileIds, log, notices)
+    val ahead = MotionRenderer(rasteriser, aheadMotionBudgetMillis)
+    val drawing =
+      RenderedCardDrawing(CardRenderer(rasteriser), motions, stores.assets, stores.fileIds, log, notices, ahead)
     StatusImages(
       stores.assets,
       stores.fileIds,
