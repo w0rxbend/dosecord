@@ -1,13 +1,18 @@
 package dosegram.app
 
-import dosegram.core.domain.insights.Comparison
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.insights.DoseBuckets
+import dosegram.core.domain.insights.DoseSlot
+import dosegram.core.domain.insights.Insight
 import dosegram.core.domain.insights.InsightRule as CoreRule
+import dosegram.core.domain.insights.InsightSource
 import dosegram.core.domain.insights.MedicationDay
 import dosegram.core.domain.insights.MonthFigures
 import dosegram.core.domain.insights.MonthStats
 import dosegram.core.domain.insights.MoodDay
+import dosegram.core.domain.insights.PatternCards
+import dosegram.core.domain.insights.PatternEvidence
+import dosegram.core.domain.insights.PatternRow
 import dosegram.core.domain.insights.SleepRegularityFigures
 import dosegram.core.domain.insights.TrendDomain
 import dosegram.core.domain.insights.YearFigures
@@ -19,6 +24,7 @@ import dosegram.render.blob.MoodState
 import dosegram.render.card.CalendarData
 import dosegram.render.card.DayAdherence
 import dosegram.render.card.DoseCounts
+import dosegram.render.card.DoseTime
 import dosegram.render.card.InsightData
 import dosegram.render.card.InsightGroup
 import dosegram.render.card.InsightRule
@@ -69,25 +75,50 @@ object ReportCards:
       case TrendDomain.Sleep      => Domain.Sleep -> TrendScale.FromZero
       case TrendDomain.Nutrition  => Domain.Food -> TrendScale.FromZero
 
-  /** IMG-13 draws a comparison whose outcome is the daily mood; other outcomes have no card. */
-  def insight(shown: Comparison.Shown): Option[InsightData] =
-    val rule = shown.rule match
-      case CoreRule.WaterGoalAndMood                             => Some(InsightRule.WaterGoalMood)
-      case CoreRule.SleepGoalAndMood                             => Some(InsightRule.SleepGoalMood)
-      case CoreRule.BedtimeAndMood                               => Some(InsightRule.BedtimeMood)
-      case CoreRule.WorkDaysAndMood                              => Some(InsightRule.WorkDayMood)
-      case CoreRule.WorkDaysAndSleep | CoreRule.WorkDaysAndWater => None
-      // IR-05 is text only until the card has its group labels (supervisor decision, 2026-11-28).
-      case CoreRule.PlannedMealsAndMood => None
-    rule.map(drawn =>
-      InsightData(
-        drawn,
-        shown.window.start,
-        shown.window.end,
-        InsightGroup(shown.first.days, shown.first.mean),
-        InsightGroup(shown.second.days, shown.second.mean)
-      )
-    )
+  /** IMG-13 of any insight the engine shows (supervisor decision, 2026-11-28), its figures from the core's one pattern
+    * card, so the image and the Mini App's card show the same values as the sentence.
+    */
+  def insight(insight: Insight): InsightData =
+    val card = PatternCards.of(insight)
+    val rule = insight match
+      case Insight.Pattern(shown, _)    => patternRule(shown.rule)
+      case Insight.Timing(statement, _) =>
+        InsightRule.DoseTimes(doseTime(statement.highest.slot), doseTime(statement.lowest.slot))
+      case Insight.Baseline(statement, _) => InsightRule.OwnWeeks(areaOf(card.source), statement.weeks)
+    InsightData(rule, card.window.start, card.window.end, insightGroup(card.first), insightGroup(card.second))
+
+  private def patternRule(rule: CoreRule): InsightRule =
+    rule match
+      case CoreRule.WaterGoalAndMood    => InsightRule.WaterGoalMood
+      case CoreRule.SleepGoalAndMood    => InsightRule.SleepGoalMood
+      case CoreRule.BedtimeAndMood      => InsightRule.BedtimeMood
+      case CoreRule.WorkDaysAndMood     => InsightRule.WorkDayMood
+      case CoreRule.WorkDaysAndSleep    => InsightRule.WorkDaySleep
+      case CoreRule.WorkDaysAndWater    => InsightRule.WorkDayWater
+      case CoreRule.PlannedMealsAndMood => InsightRule.PlannedMealsMood
+
+  private def doseTime(slot: DoseSlot): DoseTime =
+    slot match
+      case DoseSlot.Morning => DoseTime.Morning
+      case DoseSlot.Midday  => DoseTime.Midday
+      case DoseSlot.Evening => DoseTime.Evening
+      case DoseSlot.Night   => DoseTime.Night
+
+  private def areaOf(source: InsightSource): Domain =
+    source match
+      case InsightSource.Sleep                         => Domain.Sleep
+      case InsightSource.Hydration                     => Domain.Water
+      case InsightSource.Medication                    => Domain.Medication
+      case InsightSource.Nutrition                     => Domain.Food
+      case InsightSource.Mood | InsightSource.Calendar => Domain.Mood
+
+  /** A row of the core's card as the renderer's group: IR-07 carries its late count out of the answered doses. */
+  private def insightGroup(row: PatternRow): InsightGroup =
+    row.evidence match
+      case PatternEvidence.Doses(late, answered) => InsightGroup(answered, late.toDouble)
+      case PatternEvidence.Days(n)               => InsightGroup(n, row.value)
+      case PatternEvidence.Nights(n)             => InsightGroup(n, row.value)
+      case PatternEvidence.Weeks(n)              => InsightGroup(n, row.value)
 
   /** Page 1 of IMG-05: a domain has a row only when it met the section gate of R-INS-11. */
   def monthPage(figures: MonthFigures): MonthData =

@@ -369,9 +369,12 @@ export interface InsightMonth {
 export interface InsightItem {
   readonly id: string;
   readonly text: string;
+  /** The period the pattern read, and each of its two rows with what it counts. */
+  readonly period: string;
+  readonly evidence: string;
   readonly howWorkedOut: readonly string[];
-  /** Its pattern card: each group's mood mean with its days (IR-05; supervisor decision, 2026-11-28). */
-  readonly chart?: Chart;
+  /** Its pattern card, which every rule has (supervisor decision, 2026-11-28). */
+  readonly chart: Chart;
 }
 
 /** One month of an area of the year: `text` is the cell as `/stats year` prints it. */
@@ -484,6 +487,8 @@ export interface InsightList {
   /** The patterns close to their minimum data, with the count still needed. */
   readonly close: readonly string[];
   readonly notice?: string;
+  /** With no pattern shown: the areas a pattern could read that are not turned on. */
+  readonly areasOff?: string;
 }
 
 // ---------- tracking domains (MINI_APP 7.7, 7.9, 7.12) ----------

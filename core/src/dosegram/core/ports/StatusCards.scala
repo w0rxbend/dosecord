@@ -2,9 +2,9 @@ package dosegram.core.ports
 
 import dosegram.contracts.AttachmentRef
 import dosegram.contracts.ChatRef
-import dosegram.core.domain.insights.Comparison
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.insights.DayHighlight
+import dosegram.core.domain.insights.Insight
 import dosegram.core.domain.insights.MonthFigures
 import dosegram.core.domain.insights.SleepRegularityFigures
 import dosegram.core.domain.insights.TrendDomain
@@ -260,8 +260,9 @@ trait StatusCards:
   /** IMG-30, the one-year card of `/stats year`; `None` when no area it draws has a record in the year. */
   def year(view: YearFigures, look: CardLook): Option[CardPage] = None
 
-  /** IMG-13: one comparison the insight engine passed; `None` for a rule the card cannot draw. */
-  def insight(view: Comparison.Shown, look: CardLook): Option[CardPage] = None
+  /** IMG-13: one insight the engine passed, any rule (supervisor decision, 2026-11-28); `None` when no card is drawn.
+    */
+  def insight(view: Insight, look: CardLook): Option[CardPage] = None
 
   /** IMG-04: the weekly card. */
   def week(view: WeekCardView, look: CardLook): Option[CardPage] = None

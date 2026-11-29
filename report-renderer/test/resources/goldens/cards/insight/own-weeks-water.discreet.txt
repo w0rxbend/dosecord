@@ -1,0 +1,5 @@
+file: dosegram-pattern.png
+spoiler: true
+caption: A pattern in your records.
+alt: A pattern in your records, 6 Oct to 9 Nov. In the last 7 days you logged 1.9 l of water a day on average, 0.3 l higher than your previous 4 weeks, 1.6 l. Water is the average of the totals you logged each day. This is a count over your own records. It cannot show a cause.
+full: A pattern in your records, 6 Oct to 9 Nov. In the last 7 days you logged 1.9 l of water a day on average, 0.3 l higher than your previous 4 weeks, 1.6 l. Water is the average of the totals you logged each day. This is a count over your own records. It cannot show a cause.

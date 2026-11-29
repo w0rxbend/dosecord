@@ -6,7 +6,9 @@ import dosegram.render.card.DoseCounts
 import dosegram.render.card.FoodDayData
 import dosegram.render.card.HighlightRow
 import dosegram.render.card.InsightData
+import dosegram.render.card.InsightGroup
 import dosegram.render.card.InsightRule
+import dosegram.render.card.InsightScale
 import dosegram.render.card.MainMeal
 import dosegram.render.card.MilestoneData
 import dosegram.render.card.MonthDaysData
@@ -193,6 +195,18 @@ trait ImageCopy:
   def insightDays(days: Int): String
   def insightScaleNote(outcome: Domain): String
   def insightNotCause: String
+
+  /** The fixed sentence of a count over times of day or weeks (IR-07, IR-11), as the chat's catalogue words it. */
+  def insightCountNotCause: String
+
+  /** A group's value in the rule's unit, as the value column prints it. */
+  def insightFigure(rule: InsightRule, group: InsightGroup): String
+
+  /** What a group counts, printed under its track. */
+  def insightSize(rule: InsightRule, isFirst: Boolean, days: Int): String
+
+  /** A mark under the shared track. */
+  def insightTick(scale: InsightScale, value: Double): String
   def insightText(insight: InsightData): String
   def insightDiscreet: String
 

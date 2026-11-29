@@ -33,13 +33,15 @@
         <p class="muted">{list.windowLabel}</p>
         {#if list.items.length === 0}
           <p>{en.insights.noPattern}</p>
+          {#if list.areasOff}<p class="muted">{list.areasOff}</p>{/if}
         {/if}
         <ul class="plain stack">
           {#each list.items as item (item.id)}
             <li class="stack">
               <p>{item.text}</p>
-              <!-- A pattern card (IR-05): each group's mood mean with its days, the sentence as its name. -->
-              {#if item.chart}<ChartFigure chart={item.chart} id="pattern-{item.id}" />{/if}
+              <p class="muted">{item.period} {item.evidence}</p>
+              <!-- Every rule's pattern card: its two rows on one scale, the sentence as its name. -->
+              <ChartFigure chart={item.chart} id="pattern-{item.id}" />
               <details>
                 <summary>{en.insights.howWorkedOut}</summary>
                 {#each item.howWorkedOut as line, index (index)}<p class="muted">{line}</p>{/each}

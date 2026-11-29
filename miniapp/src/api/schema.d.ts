@@ -1753,8 +1753,10 @@ export interface components {
         InsightItem: {
             id: string;
             text: string;
+            period: string;
+            evidence: string;
             howWorkedOut?: string[];
-            chart?: components["schemas"]["Chart"];
+            chart: components["schemas"]["Chart"];
         };
         /** InsightList */
         InsightList: {
@@ -1765,6 +1767,7 @@ export interface components {
             items?: components["schemas"]["InsightItem"][];
             close?: string[];
             notice?: string;
+            areasOff?: string;
         };
         /** InsightMedicationRow */
         InsightMedicationRow: {

@@ -4,11 +4,14 @@ import dosegram.render.blob.MoodReading
 import dosegram.render.card.DayAdherence
 import dosegram.render.card.DayData
 import dosegram.render.card.DoseCounts
+import dosegram.render.card.DoseTime
 import dosegram.render.card.FoodDayData
 import dosegram.render.card.HighlightFigure
 import dosegram.render.card.HighlightRow
 import dosegram.render.card.InsightData
+import dosegram.render.card.InsightGroup
 import dosegram.render.card.InsightRule
+import dosegram.render.card.InsightScale
 import dosegram.render.card.MainMeal
 import dosegram.render.card.MilestoneData
 import dosegram.render.card.MilestoneKind
@@ -423,19 +426,54 @@ object UkrainianImageCopy extends ImageCopy:
         if isFirst then "Після ночей, коли сон досяг цілі" else "Після коротших ночей"
       case InsightRule.BedtimeMood =>
         if isFirst then "Після ночей зі звичним часом відбою" else "Після інших ночей"
-      case InsightRule.WorkDayMood => if isFirst then "Робочі дні" else "Вихідні"
+      case InsightRule.WorkDayMood | InsightRule.WorkDayWater => if isFirst then "Робочі дні" else "Вихідні"
+      case InsightRule.PlannedMealsMood                       =>
+        if isFirst then "Усі заплановані прийоми їжі записано" else "Інші дні із записаною їжею"
+      case InsightRule.WorkDaySleep               => if isFirst then "Ночі робочих днів" else "Ночі вихідних"
+      case InsightRule.DoseTimes(highest, lowest) => doseTime(if isFirst then highest else lowest)
+      case InsightRule.OwnWeeks(_, weeks)         =>
+        if isFirst then "Останні 7 днів" else s"Ваші попередні ${weeksCount(weeks)}"
 
   def insightValue(value: Double): String =
     BigDecimal(value).setScale(1, BigDecimal.RoundingMode.HALF_UP).toString.replace('.', ',')
 
   def insightDays(days: Int): String = this.days(days)
 
-  def insightScaleNote(outcome: Domain): String = "Настрій — середнє за день за шкалою від 1 до 5."
+  def insightScaleNote(outcome: Domain): String =
+    outcome match
+      case Domain.Sleep      => "Сон — середня тривалість записаних ночей."
+      case Domain.Water      => "Вода — середнє з денних підсумків, які ви записали."
+      case Domain.Medication => "Серед доз із відповіддю в кожну частину дня."
+      case _                 => "Настрій — середнє за день за шкалою від 1 до 5."
 
   def insightNotCause: String = "Це порівняння ваших власних днів. Воно не показує причину."
 
+  def insightCountNotCause: String = "Це підрахунок ваших власних записів. Він не може показати причину."
+
+  def insightFigure(rule: InsightRule, group: InsightGroup): String =
+    rule.scale match
+      case InsightScale.Levels      => insightValue(group.value)
+      case InsightScale.Minutes     => duration(Math.round(group.value).toInt)
+      case InsightScale.Millilitres => s"${roundedLitres(group.value)} л"
+      case InsightScale.DoseShare   => s"${Math.round(group.value)} з ${group.days}"
+
+  def insightSize(rule: InsightRule, isFirst: Boolean, days: Int): String =
+    rule match
+      case InsightRule.WorkDaySleep    => nights(days)
+      case InsightRule.DoseTimes(_, _) => counted(days, "доза з відповіддю", "дози з відповіддю", "доз із відповіддю")
+      case InsightRule.OwnWeeks(_, _)  => if isFirst then s"Записи за ${daysOf(days)}" else weeksCount(days)
+      case _                           => this.days(days)
+
+  def insightTick(scale: InsightScale, value: Double): String =
+    scale match
+      case InsightScale.Levels      => value.toInt.toString
+      case InsightScale.Minutes     => s"${Math.round(value / 60)} год"
+      case InsightScale.Millilitres => s"${roundedLitres(value)} л"
+      case InsightScale.DoseShare   => percent(Math.round(value * 100).toInt)
+
   def insightText(insight: InsightData): String =
     val (first, second) = (insight.first, insight.second)
+    def figure(group: InsightGroup) = insightFigure(insight.rule, group)
     val groups = insight.rule match
       case InsightRule.WaterGoalMood =>
         s"У дні, коли ви досягли цілі щодо води (${days(first.days)}), ваш середній настрій був " +
@@ -451,12 +489,58 @@ object UkrainianImageCopy extends ImageCopy:
       case InsightRule.WorkDayMood =>
         s"У робочі дні (${days(first.days)}) ваш середній настрій був ${insightValue(first.value)}. " +
           s"У вихідні (${days(second.days)}) — ${insightValue(second.value)}."
+      case InsightRule.PlannedMealsMood =>
+        s"У дні, коли ви записали всі заплановані прийоми їжі (${days(first.days)}), ваш середній настрій був " +
+          s"${insightValue(first.value)}. В інші дні із записаною їжею (${days(second.days)}) — " +
+          s"${insightValue(second.value)}."
+      case InsightRule.WorkDaySleep =>
+        s"За ночі робочих днів (${nights(first.days)}) ви записали в середньому ${figure(first)} сну. " +
+          s"За ночі вихідних (${nights(second.days)}) — ${figure(second)}."
+      case InsightRule.WorkDayWater =>
+        s"У робочі дні (${days(first.days)}) ви записали в середньому ${figure(first)} води. " +
+          s"У вихідні (${days(second.days)}) — ${figure(second)}."
+      case InsightRule.DoseTimes(highest, lowest) =>
+        s"${doseTime(highest)}: відповідь пізніше або без відповіді — ${Math.round(first.value)} з ${first.days}. " +
+          s"${doseTime(lowest)}: ${Math.round(second.value)} з ${second.days}."
+      case InsightRule.OwnWeeks(area, weeks) => ownWeeks(area, weeks, first.value, second.value)
     Vector(
       s"$insightTitle, ${dateRange(insight.from, insight.to)}.",
       groups,
       insightScaleNote(insight.outcome),
-      insightNotCause
+      if insight.rule.comparesDays then insightNotCause else insightCountNotCause
     ).mkString(" ")
+
+  private def ownWeeks(area: Domain, weeks: Int, current: Double, previous: Double): String =
+    val earlier = s"за ваші попередні ${weeksCount(weeks)}"
+    val gap = Math.abs(current - previous)
+    area match
+      case Domain.Sleep =>
+        val word = if current > previous then "довше" else "коротше"
+        s"За останні 7 днів ви записали в середньому ${duration(Math.round(current).toInt)} сну за ніч, " +
+          s"на ${duration(Math.round(gap).toInt)} $word, ніж $earlier (${duration(Math.round(previous).toInt)})."
+      case Domain.Water =>
+        val word = if current > previous then "більше" else "менше"
+        s"За останні 7 днів ви записали в середньому ${roundedLitres(current)} л води на день, " +
+          s"на ${roundedLitres(gap)} л $word, ніж $earlier (${roundedLitres(previous)} л)."
+      case _ =>
+        val word = if current > previous then "більше" else "менше"
+        s"За останні 7 днів ваш середній настрій був ${insightValue(current)}, на ${insightValue(gap)} рівня " +
+          s"$word, ніж $earlier (${insightValue(previous)})."
+
+  private def doseTime(time: DoseTime): String =
+    time match
+      case DoseTime.Morning => "Ранкові дози"
+      case DoseTime.Midday  => "Денні дози"
+      case DoseTime.Evening => "Вечірні дози"
+      case DoseTime.Night   => "Нічні дози"
+
+  private def nights(n: Int): String = counted(n, "ніч", "ночі", "ночей")
+
+  private def weeksCount(n: Int): String = counted(n, "тиждень", "тижні", "тижнів")
+
+  /** A mean or a mark in litres with one place, rounded half up, with the decimal comma. */
+  private def roundedLitres(millilitres: Double): String =
+    (BigDecimal(millilitres) / 1000).setScale(1, BigDecimal.RoundingMode.HALF_UP).toString.replace('.', ',')
 
   def insightDiscreet: String = "Закономірність у ваших записах."
 

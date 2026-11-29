@@ -34,8 +34,8 @@ import dosegram.core.domain.nutrition.MealType
 import dosegram.core.domain.reminders.PromptKind
 import dosegram.core.domain.reminders.PromptPresets
 import dosegram.core.domain.sleep.SleepKind
-import dosegram.core.domain.insights.Comparison
 import dosegram.core.domain.insights.DateRange
+import dosegram.core.domain.insights.Insight
 import dosegram.core.domain.insights.InsightRule
 import dosegram.core.domain.insights.SleepRegularityFigures
 import dosegram.core.domain.insights.TrendDomain
@@ -134,7 +134,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       image("sleep")
 
     val months: mutable.ListBuffer[MonthCardView] = mutable.ListBuffer.empty
-    val insights: mutable.ListBuffer[Comparison.Shown] = mutable.ListBuffer.empty
+    val insights: mutable.ListBuffer[Insight] = mutable.ListBuffer.empty
 
     override def month(view: MonthCardView, look: CardLook): List[CardPage] =
       months += view
@@ -159,7 +159,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       years += view
       image("year")
 
-    override def insight(view: Comparison.Shown, look: CardLook): Option[CardPage] =
+    override def insight(view: Insight, look: CardLook): Option[CardPage] =
       insights += view
       image("insight")
     override def food(view: FoodCardView, look: CardLook): Option[CardPage] =
@@ -1243,7 +1243,39 @@ class CaptureFlowsSuite extends munit.FunSuite:
       val image = chat.rig.tapOn(InsightCopy.title, "Show as image")
       val photo = image.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
       assertEquals(photo.map(_.attachment.map(_.assetKey)), List(Some("insight")))
-      assertEquals(cards.insights.map(_.rule).toList, List(InsightRule.WaterGoalAndMood))
+      assertEquals(
+        cards.insights.collect { case Insight.Pattern(shown, _) => shown.rule }.toList,
+        List(InsightRule.WaterGoalAndMood)
+      )
+
+  test("/insights without a pattern names the areas a pattern could read that are not turned on"):
+    withChat(Profile.Telegram): chat =>
+      chat.grant(ConsentPurpose.Hydration, ConsentPurpose.Medication)
+      val lines = chat.rig.line("/insights").head
+      assert(lines.contains(InsightCopy.none), lines)
+      assert(lines.contains("Patterns read only the areas you turned on. Not on: Mood, Sleep, Food."), lines)
+      assertEquals(chat.rig.lastChoiceMap(InsightCopy.title).map(_.label), List(InsightCopy.CompareAcrossAreas))
+
+  test("Show as image draws a card for a rule IMG-13 did not draw before: the last 7 days against earlier weeks"):
+    val cards = RecordingCards()
+    withChat(Profile.Telegram, cards): chat =>
+      chat.grant(ConsentPurpose.Mood, ConsentPurpose.ImagesInChat)
+      val moods = MoodService(chat.rig.clock, SequentialIds())
+      val start = chat.rig.clock.at
+      (0 until 35).foreach { back =>
+        chat.rig.clock.at = start.minus(Duration.ofDays(back.toLong)).plus(Duration.ofHours(10))
+        val valence = Valence.of(if back < 7 then 5 else 3).get
+        chat.rig.uow.transaction(tx =>
+          moods.checkIn(tx, CheckIn(chat.account, valence, None, Nil, EntryDay.Today, EntrySource.Bot, s"w$back"))
+        )
+      }
+      chat.rig.clock.at = start
+      val text = chat.rig.line("/insights").head
+      assert(text.contains("In the last 7 days your average mood was"), text)
+      val image = chat.rig.tapOn(InsightCopy.title, "Show as image")
+      val photo = image.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
+      assertEquals(photo.map(_.attachment.map(_.assetKey)), List(Some("insight")))
+      assert(cards.insights.toList.exists(_.isInstanceOf[Insight.Baseline]), cards.insights)
 
   test("an unknown period is answered with the usage"):
     withChat(Profile.Telegram): chat =>

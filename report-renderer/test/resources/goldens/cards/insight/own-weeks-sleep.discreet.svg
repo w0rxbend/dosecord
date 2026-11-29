@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<rect width="1080" height="1080" fill="#0f222b"/>
+<text x="64" y="120" font-family="Geologica" font-weight="600" font-size="64" fill="#e8f0f4">A pattern in your records</text>
+<text x="64" y="188" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#b1c0c8">6 Oct to 9 Nov</text>
+<rect x="64" y="236" width="952" height="452" rx="40" fill="#071820"/>
+<text x="96" y="296" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#e8f0f4">Last 7 days</text>
+<line x1="96" y1="376" x2="684" y2="376" stroke="#2f434d" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<g>
+  <line x1="96" y1="376" x2="616.63" y2="376" stroke="#9d7aef" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="616.63" cy="376" r="22" fill="#9d7aef" stroke="#071820" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="984" y="396" font-family="IBM Plex Sans" font-weight="600" font-size="56" fill="#e8f0f4" text-anchor="end">7 h 05 min</text>
+<text x="96" y="428" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#b1c0c8">Records on 6 days</text>
+<text x="96" y="512" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#e8f0f4">Your previous 3 weeks</text>
+<line x1="96" y1="592" x2="684" y2="592" stroke="#2f434d" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<g>
+  <line x1="96" y1="592" x2="567.63" y2="592" stroke="#9d7aef" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="567.63" cy="592" r="22" fill="#9d7aef" stroke="#071820" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="984" y="612" font-family="IBM Plex Sans" font-weight="600" font-size="56" fill="#e8f0f4" text-anchor="end">6 h 25 min</text>
+<text x="96" y="644" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#b1c0c8">3 weeks</text>
+<text x="96" y="740" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#8b9ba3">0 h</text>
+<text x="390" y="740" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#8b9ba3" text-anchor="middle">4 h</text>
+<text x="684" y="740" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#8b9ba3" text-anchor="end">8 h</text>
+<text x="64" y="800" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#b1c0c8">Sleep is the average length of the nights you logged.</text>
+<text x="64" y="856" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#e8f0f4">This is a count over your own records.</text>
+<text x="64" y="908" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#e8f0f4">It cannot show a cause.</text>
+<text x="64" y="1016" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#8b9ba3">Recorded entries only. Not medical advice.</text>
+</svg>

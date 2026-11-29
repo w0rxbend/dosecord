@@ -1,0 +1,5 @@
+file: dosegram-pattern.png
+spoiler: false
+caption: A pattern in your records, 13 Oct to 9 Nov. On the 16 days you logged every meal you planned, your average mood was 3.8. On the 10 other days with a meal logged it was 3.3. Mood is the daily average on the 1 to 5 scale. This compares your own days. It does not show a cause.
+alt: A pattern in your records, 13 Oct to 9 Nov. On the 16 days you logged every meal you planned, your average mood was 3.8. On the 10 other days with a meal logged it was 3.3. Mood is the daily average on the 1 to 5 scale. This compares your own days. It does not show a cause.
+full: A pattern in your records, 13 Oct to 9 Nov. On the 16 days you logged every meal you planned, your average mood was 3.8. On the 10 other days with a meal logged it was 3.3. Mood is the daily average on the 1 to 5 scale. This compares your own days. It does not show a cause.

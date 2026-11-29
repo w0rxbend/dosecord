@@ -1,0 +1,5 @@
+file: dosegram-pattern.png
+spoiler: false
+caption: A pattern in your records, 13 Oct to 9 Nov. Evening doses were answered late or not at all 5 times out of 14. Morning doses 1 time out of 14. Of the answered doses at each time of day. This is a count over your own records. It cannot show a cause.
+alt: A pattern in your records, 13 Oct to 9 Nov. Evening doses were answered late or not at all 5 times out of 14. Morning doses 1 time out of 14. Of the answered doses at each time of day. This is a count over your own records. It cannot show a cause.
+full: A pattern in your records, 13 Oct to 9 Nov. Evening doses were answered late or not at all 5 times out of 14. Morning doses 1 time out of 14. Of the answered doses at each time of day. This is a count over your own records. It cannot show a cause.
