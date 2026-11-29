@@ -289,6 +289,18 @@ export function createHttpApi(config: HttpApiConfig): HttpApi {
         await request<Wire['RemindersView']>('reminders/plans', { method: 'POST', body, headers: command(key) }),
       );
     },
+    turnOnMorningSummary: async (at, key) => {
+      const body: Wire['ReminderPlanInput'] = { presetId: 'report.daily', at };
+      return toReminders(
+        await request<Wire['RemindersView']>('reminders/plans', { method: 'POST', body, headers: command(key) }),
+      );
+    },
+    turnOnWaterInterval: async (plan, key) => {
+      const body: Wire['ReminderPlanInput'] = { presetId: 'water.custom', ...plan };
+      return toReminders(
+        await request<Wire['RemindersView']>('reminders/plans', { method: 'POST', body, headers: command(key) }),
+      );
+    },
     turnOffReminder: async (kind) =>
       toReminders(await request<Wire['RemindersView']>(`reminders/plans/${id(kind)}`, { method: 'DELETE' })),
     pauseReminders: async (hours, key) => {

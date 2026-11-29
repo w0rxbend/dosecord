@@ -183,9 +183,12 @@ export function createRealTelegramPort(host: Window = window): TelegramPort | nu
     backButton,
     preferences: cloudPreferences(app.CloudStorage),
 
-    // Haptics are skipped while the system asks for reduced motion (MA-NATIVE-5).
+    // Haptics are skipped while the system or this device asks for reduced motion, and with "Vibration" off
+    // (MA-NATIVE-5); the switches mark the document root.
     haptic: (event) => {
-      if (!host.matchMedia?.(REDUCED_MOTION_QUERY).matches) fireHaptic(app, event);
+      const marks = host.document?.documentElement.dataset;
+      if (host.matchMedia?.(REDUCED_MOTION_QUERY).matches || marks?.haptics === 'off' || marks?.reducedMotion === 'true') return;
+      fireHaptic(app, event);
     },
     popup: (params) =>
       new Promise((resolve) => {

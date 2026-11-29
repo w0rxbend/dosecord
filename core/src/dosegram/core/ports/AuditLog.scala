@@ -119,6 +119,16 @@ object SettingsAudit:
   def changed(accountId: UUID, channel: AuditChannel, fields: List[String]): AuditEvent =
     AuditEvent.byUser(AuditEventType.RecordUpdated, accountId, "settings", Some(accountId), "update", channel, fields)
 
+/** `record.updated` on the account's reminders (supervisor decision, 2026-11-28): the action (`turn_on`, `turn_off`,
+  * `pause`, `resume`) and the prompt kinds it changed, never a time, a preset or a name. A plan the prompt loop turned
+  * off by itself (VA-PS-06) is recorded with the loop as its actor.
+  */
+object ReminderAudit:
+  def changed(accountId: UUID, channel: AuditChannel, action: String, kinds: List[String]): AuditEvent =
+    val event =
+      AuditEvent.byUser(AuditEventType.RecordUpdated, accountId, "reminders", Some(accountId), action, channel, kinds)
+    if channel == AuditChannel.Scheduler then event.copy(actor = AuditActor.System("prompt_loop")) else event
+
 /** `audit_log` (ROADMAP G2.16): append-only; a row is written on the transaction of the action it records. */
 trait AuditLog:
   def record(event: AuditEvent): Unit

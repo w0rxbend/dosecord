@@ -6,10 +6,13 @@ import dosegram.contracts.Weekday
 import dosegram.core.domain.Rule
 import dosegram.core.domain.SlotGroup
 import dosegram.core.ports.ConsentPurpose
+import dosegram.infra.db.RowMapper.given
+import dosegram.infra.db.sql
 
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import scala.language.implicitConversions
 
 /** The reminders routes of ADR-023 over HTTP: the hub, the presets with their previews, plans on and off with an
   * idempotency key and the domain's consent, the day profile on the version the client read, the pause, the timeline,
@@ -79,6 +82,64 @@ final class ReminderApiSuite extends ApiSuite:
     assertEquals(off.status, 200, off.body)
     assert(!kind(off.json, "water").obj.contains("presetId"))
     assertEquals(delete("/api/v1/reminders/plans/nope", token).status, 404)
+
+  /** The account's audit rows on its reminders and settings as `object:action:fields`, sorted. */
+  private def audited(account: java.util.UUID): List[String] =
+    val conn = dataSource.getConnection
+    try
+      given java.sql.Connection = conn
+      sql"""SELECT object_type || ':' || action || ':' || array_to_string(changed_fields, ',') FROM audit_log
+            WHERE subject_ref = $account AND event_type = 'record.updated'""".query[String]().sorted
+    finally conn.close()
+
+  private def local(at: String): String = Instant.parse(at).atZone(ZoneId.of("Europe/Kyiv")).toLocalTime.toString
+
+  test("the morning summary is set to the minute, refused inside quiet hours, and each change is audited once"):
+    val (account, token) = user()
+    def summary(at: String, key: Map[String, String] = newKey()) =
+      post("/api/v1/reminders/plans", ujson.Obj("presetId" -> "report.daily", "at" -> at), token, key)
+    val on = summary("07:45")
+    assertEquals(on.status, 200, on.body)
+    assertEquals(kind(on.json, "report_daily")("presetName").str, "Every day at 07:45")
+    assertEquals(local(kind(on.json, "report_daily")("nextAt").str), "07:45")
+    assertEquals(summary("07:45").body, on.body, "the same time again changes nothing")
+    assertEquals(summary("23:30").fieldErrors, List("at" -> "in_quiet_hours"))
+    assertEquals(summary("7am").fieldErrors, List("at" -> "invalid"))
+    assertEquals(delete("/api/v1/reminders/plans/report_daily", token).status, 200)
+    assertEquals(delete("/api/v1/reminders/plans/report_daily", token).status, 200)
+    post("/api/v1/reminders/pause", ujson.Obj("hours" -> 1), token, newKey())
+    assertEquals(
+      audited(account.accountId),
+      List("reminders:pause:", "reminders:turn_off:report_daily", "reminders:turn_on:report_daily")
+    )
+
+  test("quiet hours turned off in the app are off for the prompts, and the day keeps them off"):
+    val (account, token) = user()
+    val read = get("/api/v1/notification-settings", token)
+    val off = patch("/api/v1/notification-settings", ujson.Obj("discreet" -> false), token, ifMatch(read))
+    assertEquals(off.status, 200, off.body)
+    assert(!off.json.obj.contains("quietHours"), off.body)
+    val day = get("/api/v1/reminders/day", token)
+    assertEquals((day.json("quietStart").str, day.json("quietEnd").str), ("00:00", "00:00"))
+    val late = post("/api/v1/reminders/plans", ujson.Obj("presetId" -> "report.daily", "at" -> "23:30"), token, newKey())
+    assertEquals(late.status, 200, late.body)
+    val edited = day.json.obj.clone()
+    edited.remove("version")
+    edited.remove("saved")
+    edited("wake") = "06:30"
+    val saved = patch("/api/v1/reminders/day", ujson.Obj.from(edited), token, ifMatch(day))
+    assertEquals(saved.status, 200, saved.body)
+    assertEquals(saved.json("quietStart").str, "00:00")
+    edited("quietStart") = "08:00"
+    edited("quietEnd") = "08:00"
+    assertEquals(
+      patch("/api/v1/reminders/day", ujson.Obj.from(edited), token, ifMatch(saved)).fieldErrors,
+      List("quietStart" -> "quiet_hours_empty")
+    )
+    assertEquals(
+      audited(account.accountId),
+      List("reminders:turn_on:report_daily", "settings:update:quiet_hours")
+    )
 
   test("a custom water interval is validated field by field"):
     val (_, token) = user(ConsentPurpose.Hydration)

@@ -13,10 +13,11 @@ const post = (path: RegExp) => (r: { url(): string; request(): { method(): strin
 
 async function addLastNight(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Sleep' })).toBeVisible();
-  const form = page.getByRole('form', { name: 'Add a night or a nap' });
-  // The form starts from last night; saving it as it stands is the shortest path.
+  await expect(page.getByRole('form', { name: 'Add a night or a nap' })).toBeVisible();
+  // The form starts from last night; saving it as it stands, with MainButton, is the shortest path (MINI_APP 6.1).
   const saved = page.waitForResponse(post(/\/api\/v1\/sleep\/episodes$/));
-  await form.getByRole('button', { name: 'Save night' }).click();
+  await expect.poll(async () => (await chrome(page)).main.text).toBe('Save night');
+  await pressMainButton(page);
   expect((await saved).status()).toBe(201);
   const nights = page.getByRole('region', { name: 'Last 7 nights' });
   await expect(nights.getByRole('button', { name: /^Remove / })).toHaveCount(1);
@@ -68,7 +69,8 @@ async function requestAnExport(page: Page): Promise<void> {
   await routeTo(page, '/insights/reports');
   await expect(page.getByRole('heading', { level: 1, name: 'Reports and export' })).toBeVisible();
   const requested = page.waitForResponse(post(/\/api\/v1\/exports$/));
-  await page.getByRole('button', { name: 'Request export' }).click();
+  await expect.poll(async () => (await chrome(page)).main.text).toBe('Request export');
+  await pressMainButton(page);
   expect((await requested).ok()).toBe(true);
   await expect(page.getByText('Confirm it in the chat with Dosegram. This page updates by itself.')).toBeVisible();
   const files = page.getByRole('region', { name: 'Your files' });

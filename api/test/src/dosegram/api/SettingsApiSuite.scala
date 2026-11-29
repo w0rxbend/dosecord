@@ -52,9 +52,12 @@ final class SettingsApiSuite extends ApiSuite:
     assertProblem(patch("/api/v1/settings", settingsBody("Europe/Kyiv", "sepia"), token, ifMatch(saved)), 400, "validation_failed")
 
   test("Animated mood is off for a new account, is switched with the settings, and a body without it keeps it"):
-    val token = login(telegramAccount("Europe/Kyiv"))
+    val account = telegramAccount("Europe/Kyiv")
+    fixtures.grant(account.accountId, ConsentPurpose.Mood)
+    val token = login(account)
     val read = get("/api/v1/settings", token)
     assertEquals(read.json("animatedMood").bool, false)
+    assertEquals(read.json("animatedMoodOffered").bool, true, "offered with the mood consent")
     val on = patch("/api/v1/settings", animatedBody(ujson.True), token, ifMatch(read))
     assertEquals(on.status, 200, on.body)
     assertEquals(on.json("animatedMood").bool, true)
@@ -131,7 +134,7 @@ final class SettingsApiSuite extends ApiSuite:
   test("a morning summary the chat sets at any minute is the time the app's reminders read (BOT_UX 17.1)"):
     val account = telegramAccount("Europe/Kyiv")
     val stored = uow.transactionAs(account.accountId)(tx =>
-      Application.reminderSettings(clock).applyMorningSummary(tx, account.accountId, LocalTime.of(7, 45))
+      Application.reminderSettings(clock).applyMorningSummary(tx, account.accountId, LocalTime.of(7, 45), AuditChannel.Bot)
     )
     assert(stored.isRight, stored.toString)
     val read = get("/api/v1/reminders", login(account))
@@ -207,11 +210,27 @@ final class SettingsApiSuite extends ApiSuite:
     assert(!zones.exists(_("id").str.startsWith("Etc/")))
     assert(zones.size > 300, s"${zones.size} zones")
 
+  test("Animated mood is neither offered nor turned on without the mood consent, and can always be turned off"):
+    val account = telegramAccount("Europe/Kyiv")
+    val token = login(account)
+    val read = get("/api/v1/settings", token)
+    assert(!read.json.obj.contains("animatedMoodOffered"), read.body)
+    assertProblem(patch("/api/v1/settings", animatedBody(ujson.True), token, ifMatch(read)), 403, "consent_required")
+    assertEquals(get("/api/v1/settings", token).json("animatedMood").bool, false)
+    uow.transactionAs(account.accountId): tx =>
+      tx.accounts.settingsOf(account.accountId).foreach: settings =>
+        tx.accounts.saveSettings(account.accountId, settings.copy(animatedMood = true), clock.now())
+    val stillOn = get("/api/v1/settings", token)
+    assertEquals(patch("/api/v1/settings", animatedBody(ujson.True), token, ifMatch(stillOn)).status, 200, "kept on")
+    val off = patch("/api/v1/settings", animatedBody(ujson.False), token, ifMatch(get("/api/v1/settings", token)))
+    assertEquals((off.status, off.json("animatedMood").bool), (200, false), off.body)
+
   test("quiet hours may cross midnight, equal ends are refused, and discreet reminders are a switch"):
     val token = login(accountWithoutConsent())
     val read = get("/api/v1/notification-settings", token)
     assertEquals(read.status, 200, read.body)
-    assert(!read.json.obj.contains("quietHours"), "off until set")
+    // Supervisor decision, 2026-11-28: until set, the default the prompts use (BOT_UX section 14.3), as the chat shows.
+    assertEquals(read.json("quietHours")("start").str, "22:00", "the default until set")
     assert(!read.json("discreet").bool)
     val body = ujson.Obj("discreet" -> true, "quietHours" -> ujson.Obj("start" -> "22:30", "end" -> "07:00"))
     val saved = patch("/api/v1/notification-settings", body, token, ifMatch(read))

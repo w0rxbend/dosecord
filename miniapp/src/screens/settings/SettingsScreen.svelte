@@ -6,7 +6,7 @@
   import AsyncView from '../../ui/AsyncView.svelte';
   import Screen from '../../ui/Screen.svelte';
   import LinkRow from '../../ui/LinkRow.svelte';
-  import { isReducedMotion } from '../../state/motion';
+  import DeviceSettings from './DeviceSettings.svelte';
 
   interface Loaded {
     readonly account: AccountSettings;
@@ -15,8 +15,9 @@
 
   const THEMES: readonly ImageTheme[] = ['auto', 'light', 'dark'];
   const { api, tg } = useApp();
-  // Under reduced motion (MA-DS-5) "Animated mood" can be turned off here but not on (supervisor decision, 2026-11-28).
-  const reducedMotion = isReducedMotion(tg);
+  // "Animated mood" shows with the mood consent, or while on (BUX-SET-09); under reduced motion (MA-DS-5) it can be
+  // turned off here but not on (supervisor decision, 2026-11-28).
+  let reducedMotion = $state(false);
   const loaded = new Resource<Loaded>(async () => {
     const [account, notifications] = await Promise.all([api.settings(), api.notificationSettings()]);
     return { account, notifications };
@@ -125,20 +126,19 @@
           </div>
           <p class="muted help">{en.settings.imageThemeHelp}</p>
         </div>
-        <label class="toggle">
-          <span class="text">
-            <span>{en.settings.animatedMood}</span>
-            <span class="muted">{reducedMotion && !data.account.animatedMood ? en.settings.animatedMoodReduced : en.settings.animatedMoodHelp}</span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={data.account.animatedMood}
-            disabled={reducedMotion && !data.account.animatedMood}
-            onchange={(event) => saveAccount({ animatedMood: event.currentTarget.checked })}
-          />
-        </label>
+        {#if data.account.animatedMoodOffered || data.account.animatedMood}
+          {@const blocked = reducedMotion && !data.account.animatedMood}
+          <label class="toggle">
+            <span class="text">
+              <span>{en.settings.animatedMood}</span>
+              <span class="muted">{blocked ? en.settings.animatedMoodReduced : en.settings.animatedMoodHelp}</span>
+            </span>
+            <input type="checkbox" role="switch" checked={data.account.animatedMood} disabled={blocked} onchange={(event) => saveAccount({ animatedMood: event.currentTarget.checked })} />
+          </label>
+        {/if}
       </fieldset>
+
+      <DeviceSettings onReducedMotion={(reduced) => (reducedMotion = reduced)} />
 
       <!-- The two switches of the chat's /settings kept in their own columns (BOT_UX 17): the same
            stored values, written through the same writer. -->
@@ -178,7 +178,6 @@
     min-block-size: var(--dg-row-two-line);
     padding: var(--dg-space-2) var(--dg-space-4);
   }
-
 
   .text {
     display: grid;

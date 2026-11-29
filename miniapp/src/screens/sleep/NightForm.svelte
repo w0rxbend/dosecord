@@ -2,6 +2,8 @@
   import { untrack } from 'svelte';
   import type { FieldError } from '../../api/client';
   import type { LocalDate, SleepKind } from '../../api/types';
+  import { useApp } from '../../app/context';
+  import { useMainButton } from '../../app/main-button.svelte';
   import { t as en, fieldErrorText } from '../../i18n/index.svelte';
   import Field from '../../ui/Field.svelte';
   import { lastNightDraft, type NightDraft } from './night';
@@ -27,10 +29,15 @@
     return found && fieldErrorText(found.code);
   };
 
+  const save = (): void => onSave({ kind, onsetDate, onsetTime, wakeDate, wakeTime });
+
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    onSave({ kind, onsetDate, onsetTime, wakeDate, wakeTime });
+    save();
   }
+
+  // The night is the page's form, so MainButton saves it (MINI_APP 6.1; supervisor decision, 2026-11-28).
+  useMainButton(useApp().tg, { text: en.sleep.save, enabled: () => !busy, busy: () => busy, onPress: save });
 </script>
 
 <!-- The night sheet of MINI_APP 7.10 as an in-page form; the server checks every rule again (MA-SLEEP-6). -->
@@ -57,7 +64,6 @@
       {#snippet children(attributes)}<input {...attributes} class="input numeric" type="time" bind:value={wakeTime} />{/snippet}
     </Field>
   </div>
-  <button type="submit" class="btn btn-filled" disabled={busy}>{en.sleep.save}</button>
 </form>
 
 <style>

@@ -35,6 +35,7 @@ import dosegram.core.domain.reminders.PromptPresets
 import dosegram.core.domain.reminders.TimeRef
 import dosegram.core.domain.reminders.PromptStatus
 import dosegram.core.domain.reminders.SuppressReason
+import dosegram.core.ports.AuditChannel
 import dosegram.core.ports.CardDrawing
 import dosegram.core.ports.CardLook
 import dosegram.core.ports.CardPage
@@ -123,7 +124,7 @@ class PromptLoopPgSuite extends PgSuite:
       clock
     )
 
-    uow.transaction(tx => assert(settings.apply(tx, account, preset).isRight))
+    uow.transaction(tx => assert(settings.apply(tx, account, preset, AuditChannel.Bot).isRight))
 
     def at(hhmm: String): Unit = clock.at = kyiv(hhmm).plusSeconds(5)
 
@@ -663,7 +664,7 @@ class PromptLoopPgSuite extends PgSuite:
         Some(CardPage("card.week.v1", "<svg/>", "Week card.", "week.png", false))
     val drawing = KeptDrawing()
     val rig = Rig(start = sundayAt("09:00"), preset = PromptPresets.morningSummary(8), cards = cards, drawing = drawing)
-    rig.uow.transaction(tx => assert(rig.settings.apply(tx, rig.account, PromptPresets.WeeklyReport).isRight))
+    rig.uow.transaction(tx => assert(rig.settings.apply(tx, rig.account, PromptPresets.WeeklyReport, AuditChannel.Bot).isRight))
     fixtures.grant(rig.account, ConsentPurpose.ImagesInChat)
     rig.clock.at = sundayAt("10:00")
     rig.drink(700, "i-sunday")
@@ -814,7 +815,9 @@ class PromptLoopPgSuite extends PgSuite:
   test("a morning summary due in quiet hours goes at their end the same morning (supervisor decision, 2026-11-28)"):
     val quiet = Rig(start = sundayAt("09:00"), preset = PromptPresets.morningSummary(7))
     quiet.uow.transaction(tx =>
-      assert(quiet.settings.setQuiet(tx, quiet.account, QuietHours(HhMm.unsafe("22:00"), HhMm.unsafe("07:30"))).isRight)
+      assert(quiet.settings
+          .setQuiet(tx, quiet.account, QuietHours(HhMm.unsafe("22:00"), HhMm.unsafe("07:30")), AuditChannel.Bot)
+          .isRight)
     )
     quiet.clock.at = sundayAt("10:00")
     quiet.drink(700, "q-sunday")
@@ -835,7 +838,7 @@ class PromptLoopPgSuite extends PgSuite:
     List(ConsentPurpose.Mood, ConsentPurpose.Hydration).foreach(fixtures.grant(busy.account, _))
     busy.uow.transaction: tx =>
       List(PromptPresets.MoodEvening, PromptPresets.morningSummary(10))
-        .foreach(preset => assert(busy.settings.apply(tx, busy.account, preset).isRight))
+        .foreach(preset => assert(busy.settings.apply(tx, busy.account, preset, AuditChannel.Bot).isRight))
       List(Anchor.Breakfast -> "07:10", Anchor.Lunch -> "07:40", Anchor.Dinner -> "08:10").foreach: (anchor, at) =>
         assert(busy.settings.setAnchor(tx, busy.account, anchor, LocalTime.parse(at)).isRight)
     busy.clock.at = sundayAt("10:00")
@@ -854,7 +857,7 @@ class PromptLoopPgSuite extends PgSuite:
     val rig = Rig(start = sundayAt("09:00"), preset = first)
     rig.clock.at = sundayAt("09:01")
     rig.uow.transaction: tx =>
-      assert(rig.settings.apply(tx, rig.account, second).isRight)
+      assert(rig.settings.apply(tx, rig.account, second, AuditChannel.Bot).isRight)
       assert(rig.settings.setAnchor(tx, rig.account, Anchor.WorkStart, LocalTime.parse("08:30")).isRight)
     rig.clock.at = sundayAt("10:00")
     rig.drink(700, "c-sunday")
@@ -902,7 +905,7 @@ class PromptLoopPgSuite extends PgSuite:
   test("a weekly report held by a pause of every prompt goes when the pause ends; still held at noon it is stale"):
     val rig = collidingRig(PromptPresets.WeeklyReport, PromptPresets.WaterWorkHours)
     rig.clock.at = mondayAt("08:55")
-    rig.uow.transaction(tx => rig.settings.pauseAll(tx, rig.account, Some(1)))
+    rig.uow.transaction(tx => rig.settings.pauseAll(tx, rig.account, Some(1), AuditChannel.Bot))
     rig.clock.at = mondayAt("09:00").plusSeconds(5)
     rig.tickAndSend()
     assertEquals(rig.allPrompts.filter(_.kind == PromptKind.WeeklyReport), Nil, "held while paused")
@@ -914,7 +917,7 @@ class PromptLoopPgSuite extends PgSuite:
     assertEquals(waters.map(_.reason), List(Some(SuppressReason.Crowded)), "the water nudge yields to the waiting report")
     val long = collidingRig(PromptPresets.WeeklyReport, PromptPresets.WaterWorkHours)
     long.clock.at = mondayAt("08:55")
-    long.uow.transaction(tx => long.settings.pauseAll(tx, long.account, Some(4)))
+    long.uow.transaction(tx => long.settings.pauseAll(tx, long.account, Some(4), AuditChannel.Bot))
     List("09:00", "10:00", "11:00", "11:59").foreach: hhmm =>
       long.clock.at = mondayAt(hhmm).plusSeconds(5)
       long.tickAndSend()

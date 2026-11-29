@@ -19,6 +19,7 @@ import dosegram.core.domain.reminders.PromptPreset
 import dosegram.core.domain.reminders.PromptPresets
 import dosegram.core.domain.reminders.TimeRef
 import dosegram.core.domain.reminders.WorkHours
+import dosegram.core.ports.AuditChannel
 import dosegram.core.ports.Clock
 import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.Tx
@@ -101,13 +102,16 @@ final case class ReminderPresets(prompts: List[PromptPresetView], medication: Li
     derives ReadWriter,
       Schema
 
-/** Turns a preset on. A custom water interval also names `everyMinutes`, `from` and `until`, and optionally days. */
+/** Turns a preset on. A custom water interval also names `everyMinutes`, `from` and `until`, and optionally days; the
+  * morning summary (`report.daily`) names its time `at`, to the minute.
+  */
 final case class ReminderPlanInput(
     presetId: String,
     everyMinutes: Option[Int] = None,
     from: Option[String] = None,
     until: Option[String] = None,
-    weekdays: List[Int] = Nil
+    weekdays: List[Int] = Nil,
+    at: Option[String] = None
 ) derives ReadWriter,
       Schema
 
@@ -153,12 +157,27 @@ final class Reminders(uow: UnitOfWork, clock: Clock, settings: ReminderSettings)
       ReminderPresets(prompts, medication)
 
   def apply(accountId: UUID, input: ReminderPlanInput): Either[ApiFailure, RemindersView] =
-    presetOf(input).flatMap: preset =>
-      uow.transactionAs(accountId): tx =>
-        settings.apply(tx, accountId, preset) match
-          case Right(_)                             => Right(viewOf(tx, accountId))
-          case Left(ReminderRefusal.ConsentMissing) => Left(ApiFailure.consentRequired(purposeOf(preset.kind)))
-          case Left(_)                              => Left(ApiFailure.invalid("presetId", "unavailable"))
+    if input.presetId == MorningSummaryId then morningSummary(accountId, input.at)
+    else
+      presetOf(input).flatMap: preset =>
+        uow.transactionAs(accountId): tx =>
+          settings.apply(tx, accountId, preset, AuditChannel.MiniApp) match
+            case Right(_)                             => Right(viewOf(tx, accountId))
+            case Left(ReminderRefusal.ConsentMissing) => Left(ApiFailure.consentRequired(purposeOf(preset.kind)))
+            case Left(_)                              => Left(ApiFailure.invalid("presetId", "unavailable"))
+
+  /** The morning summary at any minute, through the writer of the chat's `/reminders summary 07:45`; a time inside the
+    * quiet hours is refused, because the summary would never come.
+    */
+  private def morningSummary(accountId: UUID, at: Option[String]): Either[ApiFailure, RemindersView] =
+    at.flatMap(HhMm.parse(_).toOption)
+      .toRight(ApiFailure.invalid("at", "invalid"))
+      .flatMap: time =>
+        uow.transactionAs(accountId): tx =>
+          settings.applyMorningSummary(tx, accountId, local(time), AuditChannel.MiniApp) match
+            case Right(_)                              => Right(viewOf(tx, accountId))
+            case Left(ReminderRefusal.InQuietHours(_)) => Left(ApiFailure.invalid("at", "in_quiet_hours"))
+            case Left(_)                               => Left(ApiFailure.invalid("presetId", "unavailable"))
 
   def turnOff(accountId: UUID, kind: String): Either[ApiFailure, RemindersView] =
     PromptKind
@@ -166,14 +185,14 @@ final class Reminders(uow: UnitOfWork, clock: Clock, settings: ReminderSettings)
       .toRight(ApiFailure.notFound())
       .map: found =>
         uow.transactionAs(accountId): tx =>
-          settings.turnOff(tx, accountId, found)
+          settings.turnOff(tx, accountId, found, AuditChannel.MiniApp)
           viewOf(tx, accountId)
 
   def pause(accountId: UUID, input: ReminderPauseInput): Either[ApiFailure, RemindersView] =
     if input.hours < 0 || input.hours > MaxPauseHours then Left(ApiFailure.invalid("hours", "out_of_range"))
     else
       uow.transactionAs(accountId): tx =>
-        settings.pauseAll(tx, accountId, Option.when(input.hours > 0)(input.hours))
+        settings.pauseAll(tx, accountId, Option.when(input.hours > 0)(input.hours), AuditChannel.MiniApp)
         Right(viewOf(tx, accountId))
 
   def day(accountId: UUID): DayProfileView =
@@ -182,14 +201,20 @@ final class Reminders(uow: UnitOfWork, clock: Clock, settings: ReminderSettings)
   /** Whether the person ever saved a day profile; set-up offers it until then (MINI_APP S-19). */
   private def isSaved(tx: Tx, accountId: UUID): Boolean = tx.reminders.dayProfiles.anchors(accountId).isDefined
 
+  /** Quiet hours that are off come back with equal ends, and the same equal ends keep them off. */
   def saveDay(accountId: UUID, version: Long, input: DayProfileInput): Either[ApiFailure, DayProfileView] =
-    validated(input).flatMap: profile =>
-      uow.transactionAs(accountId): tx =>
-        val current = dayView(settings.profile(tx, accountId), isSaved(tx, accountId))
-        for
-          _ <- Either.cond(current.version == version, (), ApiFailure.versionConflict())
-          stored <- settings.saveProfile(tx, accountId, profile).left.map(_ => ApiFailure.notFound())
-        yield dayView(stored, saved = true)
+    uow.transactionAs(accountId): tx =>
+      val current = dayView(settings.profile(tx, accountId), isSaved(tx, accountId))
+      val keepsOff = current.quietStart == current.quietEnd &&
+        (input.quietStart, input.quietEnd) == (current.quietStart, current.quietEnd)
+      for
+        profile <- validated(input, keepsOff)
+        _ <- Either.cond(current.version == version, (), ApiFailure.versionConflict())
+        stored <- settings
+          .saveProfile(tx, accountId, profile, AuditChannel.MiniApp)
+          .left
+          .map(_ => ApiFailure.notFound())
+      yield dayView(stored, saved = true)
 
   /** The reminders of one local day; without a date, tomorrow in the account zone. */
   def timeline(accountId: UUID, date: Option[LocalDate]): ReminderTimeline =
@@ -221,6 +246,9 @@ final class Reminders(uow: UnitOfWork, clock: Clock, settings: ReminderSettings)
 object Reminders:
 
   private val PreviewCount = 5
+
+  /** The morning summary at the minute `at` names (supervisor decision, 2026-11-28). */
+  val MorningSummaryId = "report.daily"
   val MaxPauseHours = 24
 
   private def clock(t: LocalTime): String = PromptCopy.clock(t)
@@ -254,7 +282,7 @@ object Reminders:
     )
 
   /** Field by field, so the screen can name every wrong field at once. */
-  def validated(input: DayProfileInput): Either[ApiFailure, DayProfile] =
+  def validated(input: DayProfileInput, keepsQuietOff: Boolean): Either[ApiFailure, DayProfile] =
     def time(field: String, value: String): Either[FieldError, LocalTime] =
       HhMm.parse(value).map(t => LocalTime.of(t.hour, t.minute)).left.map(_ => FieldError(field, "invalid"))
     val times = List(
@@ -278,7 +306,7 @@ object Reminders:
       val List(wake, breakfast, lunch, dinner, bedtime, workStart, workEnd, quietStart, quietEnd) =
         times.flatMap(_.toOption): @unchecked
       if !workStart.isBefore(workEnd) then Left(ApiFailure.invalid("workStart", "order"))
-      else if quietStart == quietEnd then Left(ApiFailure.invalid("quietStart", "quiet_hours_empty"))
+      else if quietStart == quietEnd && !keepsQuietOff then Left(ApiFailure.invalid("quietStart", "quiet_hours_empty"))
       else
         val quiet = QuietHours(HhMm.unsafe(clock(quietStart)), HhMm.unsafe(clock(quietEnd)))
         Right(

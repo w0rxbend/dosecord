@@ -24,7 +24,9 @@ describe('Sleep screen', () => {
     const user = open(harness);
     expect(await within(await screen.findByRole('region', { name: 'Now' })).findByText('No night logged yet')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Save night' }));
+    expect(harness.tg.mainButton.state).toMatchObject({ text: 'Save night', visible: true });
+    expect(screen.queryByRole('button', { name: 'Save night' })).toBeNull();
+    harness.tg.mainButton.press();
 
     expect(await within(now()).findByText('Last: 23:00 to 07:00, 8 h 00 min.')).toBeTruthy();
     expect(within(now()).getByText('From your records')).toBeTruthy();
@@ -42,7 +44,7 @@ describe('Sleep screen', () => {
     await user.type(wakeDate, '2026-11-11');
     await user.clear(screen.getByLabelText('Woke up, time'));
     await user.type(screen.getByLabelText('Woke up, time'), '22:00');
-    await user.click(screen.getByRole('button', { name: 'Save night' }));
+    harness.tg.mainButton.press();
 
     expect(await screen.findByText('The wake time is before the sleep time')).toBeTruthy();
     expect(harness.api.tracking.sleep.episodesIn('2026-11-01', '2026-11-12')).toEqual([]);

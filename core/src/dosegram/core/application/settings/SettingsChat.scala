@@ -222,10 +222,10 @@ final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: Reminder
     val before = summaryTime(turn)
     at match
       case None =>
-        reminders.turnOff(turn.tx, turn.account, PromptKind.DailyReport): Unit
+        reminders.turnOff(turn.tx, turn.account, PromptKind.DailyReport, AuditChannel.Bot): Unit
         summarySaved(turn, before, None)
       case Some(time) =>
-        reminders.applyMorningSummary(turn.tx, turn.account, time) match
+        reminders.applyMorningSummary(turn.tx, turn.account, time, AuditChannel.Bot) match
           case Right(_)                                  => summarySaved(turn, before, at)
           case Left(ReminderRefusal.InQuietHours(quiet)) => toast(RemindersHandler.summaryInQuiet(time, quiet))
           case Left(_)                                   => stale

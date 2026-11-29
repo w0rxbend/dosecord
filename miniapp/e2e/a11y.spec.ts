@@ -47,6 +47,13 @@ test('no serious accessibility finding on any screen, in the light and the dark 
         found.push(...(await findings(page, `${scheme} ${name}-edit-sheet`)));
         continue;
       }
+      if (name === '20-reminders') {
+        // The custom water interval is a state of the hub, not a route: its fields are scanned open.
+        await page.getByRole('group', { name: /^Water/ }).getByRole('radio', { name: 'Custom interval' }).check();
+        await expect(page.getByLabel('Every, in minutes')).toBeVisible();
+        found.push(...(await findings(page, `${scheme} ${name}-custom`)));
+        continue;
+      }
       if (path !== '/insights') continue;
       // The Year tab of Insights is a state of its screen, not a route (supervisor decision, 2026-11-28): one more
       // read, so the scan stays inside the 120 reads a minute of a session (ARCHITECTURE API-18).

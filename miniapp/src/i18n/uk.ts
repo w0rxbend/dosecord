@@ -8,7 +8,7 @@ type Catalogue = typeof en;
 const pluralRules = new Intl.PluralRules('uk');
 
 /** The form of a Ukrainian noun after the number `n` (CLDR one, few, many, other). */
-function plural(n: number, forms: { one: string; few: string; many: string; other: string }): string {
+export function plural(n: number, forms: { one: string; few: string; many: string; other: string }): string {
   return forms[pluralRules.select(n) as keyof typeof forms];
 }
 
@@ -620,6 +620,13 @@ export const uk: Catalogue = {
     animatedMood: 'Анімований настрій',
     animatedMoodHelp: 'Відповідь на ваш настрій у чаті м’яко рухається 3 секунди й повторюється. Вона нерухома, поки нагадування стримані.',
     animatedMoodReduced: 'Вимкнено, поки на цьому пристрої ввімкнено зменшення руху.',
+    device: 'Цей пристрій',
+    deviceHelp: 'Telegram зберігає це лише для цього пристрою.',
+    vibration: 'Вібрація',
+    vibrationHelp: 'Коротка вібрація, коли щось збережено або відхилено.',
+    reduceMotion: 'Менше руху',
+    reduceMotionHelp: 'Екрани змінюються без анімації, а блоб настрою не рухається.',
+    reduceMotionDevice: 'Увімкнено, бо цей пристрій просить зменшити рух.',
     privacy: 'Конфіденційність і згоди',
     privacyHint: 'Що ви ввімкнули і як це змінити',
     reminders: 'Нагадування',
@@ -714,48 +721,6 @@ export const uk: Catalogue = {
     downloadUnavailable:
       'Цей Telegram не вміє зберігати файли із застосунку. У чаті скористайтеся кнопкою «Надіслати файл у чат».',
     limit: (time: string) => `Експортувати можна 3 рази за 24 години. Наступний експорт буде можливий о ${time}.`,
-  },
-
-  reminders: {
-    title: 'Нагадування',
-    loading: 'Завантаження нагадувань',
-    off: 'Вимкнено',
-    next: (time: string) => `Наступне ${time}`,
-    choose: (kind: string) => `${kind}: готові плани`,
-    preview: (times: string) => `Наступні: ${times}`,
-    noPreview: 'З вашим поточним розкладом дня найближчими днями нагадувань не буде.',
-    turnOn: 'Увімкнути',
-    turnOff: 'Вимкнути',
-    on: (name: string) => `«${name}» увімкнено`,
-    turnedOff: 'Вимкнено',
-    notSaved: 'Не збережено. Спробуйте ще раз.',
-    pause: (hours: number) => `Пауза на ${hours} год`,
-    resume: 'Відновити',
-    pausedUntil: (time: string) => `Призупинено до ${time}`,
-    pauseNote: 'Нагадувань про ліки це не стосується.',
-    medication: (count: number) =>
-      `${count} ${plural(count, { one: 'розклад', few: 'розклади', many: 'розкладів', other: 'розкладу' })} ліків`,
-    day: 'Ваш день',
-    wake: 'Підйом',
-    breakfast: 'Сніданок',
-    lunch: 'Обід',
-    dinner: 'Вечеря',
-    bedtime: 'Відхід до сну',
-    workDays: 'Робочі дні',
-    groupMeals: 'Підйом, їжа й відхід до сну',
-    groupWork: 'Робота',
-    groupQuiet: 'Тихі години',
-    workStart: 'Початок роботи',
-    workEnd: 'Кінець роботи',
-    quietStart: 'Тиша з',
-    quietEnd: 'Тиша до',
-    dayHelp: 'Нагадування, що залежать від цього часу, зсуваються разом із ним.',
-    saveDay: 'Зберегти день',
-    daySaved: 'День збережено',
-    workOrder: 'Початок роботи має бути раніше за її кінець',
-    weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
-    tomorrow: 'Завтра',
-    tomorrowEmpty: 'На завтра нічого не заплановано.',
   },
 
   timeZone: {

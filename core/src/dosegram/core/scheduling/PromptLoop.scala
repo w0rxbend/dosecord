@@ -32,6 +32,7 @@ import dosegram.core.domain.reminders.PromptStatus
 import dosegram.core.domain.reminders.SuppressReason
 import dosegram.core.domain.sleep.CheckinKind
 import dosegram.core.domain.sleep.SleepKind
+import dosegram.core.ports.AuditChannel
 import dosegram.core.ports.Clock
 import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.DeliveryTarget
@@ -132,7 +133,7 @@ final class PromptLoop(
       tx.reminders.prompts.recentSent(plan.id, PromptLoop.PauseAfterUnseen).filter(_.dueAt.isAfter(plan.activeFrom))
     val unseen = recent.size == PromptLoop.PauseAfterUnseen && recent.forall(_.status == PromptStatus.Expired)
     if unseen then
-      settings.turnOff(tx, plan.accountId, plan.kind)
+      settings.turnOff(tx, plan.accountId, plan.kind, AuditChannel.Scheduler)
       tx.channels
         .activePrimaryChannels(plan.accountId)
         .find(_.chatId.isDefined)

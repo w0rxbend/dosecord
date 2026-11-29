@@ -94,6 +94,8 @@ export async function launch(target: HTMLElement, found: Environment): Promise<v
   // Gate screens before the session speak the client's language (MA-SEC-6 allows this use of untrusted data).
   setLocale(languageHint(tg.initData));
   bindAppearance(tg, document.documentElement);
+  // "Vibration" and "Reduce motion" of this device, from CloudStorage; never waited for (MA-STORE-2).
+  void import('../platform/device-preferences').then((prefs) => prefs.restoreDevicePreferences(tg, document.documentElement));
   tg.expand();
   tg.disableVerticalSwipes();
   // ready() does not wait for the API (MA-LAUNCH-3).

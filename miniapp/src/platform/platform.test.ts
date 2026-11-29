@@ -132,6 +132,22 @@ describe('real Telegram adapter', () => {
     expect(app.HapticFeedback.impactOccurred).toHaveBeenCalledWith('light');
   });
 
+  it('skips haptics with "Vibration" or "Reduce motion" of this device marked on the root (MA-NATIVE-5)', () => {
+    for (const [mark, value] of [['haptics', 'off'], ['reducedMotion', 'true']] as const) {
+      const app = nativeApp();
+      const root = document.createElement('html');
+      root.dataset[mark] = value;
+      const host = {
+        Telegram: { WebApp: app },
+        navigator: { userAgent: '' },
+        document: { documentElement: root },
+        matchMedia: () => ({ matches: false }),
+      };
+      createRealTelegramPort(host as unknown as Window)?.haptic('success');
+      expect(app.HapticFeedback.notificationOccurred).not.toHaveBeenCalled();
+    }
+  });
+
   it('skips haptics while the system asks for reduced motion (MA-NATIVE-5)', () => {
     const app = nativeApp();
 

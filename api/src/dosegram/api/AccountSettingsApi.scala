@@ -7,6 +7,7 @@ import dosegram.core.domain.copy.Formats
 import dosegram.core.domain.copy.Lang
 import dosegram.core.domain.copy.LanguageCopy
 import dosegram.core.domain.copy.tr
+import dosegram.core.domain.reminders.DayProfile
 import dosegram.core.ports.AccountSettings
 import dosegram.core.ports.AuditChannel
 import dosegram.core.ports.Clock
@@ -49,6 +50,7 @@ final class AccountSettingsApi(uow: UnitOfWork, clock: Clock):
         current <- stored(tx, accountId)
         _ <- Either.cond(settingsView(current).version == version, (), ApiFailure.versionConflict())
         zone <- validated(input, current.zone)
+        _ <- animatedAllowed(current, input)
       yield
         val saved = edits.saveInZone(tx, accountId, AuditChannel.MiniApp, zone, lifecycle): settings =>
           settings.copy(
@@ -79,12 +81,22 @@ final class AccountSettingsApi(uow: UnitOfWork, clock: Clock):
       for
         current <- stored(tx, accountId)
         _ <- Either.cond(notificationView(current).version == version, (), ApiFailure.versionConflict())
-        quietHours <- input.quietHours.fold(Right(None))(quietHoursOf(_).map(Some(_)))
+        quietHours <- input.quietHours.fold(Right(QuietOff))(quietHoursOf)
       yield
-        val saved = edits.save(tx, accountId, AuditChannel.MiniApp)(
-          _.copy(quietHours = quietHours, isDiscreet = input.discreet)
-        )
+        val saved = edits.save(tx, accountId, AuditChannel.MiniApp): settings =>
+          val kept = sameQuiet(effectiveQuiet(settings), quietHours)
+          settings.copy(
+            quietHours = if kept then settings.quietHours else Some(quietHours),
+            isDiscreet = input.discreet
+          )
         notificationView(current.copy(settings = saved.fold(current.settings)(_.after)))
+
+  /** "Animated mood" is turned on only while the mood consent is given, as the chat's switch is (BOT_UX BUX-SET-09);
+    * turning it off, or keeping it, is always allowed.
+    */
+  private def animatedAllowed(current: Stored, input: SettingsInput): Either[ApiFailure, Unit] =
+    val turnsOn = input.animatedMood.contains(true) && !current.settings.animatedMood
+    Either.cond(!turnsOn || current.moodConsent, (), ApiFailure.consentRequired(ConsentPurpose.Mood))
 
   /** Every region zone of the platform's database with its offset from UTC now, by name. */
   def timeZones: TimeZoneList =
@@ -135,7 +147,13 @@ final class AccountSettingsApi(uow: UnitOfWork, clock: Clock):
     for
       zone <- tx.accounts.timezoneOf(accountId).toRight(ApiFailure.notFound())
       settings <- tx.accounts.settingsOf(accountId).toRight(ApiFailure.notFound())
-    yield Stored(zone, settings, tx.accounts.gamificationOf(accountId), tx.accounts.whatsNewOf(accountId).enabled)
+    yield Stored(
+      zone,
+      settings,
+      tx.accounts.gamificationOf(accountId),
+      tx.accounts.whatsNewOf(accountId).enabled,
+      tx.consents.isGranted(accountId, ConsentPurpose.Mood)
+    )
 
 object AccountSettingsApi:
 
@@ -155,7 +173,13 @@ object AccountSettingsApi:
       .sorted
 
   /** The stored settings with the two switches kept in their own columns: "Counts in reports" and the notes. */
-  private final case class Stored(zone: String, settings: AccountSettings, counts: Boolean, notes: Boolean)
+  private final case class Stored(
+      zone: String,
+      settings: AccountSettings,
+      counts: Boolean,
+      notes: Boolean,
+      moodConsent: Boolean
+  )
 
   private def settingsView(stored: Stored): SettingsView =
     val language = stored.settings.locale.filter(code => Languages.exists(_.code == code)).getOrElse(DefaultLanguage)
@@ -170,10 +194,21 @@ object AccountSettingsApi:
         stored.counts.toString,
         stored.notes.toString
       )
-    SettingsView(language, Languages, stored.zone, theme, animated, stored.counts, stored.notes, version)
+    SettingsView(
+      language,
+      Languages,
+      stored.zone,
+      theme,
+      animated,
+      stored.counts,
+      stored.notes,
+      version,
+      animatedMoodOffered = stored.moodConsent
+    )
 
   private def notificationView(stored: Stored): NotificationSettingsView =
-    val quiet = stored.settings.quietHours.map(hours => QuietHoursView(hours.start.value, hours.end.value))
+    val quiet =
+      Some(effectiveQuiet(stored.settings)).filter(_.isActive).map(h => QuietHoursView(h.start.value, h.end.value))
     NotificationSettingsView(
       discreet = stored.settings.isDiscreet,
       notes = List(ApiCopy.quietHoursNote, ApiCopy.discreetNote),
@@ -195,6 +230,17 @@ object AccountSettingsApi:
       .when(RegionZones.contains(id))(id)
       .flatMap(valid => Try(ZoneId.of(valid)).toOption)
       .toRight(ApiFailure.invalid("timeZone", "unknown"))
+
+  /** Quiet hours turned off, stored as the chat's `/reminders quiet off` stores them: equal ends (supervisor decision,
+    * 2026-11-28). An account that never set them has the default the prompts use (BOT_UX section 14.3).
+    */
+  private val QuietOff = QuietHours(HhMm.unsafe("00:00"), HhMm.unsafe("00:00"))
+
+  private def effectiveQuiet(settings: AccountSettings): QuietHours =
+    settings.quietHours.getOrElse(DayProfile.DefaultQuiet)
+
+  /** Off is off whatever equal ends it is stored with. */
+  private def sameQuiet(a: QuietHours, b: QuietHours): Boolean = a == b || (!a.isActive && !b.isActive)
 
   /** MINI_APP MA-SET-4: a range may cross midnight; equal ends are refused. */
   private def quietHoursOf(view: QuietHoursView): Either[ApiFailure, QuietHours] =

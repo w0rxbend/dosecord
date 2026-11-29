@@ -56,7 +56,7 @@ export interface ChromeColors {
 }
 
 /** The CloudStorage keys of MINI_APP 6.6. Interface preferences only: never health data, never a credential. */
-export type PreferenceKey = 'ui_v1_insights_range';
+export type PreferenceKey = 'ui_v1_insights_range' | 'ui_v1_haptics' | 'ui_v1_reduce_motion';
 
 /**
  * Interface preferences kept per device by Telegram's CloudStorage (MINI_APP 6.6). Where the client has

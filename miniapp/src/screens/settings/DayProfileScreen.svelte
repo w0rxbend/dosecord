@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { toApiError } from '../../api/client';
   import type { DayProfile, DayProfileInput } from '../../api/types';
   import { useApp } from '../../app/context';
@@ -6,6 +7,7 @@
   import { Resource } from '../../state/resource.svelte';
   import AsyncView from '../../ui/AsyncView.svelte';
   import Screen from '../../ui/Screen.svelte';
+  import { rt } from '../reminders/copy';
   import DayForm from '../reminders/DayForm.svelte';
 
   const { api, tg, router, toasts } = useApp();
@@ -24,7 +26,8 @@
     try {
       day.set(await api.saveDayProfile(input, current.version));
       tg.haptic('success');
-      toasts.show(en.reminders.daySaved);
+      toasts.show(rt.daySaved);
+      await tick();
       await router.back();
     } catch (cause) {
       failure = errorText(toApiError(cause).code);
