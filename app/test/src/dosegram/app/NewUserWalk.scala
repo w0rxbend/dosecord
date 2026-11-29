@@ -64,8 +64,11 @@ final class NewUserWalk(
     wire.enqueueUpdates(callback(messageId, data))
     settle()
 
-  /** The newest button whose label `matches`, waiting without moving the clock: a worker that runs late on a loaded
-    * machine (a reminder already due) can send it after the walk has settled.
+  /** The newest button whose label `matches`, waiting without moving the clock past anything new: a worker that runs
+    * late on a loaded machine (a reminder already due) can send it after the walk has settled. While a message due by
+    * now waits for its worker, the clock moves by tenths of a second, as [[catchUp]] does: the adapter paces sends to
+    * one per chat and second on the stepped clock, so a morning summary decided late sent its card and then waited for
+    * the clock to send its text (a loaded full run of the verification of 2026-11-29, second round).
     */
   private def awaitButton(matches: String => Boolean): Option[(Long, String)] =
     def newest(): Option[(Long, String)] =
@@ -73,13 +76,15 @@ final class NewUserWalk(
       keyboards.toList.reverseIterator.flatMap((id, rows) => rows.flatten.find(matches).map(id -> _)).nextOption()
     newest().orElse:
       val deadline = System.nanoTime() + ButtonWaitNanos
-      while newest().isEmpty && System.nanoTime() < deadline do Thread.sleep(100)
+      while newest().isEmpty && System.nanoTime() < deadline do
+        if behind() then clock.advance(Duration.ofMillis(100))
+        Thread.sleep(100)
       // It came late: let the rest of that answer arrive before tapping.
       if newest().isDefined then settle()
       newest()
 
-  /** Waits, without moving the clock, until a button labelled `label` was shown: a worker that runs late on a loaded
-    * machine decides a prompt after the walk has settled. False when none came.
+  /** Waits until a button labelled `label` was shown, moving the clock only while a send due by now waits: a worker
+    * that runs late on a loaded machine decides a prompt after the walk has settled. False when none came.
     */
   def awaitLabel(label: String): Boolean = awaitButton(_ == label).isDefined
 
