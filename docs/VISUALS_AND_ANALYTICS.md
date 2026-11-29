@@ -793,6 +793,7 @@ Conventions for every entry:
 | IMG-28 | The rhythm of the day (section 6.28) | `card.rhythm.v1` | square up to three rows, portrait above | personal | L1 | on demand (`/stats rhythm`) |
 | IMG-30 | The year, week by week (section 6.30) | `card.year.v1` | square up to two areas, portrait above | personal | L1 | on demand (`/stats year`) |
 | IMG-31 | The month in motion (section 6.31) | `card.month.motion.v1` | square, a 720 px video | personal | L1 | scheduled (after the pages of IMG-05), opt-in |
+| IMG-32 | The last 30 nights (section 6.32) | `card.sleep.nights.v1` | portrait | personal | L1 | on demand (`/sleep history`) |
 | DOC-01 | Record summary (PDF) | `doc.summary.v1` | a4 | personal | L3 | on demand only |
 
 ### 6.2 IMG-01 Reminder card (withdrawn)
@@ -1242,7 +1243,7 @@ Example caption: "October 2026: 22 check-in days. Most frequent: Good (9 days). 
 | T1 quiet window | Hatched outline in `dusk`, no fill, with the words "at most" and the bound next to it. It is never included in averages or regularity (section 7.7). Shown only when its confidence is at least 0.25. |
 | Interruption | A 12 px surface-coloured gap in the bar at the time of an awake burst. A reminder acknowledged at night is stated in the caption as a neutral fact. |
 | Nap | A separate short bar, 28 px high, same row, marked "n". |
-| Medians | Two dotted vertical lines at the circular median bedtime and wake time, over nights with T2 or T3 data. |
+| Medians | Two dotted vertical lines at the circular median bedtime and wake time, over nights with T2 or T3 data, drawn behind the nights. |
 | Panel and legend | The axis, the rows and the bars sit on one `panel`. The marks drawn are named by glyph under it, each only when drawn: a night bar ("Your entries"), a nap bar ("Nap (n)"), the dotted typical times. |
 | `tz_shift` nights | Drawn, with a small clock icon; excluded from regularity for that night and the next. |
 | Daylight saving nights | Clock times are drawn as local times; the caption gives the true duration and notes the transition. |
@@ -1254,6 +1255,8 @@ Example caption: "Sleep, 27 Oct to 9 Nov. 11 nights from your records: 7 h 05 mi
 | VA-IMG-12a | The renderer takes tier and confidence as inputs for every episode, and a T1 episode can never be drawn with the solid bar style. Type-level and golden test. |
 | VA-IMG-12b | No sleep score, stage chart, efficiency, latency or awakening count is drawn from T1 or T2 data. Sensor-only values appear only with attribution and never blended with self-reported values. |
 | VA-IMG-12c | The caption states the source of every figure ("from your records", "estimate from bot activity", vendor attribution). |
+
+Supervisor decision, 2026-11-28 (sleep track, the open item of the G4.7 check): the dotted typical times of IMG-12 are painted before the nights, so a night bar is drawn over them, as on the month's sleep page (section 6.7). Its marks passed the greyscale check either way; the change is the one the month page had, so the two sleep plots read the same. `CardLayoutSuite` checks the paint order; the `sleep/typical` SVG goldens and pixel hashes were regenerated.
 
 ### 6.14 IMG-13 Correlation insight card
 
@@ -1628,6 +1631,20 @@ Goldens: the middle of the days, the bars grown in and the close of three months
 | IMG-31 | The blob along the month's days over a strip of check-ins with a day counter, the month's water and sleep bars growing in, then the month's figures | "November 2026, your month in motion. 27 of 30 days with records. Mood: 23 check-in days. Water: 1.72 l a day on average, 25 days. Sleep: 7 h 05 min on average, 20 nights." | After the pages of the monthly report, with "Animated recaps" on |
 
 Open: playback on real clients and the size Telegram keeps, a contact-sheet review of the key frames by another reviewer, and the native-speaker review of the Ukrainian words.
+
+### 6.32 The last 30 nights (IMG-32)
+
+Supervisor decision, 2026-11-28 (sleep track, no human in the loop). IMG-32, `card.sleep.nights.v1` (`NightsCard`), is the card of `/sleep history` (BOT_UX section 11.5): the last 30 sleep days at a glance, a portrait card under the title "Last 30 nights" ("30 ночей") and the window. One panel holds one row per sleep day, oldest at the top, on one clock axis from 18:00 of the evening before to 12:00 of the sleep day (18 hours, grid lines and hour labels every three hours); every seventh row from the latest names its date ("Thu 26"). A recorded main sleep is a `dusk` bar from its bedtime to its wake time; a night past noon is cut at 12:00, and a sleep wholly after noon is an 8 px stub at the axis' end (the text gives its true times). A sleep day without a main sleep is a gap: nothing is drawn, and no gap is filled, joined or counted against the user (VA-PR-03). Naps are small `dusk` dots in a column of their own beside the axis, one per nap up to three; the text gives every nap. The usual bedtime and wake time, once 14 of the 30 days have a main night, are two bands behind the nights from the circular median less the circular standard deviation to the median plus it (section 7.7), a `surface` fill with a dotted `ink3` edge and a dotted `ink2` line at the median; a median off the axis draws no band. The figures under the legend are the caller's, in the chat's words: the nights recorded of 30 and the naps, the usual times ("Usually: bedtime 23:35, wake 07:10") or what they need ("Usual times from 14 nights"), and the average night behind its gate. The rows close up when a longer legend would reach the footer.
+
+The gate of the usual times is the rhythm's (section 6.28, 14 nights of 30), not the 20 of 28 of the regularity figures, for the same reason: the card states when the nights fell, not how regular they were, and `/sleep history` and `/stats rhythm` state the same usual times over the same 30 days (`SleepNights.usualOf`, the one function both call; `NightsAgreementSuite`). No score, rating, efficiency, quality or reference duration is drawn or written (VA-IMG-12b), and the user's goal is not drawn: the card describes the nights, IMG-12 and IMG-21 hold the goal.
+
+Text equivalent: the first lines of `/sleep history`, with the counts kept whatever the counts switch says, since the card draws them: "Sleep, last 30 nights · 28 Oct to 26 Nov · Europe/Kyiv. 26 nights logged · average 7 h 25 min · your records · 26 of 30 days have data · 4 naps. Usual bedtime 23:35, varied by about 30 min · usual wake time 07:10, varied by about 25 min." Discreet mode keeps the rows (L1), captions "Your recent nights." and sends the photo behind the spoiler. Goldens: `nights/typical` (four gaps, naps on three days, both bands), `nights/sparse` (five nights, below the gate) and `nights/edges` (a day sleeper's nights cut at the axis, four naps on a day), light, dark and discreet, English and Ukrainian text equivalents, pixel hashes; the greyscale check of G4.7 covers them (`NightsCardSuite`).
+
+| ID | What it draws | Text equivalent | Where it is offered |
+|---|---|---|---|
+| IMG-32 | A row per sleep day of the last 30 on an axis from 18:00 to 12:00: a bar per recorded night, a gap for none, nap dots beside the axis, the usual times as bands behind the nights | The figures of `/sleep history`: nights and naps, the usual times, the average | "Show as image" on `/sleep history` |
+
+Open: live sends of `/sleep history` and IMG-32 on real clients; a contact-sheet review of the three fixtures by another reviewer; the native-speaker review of the Ukrainian words.
 
 ### 7.1 Common definitions
 

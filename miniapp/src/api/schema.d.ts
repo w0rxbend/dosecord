@@ -562,6 +562,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sleep/nights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The last 30 nights as /sleep history shows them: each sleep day's night and naps, the usual times, the text. */
+        get: operations["getSleepNights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insights/calendar": {
         parameters: {
             query?: never;
@@ -2652,6 +2669,45 @@ export interface components {
             /** Format: int32 */
             goalMaxMinutes: number;
         };
+        /** SleepNightSpan */
+        SleepNightSpan: {
+            bedtime: string;
+            wakeTime: string;
+            /** Format: int32 */
+            minutes: number;
+            duration: string;
+            /** Format: int32 */
+            from: number;
+            /** Format: int32 */
+            to: number;
+        };
+        /** SleepNightsDay */
+        SleepNightsDay: {
+            /** Format: date */
+            date: string;
+            label: string;
+            text: string;
+            night?: components["schemas"]["SleepNightSpan"];
+            naps?: components["schemas"]["SleepNightSpan"][];
+        };
+        /** SleepNightsDocument */
+        SleepNightsDocument: {
+            timeZone: string;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            /** Format: int32 */
+            nightsRecorded: number;
+            /** Format: int32 */
+            naps: number;
+            summary: string;
+            usualText?: string;
+            usual?: components["schemas"]["SleepUsualTimes"];
+            days?: components["schemas"]["SleepNightsDay"][];
+            lines?: string[];
+            notice?: string;
+        };
         /** SleepSettings */
         SleepSettings: {
             limits: components["schemas"]["SleepLimits"];
@@ -2695,6 +2751,19 @@ export interface components {
             name: string;
             /** Format: int32 */
             minutes?: number;
+        };
+        /** SleepUsualTimes */
+        SleepUsualTimes: {
+            bedtime: string;
+            /** Format: int32 */
+            bedtimeMinute: number;
+            /** Format: int32 */
+            bedtimeSpreadMinutes: number;
+            wakeTime: string;
+            /** Format: int32 */
+            wakeMinute: number;
+            /** Format: int32 */
+            wakeSpreadMinutes: number;
         };
         /** SlotGroupDraft */
         SlotGroupDraft: {
@@ -4285,6 +4354,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SleepSummary"];
+                };
+            };
+            default: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getSleepNights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SleepNightsDocument"];
                 };
             };
             default: {

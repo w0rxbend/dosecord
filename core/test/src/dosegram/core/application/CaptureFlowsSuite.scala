@@ -15,6 +15,7 @@ import dosegram.core.domain.SlotGroup
 import dosegram.core.domain.copy.CheckInCopy
 import dosegram.core.domain.copy.CompareCopy
 import dosegram.core.domain.copy.RhythmCopy
+import dosegram.core.domain.copy.NightsCopy
 import dosegram.core.domain.copy.FoodCopy
 import dosegram.core.domain.copy.ConsentCopy
 import dosegram.core.domain.copy.ExportCopy
@@ -57,6 +58,7 @@ import dosegram.core.ports.CardDrawing
 import dosegram.core.ports.CompareCardCell
 import dosegram.core.ports.CompareCardView
 import dosegram.core.ports.RhythmCardView
+import dosegram.core.ports.NightsCardView
 import dosegram.core.ports.CardLook
 import dosegram.core.ports.CardPage
 import dosegram.core.ports.Clock
@@ -150,6 +152,12 @@ class CaptureFlowsSuite extends munit.FunSuite:
     override def rhythm(view: RhythmCardView, look: CardLook): Option[CardPage] =
       rhythms += view
       Some(CardPage("rhythm", "<svg id='rhythm'/>", view.text.take(1024), "rhythm.png", hasSpoiler = false))
+
+    val nights: mutable.ListBuffer[NightsCardView] = mutable.ListBuffer.empty
+
+    override def sleepNights(view: NightsCardView, look: CardLook): Option[CardPage] =
+      nights += view
+      Some(CardPage("nights", "<svg id='nights'/>", view.text.take(1024), "nights.png", hasSpoiler = false))
 
     override def compare(view: CompareCardView, look: CardLook): Option[CardPage] =
       compares += view
@@ -962,6 +970,118 @@ class CaptureFlowsSuite extends munit.FunSuite:
         List(CardLook(ImageTheme.Auto, isDiscreet = false), CardLook.of(chosen), CardLook.of(chosen))
       )
 
+  // ---------- The last 30 nights (supervisor decision, 2026-11-28) ----------
+
+  /** A night from 23:30 to 07:00 in Kyiv ending on each day of `daysBack` before the rig's day, through the use case. */
+  private def nightsOn(chat: Chat, daysBack: Range): Unit =
+    // Ids of their own: the chat's sequence would give a nap typed at the same instant one of these ids.
+    val ids: dosegram.core.ports.IdSource = _ => java.util.UUID.randomUUID()
+    val sleep = SleepService(chat.rig.clock, ids)
+    val today = chat.rig.clock.now().atZone(kyivZone).toLocalDate
+    daysBack.foreach: back =>
+      val day = today.minusDays(back.toLong)
+      val night = EnterSleep(
+        SleepInput(chat.account, EntrySource.Bot, s"n$back"),
+        SleepKind.Main,
+        day.minusDays(1).atTime(23, 30).atZone(kyivZone).toInstant,
+        day.atTime(7, 0).atZone(kyivZone).toInstant
+      )
+      assert(chat.rig.uow.transaction(tx => sleep.enter(tx, night)).isRight)
+
+  private val kyivZone = java.time.ZoneId.of("Europe/Kyiv")
+
+  test("/sleep history states the 30 nights in the words of /stats, the usual times, then the latest seven nights"):
+    withChat(Profile.Telegram): chat =>
+      chat.grant(ConsentPurpose.Sleep)
+      nightsOn(chat, 1 to 14)
+      chat.rig.line("nap 14:00 14:30")
+      val history = chat.rig.line("/sleep history").head.split("\n\n").toList
+      assertEquals(
+        history.take(4),
+        List(
+          "Sleep, last 30 nights · 23 Aug to 21 Sep · Europe/Kyiv",
+          "14 nights logged · average 7 h 30 min · your records · 14 of 30 days have data · 1 nap",
+          "Usual bedtime 23:30, varied by about 0 min · usual wake time 07:00, varied by about 0 min",
+          "Last 7 nights:"
+        )
+      )
+      assertEquals(
+        history.drop(4),
+        List(
+          "Mon 21 Sep: no night logged",
+          "Sun 20 Sep: 23:30 to 07:00, 7 h 30 min · nap 30 min",
+          "Sat 19 Sep: 23:30 to 07:00, 7 h 30 min",
+          "Fri 18 Sep: 23:30 to 07:00, 7 h 30 min",
+          "Thu 17 Sep: 23:30 to 07:00, 7 h 30 min",
+          "Wed 16 Sep: 23:30 to 07:00, 7 h 30 min",
+          "Tue 15 Sep: 23:30 to 07:00, 7 h 30 min"
+        )
+      )
+      assertEquals(chat.rig.lastChoiceMap("Sleep, last 30 nights").map(_.label), List(SleepCopy.ShowAsImage))
+      assertEquals(chat.rig.line("/sleep історія").head.split("\n\n").head, history.head, "the Ukrainian word too")
+
+  test("below 14 nights the usual times say what they need; with counts off that line is left out (R-GAM-5)"):
+    withChat(Profile.Telegram): chat =>
+      chat.grant(ConsentPurpose.Sleep)
+      assertEquals(chat.rig.line("/sleep history").head.split("\n\n").toList.last, NightsCopy.none)
+      assertEquals(chat.rig.lastChoiceMap("Sleep, last 30 nights").map(_.label), Nil, "nothing to draw")
+      nightsOn(chat, 1 to 9)
+      val gated = chat.rig.line("/sleep history").head.split("\n\n").toList
+      assertEquals(gated(2), "Usual times show from 14 nights; 5 more nights needed.")
+      chat.rig.uow.accounts.setGamification(chat.account, false, chat.rig.clock.now())
+      val omitted = chat.rig.line("/sleep history").head.split("\n\n").toList
+      assertEquals(omitted(1), "9 nights logged · your records · 9 of 30 days have data")
+      assertEquals(omitted(2), "Last 7 nights:")
+
+  test("/sleep history before the sleep consent asks for it, then shows the nights"):
+    withChat(Profile.Telegram): chat =>
+      chat.grant(ConsentPurpose.Medication)
+      assertEquals(chat.rig.line("/sleep history"), List(ConsentCopy.statement(ConsentPurpose.Sleep)))
+      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
+      val shown = texts(chat.rig.tapOn("Please confirm", ConsentCopy.Confirm))
+      assert(shown.exists(_.startsWith("Sleep, last 30 nights · 23 Aug to 21 Sep")), shown)
+
+  test("Last 30 nights on /sleep and on the 30-day /stats opens the nights; Show as image asks the images consent"):
+    val cards = RecordingCards()
+    withChat(Profile.Telegram, cards): chat =>
+      chat.grant(ConsentPurpose.Medication, ConsentPurpose.Sleep)
+      nightsOn(chat, 1 to 14)
+      val card = "Slept 23:30 to 07:00, 7 h 30 min (your entry)."
+      assertEquals(chat.rig.command("sleep"), List(card))
+      assertEquals(
+        chat.rig.lastChoiceMap(card).map(_.label),
+        List(SleepCopy.GoingToSleep, SleepCopy.Nap, SleepCopy.ShowAsImage, NightsCopy.LastNights)
+      )
+      val fromSleep = chat.rig.tapOn(card, NightsCopy.LastNights)
+      assert(fromSleep.forall { case VendorOp.Send(_, _, _, _) => true; case _ => false }, "a new message")
+      assert(texts(fromSleep).head.startsWith("Sleep, last 30 nights"), texts(fromSleep))
+      chat.rig.line("/stats 30")
+      assert(chat.rig.lastChoiceMap("Last 30 days").map(_.label).contains(NightsCopy.LastNights))
+      assert(texts(chat.rig.tapOn("Last 30 days", NightsCopy.LastNights)).head.startsWith("Sleep, last 30 nights"))
+      assertEquals(
+        texts(chat.rig.tapOn("Sleep, last 30 nights", SleepCopy.ShowAsImage)),
+        List(ConsentCopy.statement(ConsentPurpose.ImagesInChat))
+      )
+      assertEquals(cards.nights.toList, Nil, "the card is not drawn before the images consent")
+      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
+      val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val photos = sent.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
+      assertEquals(photos.map(_.attachment.map(_.assetKey)), List(Some("nights")))
+      val view = cards.nights.head
+      assertEquals(view.days.size, 30)
+      assertEquals(view.days.count(_.night.isDefined), 14)
+      assertEquals(view.days.find(_.night.isDefined).flatMap(_.night), Some((330, 780)))
+      assertEquals(view.usual.map(usual => (usual.bedtime.typicalMinute, usual.wake.typicalMinute)), Some((1410, 420)))
+      assertEquals(view.lines, List("14 of 30 nights recorded", "Usually: bedtime 23:30, wake 07:00",
+        "Average 7 h 30 min a night"))
+      assertEquals(photos.flatMap(_.chunks), List(view.text))
+
+  test("the 30-day /stats offers the nights only with the sleep consent"):
+    withChat(Profile.Telegram): chat =>
+      chat.grant(ConsentPurpose.Medication)
+      chat.rig.line("/stats 30")
+      assert(!chat.rig.lastChoiceMap("Last 30 days").map(_.label).contains(NightsCopy.LastNights))
+
   // ---------- The month and the patterns ----------
 
   /** Water on each day of `days` before the rig's day, at noon in Kyiv, through the use case. */
@@ -1524,6 +1644,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
           "30 days",
           StatsCardCopy.Trends,
           RhythmCopy.Rhythm,
+          NightsCopy.LastNights,
           "Month",
           "Patterns",
           StatsCardCopy.ByMedication,

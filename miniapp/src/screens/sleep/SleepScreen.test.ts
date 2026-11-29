@@ -104,4 +104,45 @@ describe('Sleep screen', () => {
     expect(screen.getByText('Send /sleep in the chat to turn it on.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Going to sleep' })).toBeNull();
   });
+
+  // The Nights view (MINI_APP 7.10; supervisor decision, 2026-11-28): /sleep history in the server's words.
+  it('shows the last 30 nights as a table of nights, oldest first, with the figures above it', async () => {
+    const harness = createHarness();
+    open(harness);
+
+    const thirty = await screen.findByRole('region', { name: 'Last 30 nights' });
+    const table = await within(thirty).findByRole('table', { name: 'Nights, oldest first' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows).toHaveLength(31);
+    expect(within(rows[0]!).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Night of',
+      'Bedtime',
+      'Wake time',
+      'Length',
+      'Naps',
+    ]);
+    expect(within(rows[30]!).getByRole('rowheader').textContent).toBe('Thu 12 Nov');
+    // Each figure above the table, and again in the chat's text under "Text of the nights".
+    const figures = /^\d+ nights logged · average \d+ h \d\d min · your records · \d+ of 30 days have data$/;
+    expect(within(thirty).getAllByText(figures)).toHaveLength(2);
+    expect(within(thirty).getAllByText(/^Usual bedtime \d\d:\d\d, varied by about/)).toHaveLength(2);
+    expect(calls(harness, 'sleep/nights')).toHaveLength(1);
+  });
+
+  it('says that no night was logged, and reads the nights again after a night is saved', async () => {
+    const harness = createHarness('empty');
+    open(harness);
+
+    const thirty = await screen.findByRole('region', { name: 'Last 30 nights' });
+    // The notice, and the chat's text under "Text of the nights".
+    expect(await within(thirty).findAllByText('No night logged in the last 30 nights.')).toHaveLength(2);
+    expect(within(thirty).queryByRole('table')).toBeNull();
+    harness.tg.mainButton.press();
+
+    const table = await within(thirty).findByRole('table', { name: 'Nights, oldest first' });
+    const last = within(table).getAllByRole('row').at(-1)!;
+    expect(within(last).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['23:00', '07:00', '8 h 00 min', '—']);
+    expect(within(thirty).getAllByText('Usual times show from 14 nights; 13 more nights needed.')).toHaveLength(2);
+    expect(calls(harness, 'sleep/nights')).toHaveLength(2);
+  });
 });

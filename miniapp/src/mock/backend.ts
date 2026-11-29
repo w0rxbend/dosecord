@@ -177,6 +177,8 @@ export class MockBackend implements ApiClient {
 
   sleepSummary: ApiClient['sleepSummary'] = () => this.respond('sleep/summary', () => this.tracking.sleep.summary());
 
+  sleepNights: ApiClient['sleepNights'] = () => this.respond('sleep/nights', () => this.tracking.sleep.nights());
+
   sleepEpisodes: ApiClient['sleepEpisodes'] = (from, to) =>
     this.respond('sleep/episodes', () => this.tracking.sleep.episodesIn(from, to));
 

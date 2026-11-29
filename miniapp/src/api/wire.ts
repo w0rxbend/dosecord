@@ -35,6 +35,7 @@ import type {
   SceneNode,
   SleepStatus,
   SleepSummary,
+  SleepNights,
   DayProfile,
   ReminderPresets,
   Reminders,
@@ -560,6 +561,20 @@ export function toSleepSummary(wire: Wire['SleepSummary']): SleepSummary {
     days: wire.days ?? [],
     chart: wire.chart && toChart(wire.chart),
     noDataText: wire.noDataText,
+  };
+}
+
+/** The last 30 nights in the server's words, oldest first. */
+export function toSleepNights(wire: Wire['SleepNightsDocument']): SleepNights {
+  return {
+    nightsRecorded: wire.nightsRecorded,
+    naps: wire.naps,
+    summary: wire.summary,
+    usualText: wire.usualText,
+    usual: wire.usual,
+    days: (wire.days ?? []).map((day) => ({ ...day, naps: day.naps ?? [] })),
+    lines: wire.lines ?? [],
+    notice: wire.notice,
   };
 }
 

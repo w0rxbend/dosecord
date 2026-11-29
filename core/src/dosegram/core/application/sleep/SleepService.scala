@@ -4,6 +4,8 @@ import dosegram.core.domain.EntrySource
 import dosegram.core.domain.VoidReason
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.insights.LocalDays
+import dosegram.core.domain.insights.SleepNights
+import dosegram.core.domain.insights.SleepNightsFigures
 import dosegram.core.domain.sleep.CheckinKind
 import dosegram.core.domain.sleep.ClockNights
 import dosegram.core.domain.sleep.Confidence
@@ -85,6 +87,9 @@ final case class SleepStatus(
     goalMinutes: Option[Int],
     openNap: Option[SleepCheckin] = None
 )
+
+/** The last 30 nights (supervisor decision, 2026-11-28): the figures and the zone they were computed in. */
+final case class SleepNightsView(zone: ZoneId, figures: SleepNightsFigures)
 
 /** The sleep use cases (PRODUCT_SPEC section 8.11, tier 2; ROADMAP G7.1). Sleep is what the user says it was: two taps,
   * or times entered afterwards. Nothing here reads Telegram presence, and nothing infers an episode from the absence of
@@ -276,6 +281,14 @@ final class SleepService(clock: Clock, ids: IdSource):
       val night = openNight(tx, accountId, now)
       val nap = openNap(tx, accountId, now).filter(nap => night.forall(_.occurredAt.isBefore(nap.occurredAt)))
       Right(SleepStatus(zone, night, latest, goalOn(tx, accountId, now, zone), nap))
+
+  /** The last 30 nights at a glance: the one source of `/sleep history`, its card (VISUALS IMG-32) and
+    * `GET /sleep/nights`, over the last 30 local days of the account's zone.
+    */
+  def nights(tx: Tx, accountId: UUID): Either[SleepRefusal, SleepNightsView] =
+    consented(tx, accountId): zone =>
+      val window = SleepNights.window(LocalDays.dateOf(clock.now(), zone))
+      Right(SleepNightsView(zone, SleepNights.of(tx.tracking.sleep.liveEpisodes(accountId, window), window)))
 
   /** The user's own goal from today on; `None` removes it. No reference duration exists (R-SLP-19). */
   def setGoal(tx: Tx, accountId: UUID, targetMinutes: Option[Int]): Either[SleepRefusal, Option[Int]] =

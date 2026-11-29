@@ -8,6 +8,7 @@ import dosegram.core.domain.insights.Insight
 import dosegram.core.domain.insights.MonthFigures
 import dosegram.core.domain.insights.SleepRegularityFigures
 import dosegram.core.domain.insights.TrendDomain
+import dosegram.core.domain.insights.UsualNights
 import dosegram.core.domain.insights.WeekdayMood
 import dosegram.core.domain.insights.YearFigures
 import dosegram.core.domain.mood.Energy
@@ -158,6 +159,23 @@ final case class RhythmCardRow(domain: TrendDomain, hours: Option[List[Int]], su
   * the card's text equivalent, written by the caller from the same values.
   */
 final case class RhythmCardView(window: DateRange, rows: List[RhythmCardRow], text: String)
+
+/** One sleep day of IMG-32: its main sleep on the axis in minutes after 18:00 of the evening before (absent for a night
+  * without a record), and its naps.
+  */
+final case class NightsCardDay(date: LocalDate, night: Option[(Int, Int)], naps: Int)
+
+/** IMG-32 (supervisor decision, 2026-11-28): the last 30 nights, one row per sleep day, and the usual bedtime and wake
+  * time as clock minutes with their spread, absent below the gate; `lines` the figures under the plot and `text` the
+  * text equivalent, both worded by the caller from the same values.
+  */
+final case class NightsCardView(
+    window: DateRange,
+    days: List[NightsCardDay],
+    usual: Option[UsualNights],
+    lines: List[String],
+    text: String
+)
 
 /** One medication of IMG-07 (VISUALS section 6.8): its name, whether it is taken as needed, and for each day of the
   * strip the marks of its scheduled doses in schedule order and the number of as-needed logs.
@@ -328,6 +346,9 @@ trait StatusCards:
 
   /** IMG-28, the rhythm of the day; `None` when there is nothing to draw. */
   def rhythm(view: RhythmCardView, look: CardLook): Option[CardPage] = None
+
+  /** IMG-32, the last 30 nights; `None` when there is nothing to draw. */
+  def sleepNights(view: NightsCardView, look: CardLook): Option[CardPage] = None
 
   /** IMG-07, the per-medication strip: one page per six medications at most; empty when none can be laid out. */
   def medicationStrip(view: MedicationStripView, look: CardLook): List[CardPage] = Nil

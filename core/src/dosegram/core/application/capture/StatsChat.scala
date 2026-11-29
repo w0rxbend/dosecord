@@ -10,6 +10,7 @@ import dosegram.core.application.nutrition.FoodViews
 import dosegram.core.domain.EntryDay
 import dosegram.core.domain.copy.CompareCopy
 import dosegram.core.domain.copy.ExportCopy
+import dosegram.core.domain.copy.NightsCopy
 import dosegram.core.domain.copy.ReminderCopy
 import dosegram.core.domain.copy.ReportCopy
 import dosegram.core.domain.copy.RhythmCopy
@@ -20,6 +21,7 @@ import dosegram.core.domain.insights.MoodStats
 import dosegram.core.domain.insights.StatsPeriod
 import dosegram.core.domain.insights.TrendPeriod
 import dosegram.core.ports.CardPage
+import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.DayCardView
 import dosegram.core.ports.DoseMark
 import dosegram.core.ports.FoodLineView
@@ -227,7 +229,13 @@ private[capture] final class StatsChat(parts: CaptureParts, tokens: Tokens, shar
         weekCard(turn, StatsCardCopy.MoodWeekday, Pending.MoodWeekdayImage)
       )
     )
-    List(periods, image.toList ++ shareable.toList ++ trends.toList ++ rhythm.toList) ++ weekCards.toList
+    // With sleep shown, the 30 days lead on to the last 30 nights, on a row of their own (supervisor decision,
+    // 2026-11-28).
+    val nights = Option.when(
+      period == StatsPeriod.Last30Days && turn.tx.consents.isGranted(turn.accountId, ConsentPurpose.Sleep)
+    )(List(Choice.callback(NightsCopy.LastNights, tokens.direct(CaptureActions.SleepHistory, turn.accountId, 0))))
+    List(periods, image.toList ++ shareable.toList ++ trends.toList ++ rhythm.toList) ++ nights.toList ++
+      weekCards.toList
 
   private def weekCard(turn: Turn, label: String, pending: Pending): Choice =
     Choice.callback(label, tokens.direct(CaptureActions.StatsImage, turn.accountId, pending.argument.toLong))

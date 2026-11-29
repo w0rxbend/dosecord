@@ -61,6 +61,9 @@ trait ImageCopy:
 
   /** The month in motion (IMG-31), one block per language. */
   def monthMotion: MonthMotionImageCopy
+
+  /** The last 30 nights (IMG-32), one block per language. */
+  def nights: NightsImageCopy
   def domainName(domain: Domain): String
   def itemLabel(position: Int): String
   def dayDate(date: LocalDate): String

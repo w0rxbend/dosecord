@@ -1,0 +1,11 @@
+file: dosegram-nights.png
+spoiler: false
+caption: Sleep, last 30 nights · 28 Oct to 26 Nov · Europe/Kyiv
+26 nights logged · average 7 h 25 min · your records · 26 of 30 days have data · 4 naps
+Usual bedtime 23:35, varied by about 30 min · usual wake time 07:10, varied by about 25 min
+alt: Sleep, last 30 nights · 28 Oct to 26 Nov · Europe/Kyiv
+26 nights logged · average 7 h 25 min · your records · 26 of 30 days have data · 4 naps
+Usual bedtime 23:35, varied by about 30 min · usual wake time 07:10, varied by about 25 min
+full: Sleep, last 30 nights · 28 Oct to 26 Nov · Europe/Kyiv
+26 nights logged · average 7 h 25 min · your records · 26 of 30 days have data · 4 naps
+Usual bedtime 23:35, varied by about 30 min · usual wake time 07:10, varied by about 25 min

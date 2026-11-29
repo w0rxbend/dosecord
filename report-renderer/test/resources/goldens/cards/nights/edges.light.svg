@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
+<rect width="1080" height="1350" fill="#eef5f8"/>
+<text x="64" y="120" font-family="Geologica" font-weight="600" font-size="64" fill="#13242e">Last 30 nights</text>
+<text x="1016" y="120" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#435561" text-anchor="end">28 Oct to 26 Nov</text>
+<rect x="64" y="152" width="952" height="768" rx="40" fill="#ffffff"/>
+<line x1="224" y1="236" x2="224" y2="896" stroke="#cdd6db" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="224" y="212" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78" text-anchor="middle">18</text>
+<line x1="342.67" y1="236" x2="342.67" y2="896" stroke="#cdd6db" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="342.67" y="212" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78" text-anchor="middle">21</text>
+<line x1="461.33" y1="236" x2="461.33" y2="896" stroke="#cdd6db" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="461.33" y="212" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78" text-anchor="middle">00</text>
+<line x1="580" y1="236" x2="580" y2="896" stroke="#cdd6db" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="580" y="212" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78" text-anchor="middle">03</text>
+<line x1="698.67" y1="236" x2="698.67" y2="896" stroke="#cdd6db" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="698.67" y="212" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78" text-anchor="middle">06</text>
+<line x1="817.33" y1="236" x2="817.33" y2="896" stroke="#cdd6db" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="817.33" y="212" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78" text-anchor="middle">09</text>
+<line x1="936" y1="236" x2="936" y2="896" stroke="#cdd6db" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="936" y="212" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78" text-anchor="middle">12</text>
+<g>
+  <rect x="494.3" y="228" width="250.52" height="676" rx="8" fill="#eef5f8" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 12"/>
+  <line x1="619.56" y1="236" x2="619.56" y2="896" stroke="#435561" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 12"/>
+</g>
+<g>
+  <rect x="619.56" y="240" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<text x="88" y="283" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Thu 29</text>
+<g>
+  <rect x="928" y="262" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="263.56" y="284" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="619.56" y="306" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="928" y="328" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="263.56" y="350" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="619.56" y="372" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="928" y="394" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<text x="88" y="437" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Thu 5</text>
+<g>
+  <rect x="263.56" y="416" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="619.56" y="438" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="928" y="460" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <circle cx="954" cy="467" r="6" fill="#8a66d9"/>
+  <circle cx="970" cy="467" r="6" fill="#8a66d9"/>
+  <circle cx="986" cy="467" r="6" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="263.56" y="482" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="619.56" y="504" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="928" y="526" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="263.56" y="548" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<text x="88" y="591" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Thu 12</text>
+<g>
+  <rect x="619.56" y="570" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="928" y="592" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="263.56" y="614" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="619.56" y="636" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="928" y="658" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="263.56" y="680" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="619.56" y="702" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<text x="88" y="745" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Thu 19</text>
+<g>
+  <rect x="928" y="724" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="263.56" y="746" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="619.56" y="768" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="928" y="790" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="263.56" y="812" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="619.56" y="834" width="316.44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="928" y="856" width="8" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<text x="88" y="899" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Thu 26</text>
+<g>
+  <rect x="263.56" y="878" width="356" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<g>
+  <rect x="64" y="959" width="44" height="14" rx="7" fill="#8a66d9"/>
+</g>
+<text x="120" y="980" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Your entries</text>
+<g>
+  <circle cx="393.16" cy="966" r="6" fill="#8a66d9"/>
+</g>
+<text x="427.16" y="980" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Nap that day</text>
+<g>
+  <rect x="68" y="1004" width="36" height="36" rx="8" fill="#eef5f8" stroke="#5e6e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 12"/>
+  <line x1="86" y1="1004" x2="86" y2="1040" stroke="#435561" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 12"/>
+</g>
+<text x="120" y="1036" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#435561">Usual time, give or take</text>
+<text x="64" y="1108" font-family="IBM Plex Sans" font-weight="600" font-size="44" fill="#13242e">30 of 30 nights recorded · 4 naps</text>
+<text x="64" y="1162" font-family="IBM Plex Sans" font-weight="400" font-size="44" fill="#435561">Usually: bedtime 04:00, wake 13:00</text>
+<text x="64" y="1286" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#5e6e78">Recorded entries only. Not medical advice.</text>
+</svg>

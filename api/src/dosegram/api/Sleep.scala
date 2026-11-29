@@ -2,15 +2,20 @@ package dosegram.api
 
 import dosegram.core.application.sleep.EnterSleep
 import dosegram.core.application.sleep.SleepInput
+import dosegram.core.application.sleep.SleepNightsView
 import dosegram.core.application.sleep.SleepRefusal
 import dosegram.core.application.sleep.SleepStatus
 import dosegram.core.application.sleep.WokeUp
 import dosegram.core.domain.EntrySource
+import dosegram.core.domain.copy.NightsCopy
+import dosegram.core.domain.copy.RhythmCopy
 import dosegram.core.domain.copy.StatsCopy
 import dosegram.core.domain.copy.tr
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.insights.DaySeries
 import dosegram.core.domain.insights.LocalDays
+import dosegram.core.domain.insights.NightDay
+import dosegram.core.domain.insights.NightSpan
 import dosegram.core.domain.insights.SleepNight
 import dosegram.core.domain.insights.SleepStats
 import dosegram.core.domain.sleep.SleepBounds
@@ -154,6 +159,15 @@ final class Sleep(uow: UnitOfWork, tracking: TrackingUseCases, clock: Clock):
           Option.when(chart.isEmpty)(ApiCopy.noDataInPeriod)
         )
 
+  /** The last 30 nights as `/sleep history` shows them, from the same source (`SleepService.nights`). */
+  def nights(accountId: UUID): Either[ApiFailure, SleepNightsDocument] =
+    uow.transactionAs(accountId): tx =>
+      tracking.sleep
+        .nights(tx, accountId)
+        .left
+        .map(refusal)
+        .map(nightsDocument(_, tx.accounts.gamificationOf(accountId)))
+
   /** Where sleep stands now; a refusal here is the consent gate of every read. */
   private def statusOf(tx: Tx, accountId: UUID): Either[ApiFailure, SleepStatus] =
     tracking.sleep.status(tx, accountId).left.map(refusal)
@@ -247,6 +261,49 @@ object Sleep:
     )
 
   def NoNight: String = tr("No night logged yet", "Ще не записано жодної ночі")
+
+  private def nightsDocument(view: SleepNightsView, countsOn: Boolean): SleepNightsDocument =
+    val figures = view.figures
+    SleepNightsDocument(
+      timeZone = view.zone.getId,
+      start = figures.window.start,
+      end = figures.window.end,
+      nightsRecorded = figures.nights,
+      naps = figures.naps,
+      summary = NightsCopy.figuresLine(figures, countsOn),
+      usualText = NightsCopy.usualLine(figures.usual, countsOn),
+      usual = figures.usual.shown.map: usual =>
+        SleepUsualTimes(
+          RhythmCopy.clock(usual.bedtime.typicalMinute),
+          usual.bedtime.typicalMinute,
+          usual.bedtime.spreadMinutes,
+          RhythmCopy.clock(usual.wake.typicalMinute),
+          usual.wake.typicalMinute,
+          usual.wake.spreadMinutes
+        ),
+      days = figures.days.map(nightsDay),
+      lines = NightsCopy.lines(figures, view.zone, countsOn),
+      notice = Option.unless(figures.hasRecords)(NightsCopy.none)
+    )
+
+  private def nightsDay(day: NightDay): SleepNightsDay =
+    SleepNightsDay(
+      day.date,
+      s"${ApiCopy.weekday(day.date)} ${ApiCopy.dayLabel(day.date)}",
+      NightsCopy.dayLine(day),
+      day.night.map(spanView),
+      day.naps.map(spanView)
+    )
+
+  private def spanView(span: NightSpan): SleepNightSpan =
+    SleepNightSpan(
+      RhythmCopy.clock(span.bedtimeMinute),
+      RhythmCopy.clock(span.wakeMinute),
+      span.minutes,
+      StatsCopy.duration(span.minutes),
+      span.axisFrom,
+      span.axisTo
+    )
 
   private def summaryDay(date: LocalDate, night: Option[SleepNight]): SleepSummaryDay =
     val value = night.fold(tr("no night logged", "ніч не записано"))(recorded => StatsCopy.duration(recorded.minutes))

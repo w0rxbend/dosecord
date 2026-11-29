@@ -13,9 +13,9 @@ import dosegram.render.tokens.Tokens
 
 /** IMG-12, `card.sleep.regularity.v1` (VISUALS section 6.13): one row per sleep day on a clock axis from 18:00 to
   * 18:00, a solid bar for each night the user entered, a thinner bar marked "n" for a nap, and dotted lines at the
-  * typical bedtime and wake time once enough nights exist. No score, no index and no reference duration is drawn
-  * (VA-IMG-12b); the caption names the source of every figure (VA-IMG-12c). The plot sits on a panel and its marks are
-  * named by glyph under it.
+  * typical bedtime and wake time once enough nights exist, drawn behind the nights. No score, no index and no reference
+  * duration is drawn (VA-IMG-12b); the caption names the source of every figure (VA-IMG-12c). The plot sits on a panel
+  * and its marks are named by glyph under it.
   */
 object SleepRegularityCard:
   val TemplateId = "card.sleep.regularity.v1"
@@ -79,8 +79,9 @@ object SleepRegularityCard:
       val style = if index == 0 then TextStyle.BodyStrong else TextStyle.Body
       frame.text(line, Point(frame.left, firstLine + index * LinePx), frame.look(style, ink), frame.width)
     }
+    // The typical times run behind the nights, as on the month's sleep page (VISUALS section 6.7, 2026-11-28).
     val nodes = frame.header(copy.sleepTitle, copy.dateRange(sleep.from, sleep.to)) ++ Vector(panel) ++ axis ++
-      rows ++ typical ++ legend.nodes(Point(frame.left, legendTop), frame, context.fitter) ++ lines :+ frame.footer
+      typical ++ rows ++ legend.nodes(Point(frame.left, legendTop), frame, context.fitter) ++ lines :+ frame.footer
     val text = TextEquivalent.of(copy.sleepText(sleep), copy.sleepDiscreet, context)
     CardOutput(frame.scene(TemplateId, nodes), text, "dosegram-sleep.png", context.privacy == Privacy.Discreet)
 

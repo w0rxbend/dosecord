@@ -53,6 +53,7 @@ final class TrackingConsentSuite extends ApiSuite:
       patch("/api/v1/sleep/settings", ujson.Obj("goalMinutes" -> 450), token, Map("If-Match" -> "\"v1\""))
     ),
     "getSleepSummary" -> (token => get("/api/v1/sleep/summary", token)),
+    "getSleepNights" -> (token => get("/api/v1/sleep/nights", token)),
     "updateSleepEpisode" -> (token =>
       patch(s"/api/v1/sleep/episodes/$id", ujson.Obj("onsetAt" -> night("onsetAt"), "wakeAt" -> night("wakeAt")), token, newKey())
     ),

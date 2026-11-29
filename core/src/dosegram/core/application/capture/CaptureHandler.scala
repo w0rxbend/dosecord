@@ -141,6 +141,8 @@ final class CaptureHandler(codec: CallbackCodec, clock: Clock, parts: CapturePar
 
   private def sleepCommand(turn: Turn, argument: String): Reply =
     if argument.isEmpty then consent.guarded(turn, ConsentPurpose.Sleep, Pending.SleepCard)(sleep.card(turn))
+    else if SleepChat.HistoryArguments(argument) then
+      consent.guarded(turn, ConsentPurpose.Sleep, Pending.SleepHistory)(sleep.history(turn))
     else
       SleepTextParser.times(argument) match
         case Some((bedtime, wakeTime)) => recordSleep(turn, SleepText.Night(bedtime, wakeTime))
@@ -241,15 +243,18 @@ final class CaptureHandler(codec: CallbackCodec, clock: Clock, parts: CapturePar
       case CaptureActions.WaterGoal       =>
         val reply = water.setGoal(turn, value)
         if WaterChat.plansFollow(value) then withWaterOffer(turn, reply) else reply
-      case CaptureActions.WaterGoalAsk    => water.askGoal(turn, pendingMl = 0)
-      case CaptureActions.WaterImage      => imageOf(turn, Pending.WaterImage)(water.image(turn))
-      case CaptureActions.MoodCheckIn     => Valence.of(value.toInt).map(moodButton(turn, _)).getOrElse(stale(turn))
-      case CaptureActions.StatsShow       => stats.show(turn, value)
-      case CaptureActions.StatsTrends     => stats.showTrends(turn, value)
-      case CaptureActions.SleepStart      => sleep.goingToSleep(turn)
-      case CaptureActions.SleepUp         => sleep.wakeUp(turn)
-      case CaptureActions.SleepNap        => sleep.nap(turn)
-      case CaptureActions.SleepImage      => imageOf(turn, Pending.SleepImage)(sleep.image(turn))
+      case CaptureActions.WaterGoalAsk      => water.askGoal(turn, pendingMl = 0)
+      case CaptureActions.WaterImage        => imageOf(turn, Pending.WaterImage)(water.image(turn))
+      case CaptureActions.MoodCheckIn       => Valence.of(value.toInt).map(moodButton(turn, _)).getOrElse(stale(turn))
+      case CaptureActions.StatsShow         => stats.show(turn, value)
+      case CaptureActions.StatsTrends       => stats.showTrends(turn, value)
+      case CaptureActions.SleepStart        => sleep.goingToSleep(turn)
+      case CaptureActions.SleepUp           => sleep.wakeUp(turn)
+      case CaptureActions.SleepNap          => sleep.nap(turn)
+      case CaptureActions.SleepImage        => imageOf(turn, Pending.SleepImage)(sleep.image(turn))
+      case CaptureActions.SleepHistory      => sleepShown(turn)(sleep.history(turn.copy(source = None)))
+      case CaptureActions.SleepHistoryImage =>
+        sleepShown(turn)(imageOf(turn, Pending.SleepHistoryImage)(sleep.historyImage(turn)))
       case CaptureActions.StatsImage      => statsImage(turn, value)
       case CaptureActions.StatsMonth      => months.month(turn, value.toInt)
       case CaptureActions.StatsMonthImage =>
@@ -337,6 +342,8 @@ final class CaptureHandler(codec: CallbackCodec, clock: Clock, parts: CapturePar
           .takeHeld(turn.accountId, clock.now())
           .fold(sleep.card(fresh))(sleep.recordTyped(fresh, _))
       case Pending.SleepImage        => sleep.image(fresh)
+      case Pending.SleepHistory      => sleep.history(fresh)
+      case Pending.SleepHistoryImage => sleep.historyImage(fresh)
       case Pending.Insights(image)   => if image then months.insightImage(fresh) else months.insights(fresh)
       case Pending.MonthImage(index) => months.monthImage(fresh, index)
       case Pending.YearImage(year)   => years.yearImage(fresh, year)
@@ -391,6 +398,12 @@ final class CaptureHandler(codec: CallbackCodec, clock: Clock, parts: CapturePar
     */
   private def medsShown(turn: Turn)(shown: => Reply): Reply =
     consent.guarded(turn.copy(source = None), ConsentPurpose.Medication, Pending.Stats)(shown)
+
+  /** A button of the nights shows them only while the sleep consent holds; otherwise it asks for the consent in a
+    * message of its own, as `/sleep` does.
+    */
+  private def sleepShown(turn: Turn)(shown: => Reply): Reply =
+    consent.guarded(turn.copy(source = None), ConsentPurpose.Sleep, Pending.SleepHistory)(shown)
 
   /** A button of an old `/mood history` card shows check-ins only while the mood consent holds; otherwise it asks for
     * the consent in a message of its own, as `/mood` does.

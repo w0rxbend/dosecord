@@ -185,7 +185,11 @@ object ActionRegistry:
     ActionEntry(603, "export.summary_make", requiresSession = false),
     // The month in motion (motion track, 614 to 633; supervisor decision, 2026-11-28): the "Animated recaps" switch of
     // the /settings card, direct mode on the account, value 1 on and 0 off.
-    ActionEntry(614, "settings.recaps", requiresSession = false)
+    ActionEntry(614, "settings.recaps", requiresSession = false),
+    // The last 30 nights (sleep track, 625 to 644; supervisor decision, 2026-11-28): /sleep history from the /sleep card
+    // and the 30-day /stats, direct mode on the account, value 0; its card (VISUALS IMG-32), value 0.
+    ActionEntry(625, "sleep.history", requiresSession = false),
+    ActionEntry(626, "sleep.history_image", requiresSession = false)
   )
 
   require(entries.forall(e => e.id >= 0 && e.id <= 0xffff), "action ids are UInt16")

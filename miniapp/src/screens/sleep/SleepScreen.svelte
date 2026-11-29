@@ -9,6 +9,7 @@
   import OffState from '../../ui/OffState.svelte';
   import Screen from '../../ui/Screen.svelte';
   import NightForm from './NightForm.svelte';
+  import NightsView from './NightsView.svelte';
   import { toEpisodeInput, type NightDraft } from './night';
   import SleepGoalForm from './SleepGoalForm.svelte';
 
@@ -28,6 +29,12 @@
   }
 
   const sleep = new Resource<Loaded>(read);
+  // Bumped after every change, so the last 30 nights read again (supervisor decision, 2026-11-28).
+  let changes = $state(0);
+  async function reload(): Promise<void> {
+    await sleep.load();
+    changes += 1;
+  }
   $effect(() => tg.onActivated(() => void sleep.load()));
 
   let busy = $state(false);
@@ -42,7 +49,7 @@
       tg.haptic('impact-light');
       askNight = status.needsBedtime;
       if (!status.needsBedtime) toasts.show(kind === 'going_to_sleep' ? en.sleep.asleepSaved : en.sleep.upSaved);
-      await sleep.load();
+      await reload();
     } catch (cause) {
       tg.haptic('error');
       toasts.show(errorText(toApiError(cause).code));
@@ -59,7 +66,7 @@
       askNight = false;
       tg.haptic('success');
       toasts.show(en.sleep.saved);
-      await sleep.load();
+      await reload();
     } catch (cause) {
       tg.haptic('error');
       if (cause instanceof ApiError && cause.code === 'validation') errors = cause.fields;
@@ -73,7 +80,7 @@
     try {
       await api.removeSleep(episode.id);
       toasts.show(en.sleep.removed);
-      await sleep.load();
+      await reload();
     } catch {
       tg.haptic('error');
       toasts.show(en.errors.notSaved);
@@ -140,6 +147,8 @@
             </ul>
           </section>
         {/if}
+
+        <NightsView version={changes} />
 
         <section class="section" aria-labelledby="sleep-goal">
           <h2 class="section-title" id="sleep-goal">{en.sleep.goal}</h2>

@@ -434,6 +434,15 @@ object Endpoints:
   val getSleepSummary =
     secured.get.in("sleep" / "summary").in(from).in(to).out(jsonBody[SleepSummary]).name("getSleepSummary")
 
+  val getSleepNights =
+    secured.get
+      .in("sleep" / "nights")
+      .out(jsonBody[SleepNightsDocument])
+      .name("getSleepNights")
+      .description(
+        "The last 30 nights as /sleep history shows them: each sleep day's night and naps, the usual times, the text."
+      )
+
   // ---------- insights calendar ----------
 
   private given Codec[String, InsightDomain, CodecFormat.TextPlain] =
@@ -558,6 +567,7 @@ object Endpoints:
     getSleepSettings,
     updateSleepSettings,
     getSleepSummary,
+    getSleepNights,
     getInsightCalendar,
     insightsOverview,
     insightMonth,

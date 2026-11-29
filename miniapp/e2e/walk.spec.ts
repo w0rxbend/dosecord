@@ -21,6 +21,13 @@ async function addLastNight(page: Page): Promise<void> {
   expect((await saved).status()).toBe(201);
   const nights = page.getByRole('region', { name: 'Last 7 nights' });
   await expect(nights.getByRole('button', { name: /^Remove / })).toHaveCount(1);
+  // The Nights view (supervisor decision, 2026-11-28): /sleep history from the real backend reads again after the
+  // save; the night just added is the one night of the 30, the latest row of the table.
+  const thirty = page.getByRole('region', { name: 'Last 30 nights' });
+  const table = thirty.getByRole('table', { name: 'Nights, oldest first' });
+  await expect(table.getByRole('row')).toHaveCount(31);
+  await expect(table.getByRole('row').last().getByRole('cell').first()).toHaveText(/^\d\d:\d\d$/);
+  await expect(thirty.getByText(/^1 night logged · /).first()).toBeVisible();
 }
 
 async function addMealWithWords(page: Page): Promise<void> {

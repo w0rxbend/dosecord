@@ -56,11 +56,19 @@ private[capture] enum Pending(val kind: Int, val argument: Int):
 
   case SleepCard extends Pending(9, 0)
 
+  /** `/sleep history`, the last 30 nights, after the sleep consent. Kind 9 is shared; a card sent before it opens the
+    * sleep card.
+    */
+  case SleepHistory extends Pending(9, 1)
+
   /** A typed night or nap. Its times do not fit in a button, so it is held, sealed, until the confirming tap (finding 2
     * of the verification of 2026-11-27); a card sent before then opens the sleep card.
     */
   case SleepTyped extends Pending(10, 0)
   case SleepImage extends Pending(11, 0)
+
+  /** The card of the last 30 nights (VISUALS IMG-32) after the images consent. Kind 11 is shared with IMG-12. */
+  case SleepHistoryImage extends Pending(11, 1)
 
   /** `/insights` after the cross-domain consent (`image` false), or its image after the images consent. */
   case Insights(image: Boolean) extends Pending(12, if image then 1 else 0)
@@ -119,9 +127,9 @@ private[capture] object Pending:
       case 6  => Some(WaterImage)
       case 7  => Some(statsImageOf(argument))
       case 8  => MedicationScreen.values.find(_.code == argument).map(Medication(_))
-      case 9  => Some(SleepCard)
+      case 9  => Some(if argument == SleepHistory.argument then SleepHistory else SleepCard)
       case 10 => Some(SleepTyped)
-      case 11 => Some(SleepImage)
+      case 11 => Some(if argument == SleepHistoryImage.argument then SleepHistoryImage else SleepImage)
       case 12 => Some(Insights(argument == 1))
       case 13 => Some(if argument < YearImageLimit then YearImage(argument) else MonthImage(argument))
       case 14 => foodOf(argument)

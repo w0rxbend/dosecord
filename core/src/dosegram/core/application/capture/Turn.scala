@@ -108,6 +108,8 @@ private[capture] object CaptureActions:
   val SleepAdjust: ActionEntry = named("sleep.adjust")
   val SleepAdjustSave: ActionEntry = named("sleep.adjust_save")
   val SleepAdjustCancel: ActionEntry = named("sleep.adjust_cancel")
+  val SleepHistory: ActionEntry = named("sleep.history")
+  val SleepHistoryImage: ActionEntry = named("sleep.history_image")
   val StatsMonth: ActionEntry = named("stats.month")
   val StatsMonthImage: ActionEntry = named("stats.month_image")
   val InsightsShow: ActionEntry = named("insights.show")
@@ -163,6 +165,8 @@ private[capture] object CaptureActions:
     SleepAdjust,
     SleepAdjustSave,
     SleepAdjustCancel,
+    SleepHistory,
+    SleepHistoryImage,
     StatsMonth,
     StatsMonthImage,
     InsightsShow,

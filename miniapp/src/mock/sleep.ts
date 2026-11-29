@@ -12,8 +12,10 @@ import type {
   SleepSettings,
   SleepStatus,
   SleepSummary,
+  SleepNights,
 } from '../api/types';
 import { addDays, formatDate, toTime } from './dates';
+import { buildNights } from './nights';
 import { lastDays, seeded } from './scenes';
 
 const LIMITS = { goalMinMinutes: 60, goalMaxMinutes: 1080 };
@@ -159,6 +161,12 @@ export class MockSleep {
       chart: logged.length === 0 ? undefined : this.chart(nights),
       noDataText: logged.length === 0 ? 'No data in this period' : undefined,
     };
+  }
+
+  /** The last 30 nights, as GET /sleep/nights gives them. */
+  nights(): SleepNights {
+    this.gate();
+    return buildNights(this.today(), this.episodesIn(addDays(this.today(), -29), this.today()));
   }
 
   episodesIn(from: LocalDate, to: LocalDate): readonly SleepEpisode[] {
