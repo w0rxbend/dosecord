@@ -242,12 +242,13 @@ end InMemoryTracking
 final class TrackingTxDouble(
     tables: InMemoryTracking,
     ledger: ConsentLedger,
-    reminderGroup: Option[ReminderRepositories] = None
+    reminderGroup: Option[ReminderRepositories] = None,
+    trackingView: Option[TrackingRepositories] = None
 ) extends Tx, UnitOfWork:
   override def transaction[A](f: Tx => A): A = f(this)
   override def reminders: ReminderRepositories = reminderGroup.getOrElse(super.reminders)
   override def consents: ConsentLedger = ledger
-  override def tracking: TrackingRepositories = tables
+  override def tracking: TrackingRepositories = trackingView.getOrElse(tables)
   private val gamificationOff = mutable.Set.empty[UUID]
   override val accounts: AccountRepository = new AccountRepository:
     override def createAccount(identityId: IdentityId, timezone: String, now: Instant): AccountId = absent("accounts")

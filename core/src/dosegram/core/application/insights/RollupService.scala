@@ -45,8 +45,12 @@ final class RollupService(uow: UnitOfWork, clock: Clock):
     */
   def days(tx: Tx, accountId: UUID, domain: RollupDomain, range: DateRange): Map[LocalDate, RollupMetrics] =
     refresh(tx, accountId, domain, range)
+    // The queue is read before the stored rollups: a holder that commits between the two reads is then seen in the
+    // second, and a day still queued in the first is computed here. Read the other way round, a commit in between hid
+    // the day from both.
+    val held = tx.tracking.rollups.dirtyIn(accountId, domain, range)
     val stored = tx.tracking.rollups.list(accountId, domain, range)
-    tx.tracking.rollups.dirtyIn(accountId, domain, range) match
+    held match
       case Nil  => stored
       case held =>
         val fresh = source(tx, accountId, domain, DateRange.between(held.head, held.last))
