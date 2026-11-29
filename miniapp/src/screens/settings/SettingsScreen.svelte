@@ -32,8 +32,8 @@
   async function saveAccount(change: Partial<AccountSettingsInput>): Promise<void> {
     const before = loaded.data;
     if (!before) return;
-    const { language, timeZone, imageTheme, animatedMood, countsInReports, whatsNew, version } = before.account;
-    const input = { language, timeZone, imageTheme, animatedMood, countsInReports, whatsNew, ...change };
+    const { language, timeZone, imageTheme, animatedMood, countsInReports, whatsNew, animatedRecaps, version } = before.account;
+    const input = { language, timeZone, imageTheme, animatedMood, countsInReports, whatsNew, animatedRecaps, ...change };
     loaded.set({ ...before, account: { ...before.account, ...input } });
     // MA-SET-2: the new language shows at once; a failed save brings the previous one back.
     if (change.language !== undefined) setLocale(change.language);
@@ -140,8 +140,8 @@
 
       <DeviceSettings onReducedMotion={(reduced) => (reducedMotion = reduced)} />
 
-      <!-- The two switches of the chat's /settings kept in their own columns (BOT_UX 17): the same
-           stored values, written through the same writer. -->
+      <!-- Switches of the chat's /settings (BOT_UX 17), the same stored values through the same writer; "Animated
+           recaps" (VISUALS IMG-31), as "Animated mood", is turned off but never on under reduced motion. -->
       <section class="section" aria-labelledby="set-reports">
         <h2 class="section-title" id="set-reports">{en.settings.reportsAndNotes}</h2>
         <div class="section-body">
@@ -152,6 +152,10 @@
           <label class="toggle">
             <span class="text"><span>{en.settings.whatsNew}</span><span class="muted">{en.settings.whatsNewHelp}</span></span>
             <input type="checkbox" role="switch" checked={data.account.whatsNew} onchange={(event) => saveAccount({ whatsNew: event.currentTarget.checked })} />
+          </label>
+          <label class="toggle">
+            <span class="text"><span>{en.settings.animatedRecaps}</span><span class="muted">{reducedMotion && !data.account.animatedRecaps ? en.settings.animatedRecapsReduced : en.settings.animatedRecapsHelp}</span></span>
+            <input type="checkbox" role="switch" checked={data.account.animatedRecaps} disabled={reducedMotion && !data.account.animatedRecaps} onchange={(event) => saveAccount({ animatedRecaps: event.currentTarget.checked })} />
           </label>
         </div>
       </section>

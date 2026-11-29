@@ -72,6 +72,7 @@ object EnglishImageCopy extends ImageCopy:
   def year: YearImageCopy = EnglishYearImageCopy
   def compare: CompareImageCopy = EnglishCompareImageCopy
   def rhythm: RhythmImageCopy = EnglishRhythmImageCopy
+  def monthMotion: MonthMotionImageCopy = EnglishMonthMotionImageCopy
 
   def domainName(domain: Domain): String =
     domain match

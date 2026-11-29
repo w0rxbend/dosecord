@@ -105,6 +105,7 @@ export class MockTracking {
     animatedMoodOffered: true,
     countsInReports: true,
     whatsNew: true,
+    animatedRecaps: false,
     version: 1,
   };
   private notifications: NotificationSettings = {

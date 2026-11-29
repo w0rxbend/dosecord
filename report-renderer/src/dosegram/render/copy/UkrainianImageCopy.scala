@@ -89,6 +89,7 @@ object UkrainianImageCopy extends ImageCopy:
   def year: YearImageCopy = UkrainianYearImageCopy
   def compare: CompareImageCopy = UkrainianCompareImageCopy
   def rhythm: RhythmImageCopy = UkrainianRhythmImageCopy
+  def monthMotion: MonthMotionImageCopy = UkrainianMonthMotionImageCopy
 
   def domainName(domain: Domain): String =
     domain match

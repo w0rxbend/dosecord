@@ -73,6 +73,44 @@ describe('Settings', () => {
     expect((await harness.api.settings()).animatedMood).toBe(false);
   });
 
+  it('turns "Animated recaps" on and off through the settings API, with no consent; it is off for a new account', async () => {
+    const harness = createHarness();
+    const user = open(SettingsScreen, harness);
+
+    const recaps = (await screen.findByRole('switch', { name: /Animated recaps/ })) as HTMLInputElement;
+    expect(recaps.checked).toBe(false);
+    await user.click(recaps);
+
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect((await harness.api.settings()).animatedRecaps).toBe(true);
+    expect((await harness.api.settings()).animatedMood).toBe(false);
+    await user.click(screen.getByRole('switch', { name: /Animated recaps/ }));
+    expect((await harness.api.settings()).animatedRecaps).toBe(false);
+  });
+
+  it('under reduced motion "Animated recaps" cannot be turned on, but ones that are on can be turned off (MA-DS-5)', async () => {
+    document.documentElement.dataset.reducedMotion = 'true';
+    try {
+      const harness = createHarness();
+      const { language, timeZone, imageTheme, animatedMood, version } = await harness.api.settings();
+      await harness.api.saveSettings({ language, timeZone, imageTheme, animatedMood, animatedRecaps: true }, version);
+      const user = open(SettingsScreen, harness);
+
+      const on = (await screen.findByRole('switch', { name: /Animated recaps/ })) as HTMLInputElement;
+      expect(on.checked).toBe(true);
+      expect(on.disabled).toBe(false);
+      await user.click(on);
+
+      expect(await screen.findByText('Saved')).toBeTruthy();
+      expect((await harness.api.settings()).animatedRecaps).toBe(false);
+      const off = screen.getByRole('switch', { name: /Animated recaps/ }) as HTMLInputElement;
+      expect(off.disabled).toBe(true);
+      expect(screen.getByText('Off while reduced motion is on for this device. The monthly pages still come as images.')).toBeTruthy();
+    } finally {
+      delete document.documentElement.dataset.reducedMotion;
+    }
+  });
+
   it('under reduced motion "Animated mood" cannot be turned on, but one that is on can be turned off (MA-DS-5)', async () => {
     document.documentElement.dataset.reducedMotion = 'true';
     try {

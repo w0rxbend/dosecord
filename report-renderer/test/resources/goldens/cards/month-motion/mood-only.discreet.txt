@@ -1,0 +1,11 @@
+file: dosegram-month-motion.png
+spoiler: true
+caption: Your month in motion.
+alt: February 2026, your month in motion. 16 of 28 days with records. Mood: 16 check-in days.
+full: February 2026, your month in motion. 16 of 28 days with records. Mood: 16 check-in days.
+
+file: dosegram-month-motion.png
+spoiler: true
+caption: Your month in motion.
+alt: February 2026, your month in motion. 16 of 28 days with records. Mood: 16 check-in days.
+full: February 2026, your month in motion. 16 of 28 days with records. Mood: 16 check-in days.

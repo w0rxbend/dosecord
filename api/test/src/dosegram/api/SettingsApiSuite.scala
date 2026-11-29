@@ -72,6 +72,22 @@ final class SettingsApiSuite extends ApiSuite:
       "validation_failed"
     )
 
+  test("Animated recaps are off for a new account, need no consent, are switched with the settings, and kept when left out"):
+    val account = telegramAccount("Europe/Kyiv")
+    val token = login(account)
+    val read = get("/api/v1/settings", token)
+    assertEquals(read.json("animatedRecaps").bool, false)
+    val body = settingsBody("Europe/Kyiv")
+    body("animatedRecaps") = true
+    val on = patch("/api/v1/settings", body, token, ifMatch(read))
+    assertEquals(on.status, 200, on.body)
+    assertEquals(on.json("animatedRecaps").bool, true)
+    assertNotEquals(on.json("version").num, read.json("version").num, "the choice is part of the version")
+    val stored = uow.transactionAs(account.accountId)(_.accounts.settingsOf(account.accountId))
+    assertEquals(stored.map(settings => (settings.animatedRecaps, settings.animatedMood)), Some((true, false)))
+    val kept = patch("/api/v1/settings", settingsBody("Europe/Kyiv", "dark"), token, ifMatch(on))
+    assertEquals(kept.json("animatedRecaps").bool, true, kept.body)
+
   test("Counts in reports and the notes after updates are switched with the settings, as the chat's /settings does"):
     val account = telegramAccount("Europe/Kyiv")
     val token = login(account)
@@ -117,6 +133,7 @@ final class SettingsApiSuite extends ApiSuite:
       "settings.animated" -> ("/api/v1/settings", "animatedMood"),
       "settings.counts" -> ("/api/v1/settings", "countsInReports"),
       "settings.whatsnew" -> ("/api/v1/settings", "whatsNew"),
+      "settings.recaps" -> ("/api/v1/settings", "animatedRecaps"),
       "settings.discreet" -> ("/api/v1/notification-settings", "discreet"),
       "settings.quiet_set" -> ("/api/v1/reminders/day", "quietStart"),
       "settings.anchor_set" -> ("/api/v1/reminders/day", "wake"),

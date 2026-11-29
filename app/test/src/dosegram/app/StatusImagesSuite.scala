@@ -17,6 +17,8 @@ import dosegram.core.ports.CardLook
 import dosegram.core.ports.CardPage
 import dosegram.core.ports.Clock
 import dosegram.core.domain.insights.DateRange
+import dosegram.core.domain.insights.HydrationDay
+import dosegram.core.domain.insights.MonthStats
 import dosegram.core.domain.insights.SleepBar
 import dosegram.core.domain.insights.SleepRegularityFigures
 import dosegram.core.domain.insights.Stat
@@ -28,6 +30,7 @@ import dosegram.core.ports.FoodLineView
 import dosegram.core.ports.MedicationStripRow
 import dosegram.core.ports.MedicationStripView
 import dosegram.core.ports.ImageTheme
+import dosegram.core.ports.MonthCardView
 import dosegram.core.ports.MoodCardView
 import dosegram.core.ports.SleepCardView
 import dosegram.core.ports.WaterCardView
@@ -252,6 +255,68 @@ class StatusImagesSuite extends munit.FunSuite:
     val answer = rig.images.drawn.mood(MoodCardView(pleasant, None), light.copy(isAnimated = true)).get
     assertEquals(answer.kind, MediaKind.Photo)
     assertEquals(rig.log.toList, List("animation not drawn, still sent: template=card.mood.v1 reason=NotPng"))
+
+  /** Fake bytes for a still card, and one real blank PNG for every 720 px frame of a month in motion, so the frames go
+    * through the encoder as in production.
+    */
+  private final class MonthFramesRasteriser extends Rasteriser:
+    val stills = CountingRasteriser()
+    val frames = java.util.concurrent.atomic.AtomicInteger()
+    private lazy val framePng =
+      val image = java.awt.image.BufferedImage(720, 720, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+      val out = java.io.ByteArrayOutputStream()
+      javax.imageio.ImageIO.write(image, "png", out)
+      out.toByteArray
+
+    override def rasterise(svg: String, zoom: Int): Either[RasterFailure, PngImage] =
+      if svg.contains("""width="720"""") then
+        frames.incrementAndGet()
+        Right(PngImage(IArray.unsafeFromArray(framePng)))
+      else stills.rasterise(svg, zoom)
+
+  private def motionMonth: MonthCardView =
+    val october = java.time.YearMonth.of(2026, 10)
+    val water = (1 to 20).map(day => october.atDay(day) -> HydrationDay(1800, 3, Some(2000))).toMap
+    val figures = MonthStats.of(october, java.time.DayOfWeek.MONDAY, None, Some(water), None, None, None)
+    MonthCardView(figures, None, october.atDay(31))
+
+  test("the month in motion is drawn within the pre-render's budget, not the answer's, and carries its still (IMG-31)"):
+    val rasteriser = MonthFramesRasteriser()
+    val log = mutable.ListBuffer.empty[String]
+    val images = StatusImages.over(rasteriser, StatusImages.Stores.inMemory, log += _, motionBudgetMillis = 1, aheadMotionBudgetMillis = 60000)
+    // The report keys a page drawn ahead by the account (ReportComposer.preparedKey); a stand-in key here.
+    val page = images.cards
+      .monthMotion(motionMonth, light.copy(hasRecaps = true))
+      .getOrElse(fail("no month in motion"))
+      .copy(sharedKey = Some("report.test.month"))
+    val drawn = images.drawing.draw(page, None).fold(failure => fail(failure), identity)
+    assertEquals(log.toList, Nil)
+    assertEquals((drawn.kind, drawn.mimeType, drawn.fileName), (MediaKind.Animation, "video/mp4", Some("dosegram-month-motion.mp4")))
+    assertEquals(rasteriser.frames.get, page.motion.get.frames.size)
+    assertEquals(drawn.still.map(_.kind), Some(MediaKind.Photo), "the closing frame stands in for the video")
+    assertEquals(drawn.altText, page.altText)
+    assertEquals(images.drawing.ready(page).map(_.kind), Some(MediaKind.Animation), "drawn once, then ready")
+
+  test("a video over the size cap is not kept: the still is the answer, logged by template and kind only"):
+    val rasteriser = MonthFramesRasteriser()
+    val log = mutable.ListBuffer.empty[String]
+    val stores = StatusImages.Stores.inMemory
+    val motions = dosegram.render.motion.MotionRenderer(rasteriser, 60000)
+    val drawing = RenderedCardDrawing(
+      dosegram.render.CardRenderer(rasteriser),
+      motions,
+      stores.assets,
+      stores.fileIds,
+      log += _,
+      DrawingNotices(_ => ()),
+      motions,
+      maxAnimationBytes = 100
+    )
+    val page = StatusImages.over(rasteriser, stores, _ => ()).cards.monthMotion(motionMonth, light).get
+    val drawn = drawing.draw(page, None).fold(failure => fail(failure), identity)
+    assertEquals(drawn.kind, MediaKind.Photo)
+    assertEquals(log.toList, List("animation not drawn, still sent: template=card.month.motion.v1 reason=TooLarge"))
+    assertEquals(stores.assets.holds(page.motion.get.sharedKey), false)
 
   test("a shared picture already stored or uploaded is ready without drawing; a personal card never is"):
     val rasteriser = CountingRasteriser()

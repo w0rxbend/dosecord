@@ -987,10 +987,49 @@ object Samples:
     Fixture("rhythm/sparse", context => Vector(RhythmCard.render(rhythmSparse(context.copy), context)))
   )
 
+  // The month in motion (IMG-31, supervisor decision of 2026-11-28): the key frames of each video as stills.
+
+  /** A month with mood on 22 days, water on 25 and sleep on 20, every value made up. */
+  val motionTypical: MonthMotionData =
+    val month = YearMonth.of(2026, 11)
+    val mood = (1 to 30).toVector.map(day => Option.when(day % 4 != 0)(MoodState(1 + (day * 3) % 7, 1 + day % 5)))
+    val water = (1 to 30).toVector.map(day => Option.when(day % 6 != 0)(900 + (day * 137) % 1700))
+    val sleep = (1 to 30).toVector.map(day => Option.when(day % 3 != 0)(330 + (day * 41) % 200))
+    MonthMotionData(
+      month,
+      27,
+      Some(MotionMood(mood, mood.count(_.isDefined))),
+      Some(MotionSeries(water, water.count(_.isDefined), Some(1720))),
+      Some(MotionSeries(sleep, sleep.count(_.isDefined), Some(425)))
+    )
+
+  /** A short month with mood only, the first check-in on day 5. */
+  val motionMoodOnly: MonthMotionData =
+    val mood = (1 to 28).toVector.map(day => Option.when(day >= 5 && day % 3 != 1)(MoodState(5, 2 + day % 3)))
+    MonthMotionData(YearMonth.of(2026, 2), 16, Some(MotionMood(mood, mood.count(_.isDefined))), None, None)
+
+  /** A long month of water and sleep, no mood, and a mean of sleep below its gate. */
+  val motionWaterSleep: MonthMotionData =
+    val water = (1 to 31).toVector.map(day => Option.when(day % 7 != 3)(1500 + (day * 53) % 900))
+    val sleep = (1 to 31).toVector.map(day => Option.when(day <= 16)(400 + (day * 13) % 90))
+    MonthMotionData(
+      YearMonth.of(2026, 1),
+      28,
+      None,
+      Some(MotionSeries(water, water.count(_.isDefined), Some(1930))),
+      Some(MotionSeries(sleep, sleep.count(_.isDefined), None))
+    )
+
+  val monthMotions: Vector[Fixture] = Vector(
+    Fixture("month-motion/typical", context => MonthMotionCard.keyFrames(motionTypical, context)),
+    Fixture("month-motion/mood-only", context => MonthMotionCard.keyFrames(motionMoodOnly, context)),
+    Fixture("month-motion/water-sleep", context => MonthMotionCard.keyFrames(motionWaterSleep, context))
+  )
+
   val all: Vector[Fixture] =
     moods ++ days ++ waters ++ calendars ++ strips ++ weeks ++ milestones ++ sleeps ++ months ++ insights ++
       moreInsights ++ moodCards ++ monthPages ++ foods ++ shares ++ glances ++ waterWeeks ++ sleepWeeks ++ moodWeekdays ++
-      refills ++ trends ++ posters ++ galleries ++ highlights ++ years ++ compares ++ rhythms
+      refills ++ trends ++ posters ++ galleries ++ highlights ++ years ++ compares ++ rhythms ++ monthMotions
 
   /** Every card the contact sheet and the golden suite show. */
   val review: Vector[Fixture] = all

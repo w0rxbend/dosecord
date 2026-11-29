@@ -46,7 +46,8 @@ final class PgAccountRepository(conn: Connection, reads: TransactionReads) exten
 
   override def settingsOf(accountId: UUID): Option[AccountSettings] =
     reads.settingsOf(accountId):
-      sql"SELECT locale, quiet_hours, discreet_default, image_theme, animated_mood FROM users WHERE id = $accountId"
+      sql"""SELECT locale, quiet_hours, discreet_default, image_theme, animated_mood, animated_recaps
+            FROM users WHERE id = $accountId"""
         .queryOne[AccountSettings]()
 
   override def saveSettings(accountId: UUID, settings: AccountSettings, now: Instant): Unit =
@@ -55,7 +56,8 @@ final class PgAccountRepository(conn: Connection, reads: TransactionReads) exten
     val updated =
       sql"""UPDATE users SET locale = ${settings.locale}, quiet_hours = $quietHours,
               discreet_default = ${settings.isDiscreet}, image_theme = ${settings.imageTheme.dbValue},
-              animated_mood = ${settings.animatedMood}, updated_at = $now
+              animated_mood = ${settings.animatedMood}, animated_recaps = ${settings.animatedRecaps},
+              updated_at = $now
             WHERE id = $accountId""".execute()
     require(updated == 1, s"account $accountId vanished before saveSettings")
 
@@ -89,5 +91,6 @@ object PgAccountRepository:
       quietHours = rs.optJsonb("quiet_hours").map(json => read[QuietHours](json.value)),
       isDiscreet = rs.getBoolean("discreet_default"),
       imageTheme = ImageTheme.fromDbValue(rs.getString("image_theme")),
-      animatedMood = rs.getBoolean("animated_mood")
+      animatedMood = rs.getBoolean("animated_mood"),
+      animatedRecaps = rs.getBoolean("animated_recaps")
     )

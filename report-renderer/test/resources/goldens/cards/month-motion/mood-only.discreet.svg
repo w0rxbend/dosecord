@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<defs>
+  <radialGradient id="g1" gradientUnits="userSpaceOnUse" cx="483.03" cy="338.09" r="167.35"><stop offset="0" stop-color="#a2b6b8"/><stop offset="1" stop-color="#758f92"/></radialGradient>
+</defs>
+<rect width="1080" height="1080" fill="#0f222b"/>
+<text x="64" y="120" font-family="IBM Plex Sans Condensed" font-weight="500" font-size="64" fill="#e8f0f4">Your month in motion</text>
+<text x="1016" y="120" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#b1c0c8" text-anchor="end">February 2026</text>
+<g>
+  <ellipse cx="528.67" cy="577" rx="97.5" ry="4.5" fill="#2f434d"/>
+  <path d="M681.86 398.94 C680.54 428.14 662.94 459.47 645.26 483.66 C627.59 507.84 603.31 533.36 575.82 544.05 C548.32 554.75 509.71 556.34 480.29 547.82 C450.87 539.3 415.02 517.75 399.29 492.94 C383.57 468.13 384.3 429.09 385.93 398.94 C387.56 368.8 393.4 337.03 409.07 312.06 C424.75 287.09 452.18 258.9 479.99 249.13 C507.8 239.36 547.07 243.55 575.94 253.44 C604.81 263.33 635.55 284.21 653.2 308.46 C670.86 332.71 683.18 369.75 681.86 398.94 Z" fill="url(#g1)" stroke="#b1c0c8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="487.59" cy="383.73" rx="11.41" ry="8.9" fill="#13242e"/>
+  <circle cx="483.63" cy="380.17" r="3.96" fill="#a2b6b8"/>
+  <ellipse cx="569.74" cy="383.73" rx="11.41" ry="8.9" fill="#13242e"/>
+  <circle cx="565.79" cy="380.17" r="3.96" fill="#a2b6b8"/>
+  <path d="M495.2 435.46 Q528.67 435.46 562.14 435.46" fill="none" stroke="#13242e" stroke-width="6.85" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="540" y="680" font-family="IBM Plex Sans" font-weight="600" font-size="56" fill="#e8f0f4" text-anchor="middle">Day 14 of 28</text>
+<g>
+  <circle cx="81" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="115" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="149" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="183" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="217" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="251" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="285" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="319" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="353" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="387" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="421" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="455" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="489" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="523" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="557" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="591" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="625" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="659" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="693" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="727" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="761" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="795" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="829" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="863" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="897" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="931" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="965" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="999" cy="780" r="4" fill="#2f434d"/>
+</g>
+<text x="64" y="1016" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#8b9ba3">Recorded entries only. Not medical advice.</text>
+</svg>

@@ -56,7 +56,8 @@ final class AccountSettingsApi(uow: UnitOfWork, clock: Clock):
           settings.copy(
             locale = Some(input.language),
             imageTheme = themeOf(input.imageTheme),
-            animatedMood = input.animatedMood.getOrElse(settings.animatedMood)
+            animatedMood = input.animatedMood.getOrElse(settings.animatedMood),
+            animatedRecaps = input.animatedRecaps.getOrElse(settings.animatedRecaps)
           )
         input.countsInReports.foreach(edits.setCounts(tx, accountId, AuditChannel.MiniApp, _))
         input.whatsNew.foreach(edits.setWhatsNew(tx, accountId, AuditChannel.MiniApp, _))
@@ -192,7 +193,8 @@ object AccountSettingsApi:
         theme.wire,
         animated.toString,
         stored.counts.toString,
-        stored.notes.toString
+        stored.notes.toString,
+        stored.settings.animatedRecaps.toString
       )
     SettingsView(
       language,
@@ -202,6 +204,7 @@ object AccountSettingsApi:
       animated,
       stored.counts,
       stored.notes,
+      stored.settings.animatedRecaps,
       version,
       animatedMoodOffered = stored.moodConsent
     )

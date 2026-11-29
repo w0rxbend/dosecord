@@ -85,6 +85,7 @@ object AccountSettingsEdits:
       Option.when(before.locale != after.locale)("locale"),
       Option.when(before.imageTheme != after.imageTheme)("image_theme"),
       Option.when(before.animatedMood != after.animatedMood)("animated_mood"),
+      Option.when(before.animatedRecaps != after.animatedRecaps)("animated_recaps"),
       Option.when(before.quietHours != after.quietHours)("quiet_hours"),
       Option.when(before.isDiscreet != after.isDiscreet)("discreet")
     ).flatten

@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<defs>
+  <radialGradient id="g1" gradientUnits="userSpaceOnUse" cx="495" cy="339.25" r="165"><stop offset="0" stop-color="#a2b6b8"/><stop offset="1" stop-color="#758f92"/></radialGradient>
+</defs>
+<rect width="1080" height="1080" fill="#0f222b"/>
+<text x="64" y="120" font-family="IBM Plex Sans Condensed" font-weight="500" font-size="64" fill="#e8f0f4">Your month in motion</text>
+<text x="1016" y="120" font-family="IBM Plex Sans" font-weight="500" font-size="44" fill="#b1c0c8" text-anchor="end">January 2026</text>
+<g>
+  <ellipse cx="540" cy="577" rx="97.5" ry="4.5" fill="#2f434d"/>
+  <path d="M689.9 399.25 C688.62 428.05 672.25 458.8 655.08 482.86 C637.92 506.93 614.07 533.01 586.91 543.63 C559.75 554.24 521.04 555.28 492.15 546.53 C463.25 537.78 428.78 515.67 413.54 491.13 C398.31 466.58 399.58 429.04 400.73 399.25 C401.88 369.46 405.24 337.04 420.44 312.39 C435.65 287.74 464.27 260.75 491.95 251.36 C519.63 241.97 558.05 246.28 586.53 256.06 C615 265.84 645.54 286.18 662.77 310.05 C680 333.91 691.18 370.45 689.9 399.25 Z" fill="url(#g1)" stroke="#b1c0c8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="499.5" cy="384.25" rx="11.25" ry="8.77" fill="#13242e"/>
+  <circle cx="495.6" cy="380.74" r="3.9" fill="#a2b6b8"/>
+  <ellipse cx="580.5" cy="384.25" rx="11.25" ry="8.77" fill="#13242e"/>
+  <circle cx="576.6" cy="380.74" r="3.9" fill="#a2b6b8"/>
+  <path d="M507 435.25 Q540 435.25 573 435.25" fill="none" stroke="#13242e" stroke-width="6.75" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="540" y="680" font-family="IBM Plex Sans" font-weight="600" font-size="56" fill="#e8f0f4" text-anchor="middle">Day 16 of 31</text>
+<g>
+  <circle cx="79.35" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="110.06" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="140.77" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="171.48" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="202.19" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="232.9" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="263.61" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="294.32" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="325.03" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="355.74" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="386.45" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="417.16" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="447.87" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="478.58" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="509.29" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="540" cy="780" r="6" fill="#8b9ba3"/>
+</g>
+<g>
+  <circle cx="570.71" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="601.42" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="632.13" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="662.84" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="693.55" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="724.26" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="754.97" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="785.68" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="816.39" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="847.1" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="877.81" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="908.52" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="939.23" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="969.94" cy="780" r="4" fill="#2f434d"/>
+</g>
+<g>
+  <circle cx="1000.65" cy="780" r="4" fill="#2f434d"/>
+</g>
+<text x="64" y="1016" font-family="IBM Plex Sans" font-weight="500" font-size="40" fill="#8b9ba3">Recorded entries only. Not medical advice.</text>
+</svg>

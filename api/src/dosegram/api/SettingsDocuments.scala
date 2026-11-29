@@ -22,7 +22,8 @@ final case class LanguageChoice(code: String, label: String) derives ReadWriter,
   * 4.6). It has no effect while discreet mode is on. `countsInReports` is "Counts in reports" (PRODUCT_SPEC R-GAM-5)
   * and `whatsNew` "Notes after updates" (BOT_UX section 6.5): the same stored values as the switches of the chat's
   * `/settings` (BOT_UX section 17). `animatedMoodOffered` says the mood consent is given: without it the switch is not
-  * shown and cannot be turned on (BOT_UX BUX-SET-09).
+  * shown and cannot be turned on (BOT_UX BUX-SET-09). `animatedRecaps` is "Animated recaps": the monthly report ends
+  * with the month in motion (VISUALS IMG-31); in discreet mode it draws no value.
   */
 final case class SettingsView(
     language: String,
@@ -32,14 +33,15 @@ final case class SettingsView(
     animatedMood: Boolean,
     countsInReports: Boolean,
     whatsNew: Boolean,
+    animatedRecaps: Boolean,
     version: Long,
     animatedMoodOffered: Boolean = false
 ) derives ReadWriter,
       Schema
 
-/** The editable set; every member is sent, except `animatedMood`, `countsInReports` and `whatsNew`, which a client
-  * written before them may leave out to keep the stored choice. A new time zone moves the schedules that follow the
-  * account.
+/** The editable set; every member is sent, except `animatedMood`, `countsInReports`, `whatsNew` and `animatedRecaps`,
+  * which a client written before them may leave out to keep the stored choice. A new time zone moves the schedules that
+  * follow the account.
   */
 final case class SettingsInput(
     language: String,
@@ -47,7 +49,8 @@ final case class SettingsInput(
     imageTheme: ImageThemeChoice,
     animatedMood: Option[Boolean] = None,
     countsInReports: Option[Boolean] = None,
-    whatsNew: Option[Boolean] = None
+    whatsNew: Option[Boolean] = None,
+    animatedRecaps: Option[Boolean] = None
 ) derives ReadWriter,
       Schema
 

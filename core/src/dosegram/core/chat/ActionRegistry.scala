@@ -182,7 +182,10 @@ object ActionRegistry:
     // the names. A period's value is its days (30, 90, 365) or a month as yyyymm; the names add 2^32 (ExportActions).
     ActionEntry(601, "export.summary_month", requiresSession = false),
     ActionEntry(602, "export.summary_names", requiresSession = false),
-    ActionEntry(603, "export.summary_make", requiresSession = false)
+    ActionEntry(603, "export.summary_make", requiresSession = false),
+    // The month in motion (motion track, 614 to 633; supervisor decision, 2026-11-28): the "Animated recaps" switch of
+    // the /settings card, direct mode on the account, value 1 on and 0 off.
+    ActionEntry(614, "settings.recaps", requiresSession = false)
   )
 
   require(entries.forall(e => e.id >= 0 && e.id <= 0xffff), "action ids are UInt16")

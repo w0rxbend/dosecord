@@ -986,4 +986,54 @@ class CaptureLaunchSuite extends PgSuite:
       assertEquals(bot.wire.calls("sendMediaGroup"), Nil, "nothing is uploaded without its bytes")
       assertEquals(bodies.count(_.startsWith("Your week")), 1)
       assertEquals(bot.rasteriser.count, 0, "nothing is drawn again after the restart")
+
+  // VISUALS IMG-31 (supervisor decision, 2026-11-28): with "Animated recaps" turned on in /settings, the monthly report
+  // of the 1st at 10:00 ends with the month in motion, drawn ahead by the real rasteriser and encoded in the JVM.
+  test("with Animated recaps on in /settings, the monthly album is followed by the month in motion, then the text"):
+    val resvg = CountingResvg(resvgOfThisMachine())
+    val accountId = seedOwner()
+    grant(accountId, ConsentPurpose.Hydration, ConsentPurpose.ImagesInChat)
+    // Water on 15 days of November, through the use case the chat calls.
+    (1 to 15).foreach: day =>
+      val clock = SteppedClock(Instant.parse(f"2026-11-$day%02dT12:00:00Z"))
+      val water = dosegram.core.application.hydration.HydrationService(clock, dosegram.core.ports.IdSource.uuidV7(java.security.SecureRandom()))
+      val amount = dosegram.core.domain.hydration.WaterAmount.ofMillilitres(1000 + day * 50).toOption.get
+      val command = dosegram.core.application.hydration.LogWater(
+        accountId, amount, dosegram.core.domain.EntryDay.Today, dosegram.core.domain.EntrySource.Bot, s"month-$day"
+      )
+      PgUnitOfWork(dataSource, clock, DataKeys.development).transaction(tx => assert(water.log(tx, command).isRight))
+    launchedFrom(firstUpdate = 500L, drawingWith = Some(resvg), at = Instant.parse("2026-12-01T09:00:00Z")): bot =>
+      val monthly = dosegram.core.domain.reminders.PromptKind.MonthlyReport
+      val List(hub) = bot.say("/reminders", expected = 1): @unchecked
+      val List(choose) = bot.tap(hub, PromptCopy.kindButton(monthly), expected = 1): @unchecked
+      val List(preview) = bot.tap(choose, PromptCopy.presetName("report.monthly"), expected = 1): @unchecked
+      bot.tap(preview, PromptCopy.TurnOn, expected = 1): Unit
+      val List(settingsCard) = bot.say("/settings", expected = 1): @unchecked
+      val List(saved) = bot.tap(settingsCard, dosegram.core.domain.copy.SettingsCopy.RecapsButton(false), expected = 1): @unchecked
+      assert(bot.body(saved).contains("Animated recaps: on"), bot.body(saved))
+      val ten = Instant.parse("2026-12-01T10:00:00Z")
+      bot.clock.advance(Duration.between(bot.clock.now(), ten.minusSeconds(29 * 60)))
+      while bot.clock.now().isBefore(ten.minusSeconds(30)) do
+        bot.clock.advance(Duration.ofSeconds(30))
+        Thread.sleep(150)
+      eventually("the month in motion is drawn ahead")(strings("SELECT mime FROM render_assets").contains("video/mp4"))
+      val drawnAhead = resvg.drawn.get()
+      assertEquals(bot.wire.calls("sendAnimation"), Nil, "nothing is sent before its time")
+      bot.clock.advance(Duration.between(bot.clock.now(), ten.plusSeconds(5)))
+      val deadline = System.nanoTime() + 60.seconds.toNanos
+      while !bot.messages.exists(call => bot.body(call).startsWith("Your month")) && System.nanoTime() < deadline do
+        bot.clock.advance(Duration.ofSeconds(1))
+        Thread.sleep(50)
+      val List(album) = bot.wire.calls("sendMediaGroup"): @unchecked
+      val List(recap) = bot.wire.calls("sendAnimation"): @unchecked
+      val text = bot.messages.find(call => bot.body(call).startsWith("Your month")).getOrElse(fail("no monthly text"))
+      assert(!recap.at.isBefore(album.at) && !text.at.isBefore(recap.at), "the album, then the month in motion, then the text")
+      assert(bot.body(recap).startsWith("November 2026, your month in motion. 15 of 30 days with records."), bot.body(recap))
+      val upload = recap.request.file.getOrElse(fail("the video is uploaded"))
+      assertEquals((upload.field, upload.fileName, upload.mimeType), ("animation", "dosegram-month-motion.mp4", "video/mp4"))
+      assertEquals(String(upload.bytes.slice(4, 8), UTF_8), "ftyp", "the upload is an MP4 file")
+      assert(upload.bytes.length < StatusImages.MaxAnimationBytes, s"${upload.bytes.length} bytes")
+      assertEquals(bot.buttons(recap), Nil, "Stop these stays on the text")
+      assertEquals(bot.buttons(text).map(_._1), List("Stop these"))
+      assertEquals(resvg.drawn.get(), drawnAhead, "nothing is drawn at the send")
 end CaptureLaunchSuite

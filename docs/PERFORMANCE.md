@@ -205,3 +205,17 @@ out; a cold JVM took 5.4 s for its first encoding, so on a fresh start the first
 still card. A loop is drawn once per state and theme and then sent by its file id, so the cost is paid at most 70
 times per bot. Frames are encoded as they are drawn, so a loop holds one frame of pixels (768 KB) and the compressed
 video, not 60 frames.
+
+### 4.8 The month in motion
+
+Measured on 2026-11-29 on the `feat/month-in-motion` branch, development host, `dosegram-raster` 0.49.0 built from the
+pinned sources, after two warm-up frames (`MotionSuite`, VISUALS IMG-31). The typical month is 100 frames of 720 by
+720 px at 15 a second (mood, water and sleep).
+
+| Probe | Result |
+|---|---|
+| Draw, read back and encode the typical month | 6.0 s |
+| Size of the typical month | 1.34 MB, under the 4 MB cap (`StatusImages.MaxAnimationBytes`) |
+
+The pre-render gives one recap 30 seconds (`StatusImages.AheadMotionBudgetMillis`), five times the measured time, and
+nobody waits on it: it runs in the 30 minutes before the monthly report. It is drawn once per account and month.

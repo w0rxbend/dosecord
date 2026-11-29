@@ -638,6 +638,9 @@ export const en = {
     countsHelp: 'Days with records, logging milestones and how many more days a figure needs, in reports and statistics.',
     whatsNew: 'Notes after updates',
     whatsNewHelp: 'One note in the chat after an update that adds something you can use.',
+    animatedRecaps: 'Animated recaps',
+    animatedRecapsReduced: 'Off while reduced motion is on for this device. The monthly pages still come as images.',
+    animatedRecapsHelp: 'The monthly report ends with your month in motion: about 7 seconds, after its pages. Without values while reminders are discreet.',
     about: 'Dosegram records what you log and reminds you of what you set. It gives no medical advice.',
   },
 

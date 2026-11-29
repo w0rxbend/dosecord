@@ -622,6 +622,7 @@ export function toAccountSettings(wire: Wire['SettingsView']): AccountSettings {
     animatedMoodOffered: wire.animatedMoodOffered ?? false,
     countsInReports: wire.countsInReports,
     whatsNew: wire.whatsNew,
+    animatedRecaps: wire.animatedRecaps,
     version: wire.version,
   };
 }

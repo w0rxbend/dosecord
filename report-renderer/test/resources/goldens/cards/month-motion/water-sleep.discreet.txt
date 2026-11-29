@@ -1,0 +1,11 @@
+file: dosegram-month-motion.png
+spoiler: true
+caption: Your month in motion.
+alt: January 2026, your month in motion. 28 of 31 days with records. Water: 1.93 l a day on average, 26 days. Sleep: 16 nights.
+full: January 2026, your month in motion. 28 of 31 days with records. Water: 1.93 l a day on average, 26 days. Sleep: 16 nights.
+
+file: dosegram-month-motion.png
+spoiler: true
+caption: Your month in motion.
+alt: January 2026, your month in motion. 28 of 31 days with records. Water: 1.93 l a day on average, 26 days. Sleep: 16 nights.
+full: January 2026, your month in motion. 28 of 31 days with records. Water: 1.93 l a day on average, 26 days. Sleep: 16 nights.

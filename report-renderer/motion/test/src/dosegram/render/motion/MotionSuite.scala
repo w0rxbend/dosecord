@@ -7,6 +7,7 @@ import dosegram.render.RenderGoldens
 import dosegram.render.Samples
 import dosegram.render.blob.MoodReading
 import dosegram.render.blob.MoodState
+import dosegram.render.card.MonthMotionCard
 import dosegram.render.card.MoodMotionCard
 import dosegram.render.card.Privacy
 import dosegram.render.resvg.ResvgBinary
@@ -170,26 +171,56 @@ class MotionSuite extends munit.FunSuite:
     assertEquals(Mp4Boxes.samples(top), 60)
     assertEqualsDouble(Mp4Boxes.seconds(top), 3.0, 0.001)
 
+  test("a month in motion drawn by the pinned worker is an MP4 of its frames, within 8 seconds and 3 MB"):
+    val output = MonthMotionCard.render(Samples.motionTypical, Samples.context(Theme.Dark, Privacy.Aggregate))
+    val svgs = output.frames.map(SvgEmitter.emit)
+    MotionRenderer(pool, 120000).render(svgs.take(2), output.framesPerSecond) // warm the worker and the encoder
+    val started = System.nanoTime()
+    val video = MotionRenderer(pool, 120000).render(svgs, output.framesPerSecond).fold(failure => fail(failure.toString), identity)
+    val millis = (System.nanoTime() - started) / 1_000_000
+    // The time is a measurement for PERFORMANCE.md section 4.8, not a check: a loaded build host is slower.
+    println(s"motion: month typical dark, ${svgs.size} frames, ${video.byteCount} bytes, $millis ms")
+    assert(video.byteCount < 3 * 1024 * 1024, s"${video.byteCount} bytes")
+    val top = Mp4Boxes.parse(video.toArray)
+    assertEquals(Mp4Boxes.samples(top), svgs.size)
+    assert(Mp4Boxes.seconds(top) <= MonthMotionCard.MaxSeconds, Mp4Boxes.seconds(top).toString)
+    val grab = FrameGrab.createFrameGrab(ByteBufferSeekableByteChannel.readFromByteBuffer(ByteBuffer.wrap(video.toArray)))
+    val first = grab.getNativeFrame
+    assertEquals((first.getWidth, first.getHeight), (MonthMotionCard.VideoSidePx, MonthMotionCard.VideoSidePx))
+
   test("pixel goldens of the frames: the decoded pixels of the golden frames, for the pinned worker and fonts"):
     val expected = MotionPixelGoldens.load
     val actual = MotionPixelGoldens.hashes(pool)
     assertEquals(MotionPixelGoldens.format(actual), expected, "regenerate with motionPixelGoldenGenerate and review")
 
-/** The SHA-256 of the decoded pixels of the golden frames of [[RenderGoldens.MotionStates]], drawn by the pinned
-  * worker. Regenerate with `./mill report-renderer.motion.test.runMain dosegram.render.motion.motionPixelGoldenGenerate`.
+/** The SHA-256 of the decoded pixels of the golden frames of [[RenderGoldens.MotionStates]] and of the month in motion,
+  * drawn by the pinned worker. Regenerate with `./mill report-renderer.motion.test.runMain dosegram.render.motion.motionPixelGoldenGenerate`.
   */
 object MotionPixelGoldens:
   val ResourceFile = "report-renderer/motion/test/resources/goldens/motion-pixel-hashes.txt"
 
   def hashes(rasteriser: Rasteriser): Vector[(String, String)] =
-    for
+    val blobs = for
       state <- RenderGoldens.MotionStates
       all = MoodMotionCard.render(MoodReading(state, isEnergyGiven = true), Samples.context(Theme.Dark, Privacy.Aggregate)).frames
       index <- RenderGoldens.MotionFrames
-    yield
-      val png = rasteriser.rasterise(SvgEmitter.emit(all(index)), 1).fold(failure => throw IllegalStateException(failure.toString), identity)
-      val pixels = PngPixels.decode(png.toArray).fold(reason => throw IllegalStateException(reason), identity)
-      f"${state.id}.f$index%02d" -> MessageDigest.getInstance("SHA-256").digest(pixels.rgb).map(byte => f"$byte%02x").mkString
+    yield f"${state.id}.f$index%02d" -> hash(rasteriser, all(index))
+    blobs ++ monthHashes(rasteriser)
+
+  /** The month in motion (IMG-31) as the video draws it, at 720 px: the first day, the middle, the bars and the close. */
+  val MonthFrames: Vector[Int] = Vector(0, 14, 61, 99)
+
+  private def monthHashes(rasteriser: Rasteriser): Vector[(String, String)] =
+    for
+      (name, privacy) <- Vector("month.typical" -> Privacy.Aggregate, "month.typical.discreet" -> Privacy.Discreet)
+      all = MonthMotionCard.render(Samples.motionTypical, Samples.context(Theme.Dark, privacy)).frames
+      index <- MonthFrames.filter(all.indices.contains)
+    yield f"$name.f$index%03d" -> hash(rasteriser, all(index))
+
+  private def hash(rasteriser: Rasteriser, frame: dosegram.render.scene.Scene): String =
+    val png = rasteriser.rasterise(SvgEmitter.emit(frame), 1).fold(failure => throw IllegalStateException(failure.toString), identity)
+    val pixels = PngPixels.decode(png.toArray).fold(reason => throw IllegalStateException(reason), identity)
+    MessageDigest.getInstance("SHA-256").digest(pixels.rgb).map(byte => f"$byte%02x").mkString
 
   def format(hashes: Vector[(String, String)]): String = hashes.map((name, hash) => s"$name $hash\n").mkString
 
