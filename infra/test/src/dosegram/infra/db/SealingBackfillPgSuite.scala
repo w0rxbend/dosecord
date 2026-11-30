@@ -211,8 +211,8 @@ class SealingBackfillPgSuite extends PgSuite:
     try
       val seed = seedAtV9(ds)
       val (result, lines) = logged(SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ()))
-      assertEquals(result.schemaVersion, "29")
-      assertEquals(result.migrationsExecuted, 18)
+      assertEquals(result.schemaVersion, "30")
+      assertEquals(result.migrationsExecuted, 19)
       assertEquals(result.valuesSealed, 1 + 1 + 2 + 1 + 3 + 1 + 1 + 1 + 1 + 1, "name, instructions, two snapshots, the note, three meals, the file, the image, the answer, the dose unit, the export's parameters")
       assertEquals(keyEvents(ds), List("key.backfill.completed system:migrate"), "the backfill is audited once V12 exists")
 
@@ -264,7 +264,7 @@ class SealingBackfillPgSuite extends PgSuite:
       try again.createStatement().execute("DROP TABLE audit_log")
       finally again.close()
       val result = SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ())
-      assertEquals((result.schemaVersion, result.valuesSealed), ("29", 2),
+      assertEquals((result.schemaVersion, result.valuesSealed), ("30", 2),
         "the first start sealed every V10 value; the dose unit and the export's parameters wait for V19 and V22, which only this start reaches")
       assertEquals(keyEvents(ds), List("key.backfill.completed system:migrate"))
     finally ds.close()
@@ -303,7 +303,7 @@ class SealingBackfillPgSuite extends PgSuite:
 
       val lines = List.newBuilder[String]
       val result = SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), line => lines += line)
-      assertEquals((result.schemaVersion, result.migrationsExecuted, result.valuesSealed), ("29", 15, 4))
+      assertEquals((result.schemaVersion, result.migrationsExecuted, result.valuesSealed), ("30", 16, 4))
       assert(lines.result().contains("sealing: vacuumed outbox_messages, inbound_events"), lines.result().toString)
 
       val check = ds.getConnection
@@ -404,7 +404,7 @@ class SealingBackfillPgSuite extends PgSuite:
 
       val lines = List.newBuilder[String]
       val result = SchemaUpgrade.run(ds, keys, line => lines += line)
-      assertEquals((result.schemaVersion, result.migrationsExecuted), ("29", 9))
+      assertEquals((result.schemaVersion, result.migrationsExecuted), ("30", 10))
       assertEquals(result.valuesSealed, 1 + 2 + 1 + 2 + 4 + 1 + 1, "inbox, session, form, slots, events, reminder, unit")
       assert(lines.result().exists(_.startsWith("sealing: vacuumed ")), lines.result().toString)
 
@@ -436,7 +436,7 @@ class SealingBackfillPgSuite extends PgSuite:
       val dumped = dump(database)
       scanned.foreach(canary => assert(!dumped.contains(canary), s"the dump holds '$canary'"))
       val again = SchemaUpgrade.run(ds, keys, _ => ())
-      assertEquals(again, UpgradeResult(0, "29", 0, 0), "a second start finds nothing to seal")
+      assertEquals(again, UpgradeResult(0, "30", 0, 0), "a second start finds nothing to seal")
     finally ds.close()
 
   test("the upgrade from V19 seals the file ids and the export parameters, and the release reads both back"):
@@ -470,7 +470,7 @@ class SealingBackfillPgSuite extends PgSuite:
 
       val lines = List.newBuilder[String]
       val result = SchemaUpgrade.run(ds, keys, line => lines += line)
-      assertEquals((result.schemaVersion, result.migrationsExecuted, result.valuesSealed), ("29", 8, 3))
+      assertEquals((result.schemaVersion, result.migrationsExecuted, result.valuesSealed), ("30", 9, 3))
       assert(lines.result().contains("sealing: vacuumed telegram_file_cache, export_jobs"), lines.result().toString)
 
       val cache = PgTelegramFileCache(ds, 7000000004L, keys)
@@ -498,7 +498,7 @@ class SealingBackfillPgSuite extends PgSuite:
       intercept[SealBroken](cache.get(s"export.$summary", "document", t0))
       val dumped = dump(database)
       scanned.foreach(canary => assert(!dumped.contains(canary), s"the dump holds '$canary'"))
-      assertEquals(SchemaUpgrade.run(ds, keys, _ => ()), UpgradeResult(0, "29", 0, 0), "a second start seals nothing")
+      assertEquals(SchemaUpgrade.run(ds, keys, _ => ()), UpgradeResult(0, "30", 0, 0), "a second start seals nothing")
     finally ds.close()
 
   test("the upgrade from V26 seals the kept button labels and the cards waiting to be drawn, and the release reads both"):
@@ -543,7 +543,7 @@ class SealingBackfillPgSuite extends PgSuite:
 
       val lines = List.newBuilder[String]
       val result = SchemaUpgrade.run(ds, keys, line => lines += line)
-      assertEquals((result.schemaVersion, result.migrationsExecuted, result.valuesSealed), ("29", 3, 3))
+      assertEquals((result.schemaVersion, result.migrationsExecuted, result.valuesSealed), ("30", 4, 3))
       assert(lines.result().contains("sealing: vacuumed rendered_messages, report_requests"), lines.result().toString)
       assert(!lines.result().exists(line => scanned.exists(line.contains)), "a log line carries a label")
 
@@ -567,7 +567,7 @@ class SealingBackfillPgSuite extends PgSuite:
         assertEquals(CanaryScan.columns(check, scanned), Nil, "a column holds a canary")
       val dumped = dump(database)
       scanned.foreach(canary => assert(!dumped.contains(canary), s"the dump holds '$canary'"))
-      assertEquals(SchemaUpgrade.run(ds, keys, _ => ()), UpgradeResult(0, "29", 0, 0), "a second start seals nothing")
+      assertEquals(SchemaUpgrade.run(ds, keys, _ => ()), UpgradeResult(0, "30", 0, 0), "a second start seals nothing")
     finally ds.close()
 
   test("a start after a rollback empties the finished requests the previous release left as '{}', sealing nothing"):
@@ -600,7 +600,7 @@ class SealingBackfillPgSuite extends PgSuite:
                         ${Option.when(status != "queued")(t0)})""".execute()
       val lines = List.newBuilder[String]
       val result = SchemaUpgrade.run(ds, keys, line => lines += line)
-      assertEquals((result.schemaVersion, result.migrationsExecuted, result.valuesSealed), ("29", 2, 1))
+      assertEquals((result.schemaVersion, result.migrationsExecuted, result.valuesSealed), ("30", 3, 1))
       assert(
         lines.result().contains("sealing: report_requests.params sealed 1 value(s), verified 0, emptied 2 finished"),
         lines.result().toString
@@ -615,7 +615,7 @@ class SealingBackfillPgSuite extends PgSuite:
         )
       assertEquals(uow.transaction(_.reports.claim(t0, Duration.ofSeconds(30))).map(r => (r.id, r.pages)),
         Some((waiting, List(water))))
-      assertEquals(SchemaUpgrade.run(ds, keys, _ => ()), UpgradeResult(0, "29", 0, 0), "a second start seals nothing")
+      assertEquals(SchemaUpgrade.run(ds, keys, _ => ()), UpgradeResult(0, "30", 0, 0), "a second start seals nothing")
     finally ds.close()
 
   test("a second start finds nothing to seal and applies nothing"):
@@ -624,7 +624,7 @@ class SealingBackfillPgSuite extends PgSuite:
       seedAtV9(ds)
       SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ())
       val again = SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ())
-      assertEquals(again, UpgradeResult(0, "29", 0, 0))
+      assertEquals(again, UpgradeResult(0, "30", 0, 0))
       assertEquals(keyEvents(ds), List("key.backfill.completed system:migrate"), "a run that seals nothing is not audited")
     finally ds.close()
 
@@ -642,7 +642,7 @@ class SealingBackfillPgSuite extends PgSuite:
       val version = Flyway.configure().dataSource(ds).load().info().current().getVersion.getVersion
       assertEquals(version, "10")
       val result = SchemaUpgrade.run(ds, DataKeys(kek, MutableClock(t0)), _ => ())
-      assertEquals(result.schemaVersion, "29")
+      assertEquals(result.schemaVersion, "30")
       assertEquals(result.valuesSealed, 1 + 1 + 1 + 1 + 1, "only the export, the image, the stored answer, the dose unit (V19) and the export's parameters (V22) were left")
       val meals = PgUnitOfWork(ds, MutableClock(t0), DataKeys(kek, MutableClock(t0)))
         .transaction(_.tracking.meals.listLive(seed.account, DateRange.single(day)))

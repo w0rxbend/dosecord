@@ -58,9 +58,12 @@ final class Fixtures(dataSource: DataSource):
     id
 
   def grant(accountId: UUID, purposes: ConsentPurpose*): Unit =
-    val now = Clock.system.now()
+    grantAt(Clock.system.now(), accountId, purposes*)
+
+  /** A grant stamped at the seed instant. A wall-clock stamp sorts after a test that withdraws on its own clock. */
+  private def grantAt(at: Instant, accountId: UUID, purposes: ConsentPurpose*): Unit =
     val notice = ConsentNotice(1, "seeded for the test", "en")
-    uow.transaction(tx => purposes.foreach(tx.consents.grant(accountId, _, notice, ConsentTaps(now, now))))
+    uow.transaction(tx => purposes.foreach(tx.consents.grant(accountId, _, notice, ConsentTaps(at, at))))
 
   def medication(
       accountId: UUID,
@@ -70,6 +73,7 @@ final class Fixtures(dataSource: DataSource):
       doseUnit: Option[String] = None,
       instructions: Option[String] = None
   ): UUID =
+    grantAt(now, accountId, ConsentPurpose.Medication)
     val id = UUID.randomUUID()
     uow.transaction(
       _.medications.insert(NewMedication(id, accountId, name, doseAmount, doseUnit, instructions), now)
@@ -91,6 +95,7 @@ final class Fixtures(dataSource: DataSource):
       doseUnit: Option[String] = None,
       instructions: Option[String] = None
   ): RevisionOutcome =
+    grantAt(clock.now(), accountId, ConsentPurpose.Medication)
     lifecycle(clock)
       .create(CreateSchedule(accountId, name, rule, zone, doseAmount, doseUnit, instructions, policy, tzFollowsUser))
       .fold(errors => throw new IllegalArgumentException(errors.mkString("; ")), identity)
