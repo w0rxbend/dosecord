@@ -250,6 +250,7 @@ trait RenderedMessageRepository:
   def choiceMapFor(handle: MessageHandle): Option[RenderedChoiceMap]
 
   /** Bare digits and hotkeys resolve against the latest pending prompt of the chat only: the newest message with a
-    * `choice_map` whose controls were not removed.
+    * `choice_map` whose controls were not removed. Messages that share `sent_at` order by id length, then by the id, so
+    * a growing vendor id stays newer.
     */
   def latestPendingPrompt(vendor: String, chatId: String): Option[RenderedChoiceMap]

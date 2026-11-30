@@ -220,7 +220,12 @@ class FirstFlowsPgSuite extends PgSuite:
         assertEquals(
           sql"""SELECT concat_ws('|', event_type, action, coalesce(reason_code, '-'), array_to_string(changed_fields, ','))
                 FROM audit_log ORDER BY event_type""".query[String](),
-          List("age.attested|attest|ua|", "consent.granted|grant|medication|", "record.updated|update|-|locale,discreet,region")
+          List(
+            "age.attested|attest|ua|",
+            "consent.granted|grant|medication|",
+            "key.dek.created|create|-|",
+            "record.updated|update|-|locale,discreet,region"
+          )
         )
         assertEquals(sql"SELECT purpose FROM consent_state WHERE granted".query[String](), List("medication"))
       }
