@@ -69,9 +69,9 @@ V30 (insert-only: a medication row needs an active medication consent;
 no new table). The next migration is V31. The highest action id in
 use is 646 (`settings.region_set`; sleep history is 625 and 626). G2.8
 stays `building`. The live database is at V27 and runs `580bcd2` (the deploy
-of `docs/OPERATIONS.md` section 31); section 34 is the owner's deploy
-of the head, with V28 (it replaces section 33, which replaced section
-32, whose start of `e4da6d8` on 2026-11-29 ended on one failed `getMe`;
+of `docs/OPERATIONS.md` section 31); section 35 is the owner's deploy
+of the head, schema 30 (it replaces section 34, which replaced section
+33, which replaced section 32, whose start of `e4da6d8` on 2026-11-29 ended on one failed `getMe`;
 section 33.2 has the cause, a network failure at that moment, not a
 code change, and the start now asks again; sections 8 to 31 the
 earlier parts). The Mini App

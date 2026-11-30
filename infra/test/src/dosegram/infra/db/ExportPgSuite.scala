@@ -189,6 +189,22 @@ class ExportPgSuite extends PgSuite:
         .query[UUID]()
       assertEquals(subjects, List(id))
 
+  test("a chat export consent records the region the account had declared"):
+    val account = fixtures.account()
+    val id = UUID.randomUUID()
+    withConnection: conn =>
+      given Connection = conn
+      sql"UPDATE users SET region = 'ua' WHERE id = $account".execute()
+    uow(now).transaction: tx =>
+      tx.exports.create(NewExportJob(id, account, ExportKind.FullArchive, None, ExportStatus.Queued, now))
+      tx.exports.recordChatConsent(account, id, ConsentNotice(1, "warning", "en"), ConsentTaps(now, now))
+    withConnection: conn =>
+      given Connection = conn
+      val regions = sql"""SELECT coalesce(region, '-') FROM consent_events
+                          WHERE account_id = $account AND purpose = 'export_to_chat' AND action = 'granted'"""
+        .query[String]()
+      assertEquals(regions, List("ua"))
+
   test("the daily limit counts the requests of the last 24 hours"):
     val account = fixtures.account()
     uow(now).transaction: tx =>

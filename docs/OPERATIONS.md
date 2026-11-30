@@ -2002,3 +2002,84 @@ untouched); the database was seeded on the same timeline.
 No log line of the five starts was at `ERROR` or carried an exception. Not rehearsed: a real client, Telegram itself,
 the monthly report with "Animated recaps" on (the 1st), a pattern album (the seed's mood never varied), the restore of
 the step-1 backup, and the backup taken off the host.
+
+## 35. Deploying `main` after cycle 22, over the live V27 database
+
+This section replaces section 34 as the owner's deploy. The live bot still runs `580bcd2` at schema 27 (section 31).
+It was not started for this rehearsal, and `dosegram-live-pg` stayed exited. Section 34 remains the record of the
+schema-28 head (`2e4d31f`). That head has not been applied on live.
+
+The head at or after the commit that adds this section carries, beyond `2e4d31f`:
+
+- V29 (`V29__onboarding_region.sql`, merge `975eef4`): nullable `users.region` and `consent_events.region`, each
+  checked to `eu`, `ua` or `other`, with no default. An account created before the column keeps no region and is not
+  asked again. G2.8 stays `building`. `ONBOARDING_REGIONS` empty still turns a new signup away. This rehearsal left
+  it unset. Do not set it on live as part of these steps.
+- V30 (`V30__medication_consent_required.sql`, `b6bd21e`): trigger `medications_require_consent` calls
+  `dosegram_require_medication_consent` before every insert into `medications`. No new table. A row whose account
+  has no active `medication` consent is rejected with `dosegram: a medication requires an active medication consent`.
+  Rows already stored are left as they are.
+- An abandoned setup is dropped after 24 hours with no grace (`e5cb20e`). No migration.
+- Tied prompts rank by a growing message id (`a4e6f5e`). No migration.
+- The last 30 nights in chat, card IMG-32, the API and the Mini App (`2d9a525`). No migration.
+- A chat export consent copies the account's declared region into `consent_events.region`, the same subquery the
+  consent ledger already uses. No migration. Before this commit a chat export stored no region.
+
+Every step is the owner's. `<sha>` is that head and `<pg>` is `dosegram-live-pg`. A start of this head on the live
+schema-27 database was not rehearsed. The rehearsal started from schema 28 (the database section 34 leaves) and
+applied two migrations. Live also has V28 still to apply. Success on live is schema 30 with versions 28, 29 and 30
+present, not a migrate count copied from the rehearsal.
+
+1. Back up, with the bot still running:
+   `umask 077; docker exec -u postgres <pg> pg_dump -U dosegram -d dosegram_v2 -Fc > <off-host dir>/dosegram-v27-$(date -u +%F).dump`.
+   The file has mode 600. It is the V27 restore point. Live has not moved since section 31.
+2. `stat -c %a .live/purge-list` prints `600`, or the file does not exist. Note the quarantined count:
+   `docker exec -u postgres <pg> psql -U dosegram -d dosegram_v2 -tA -c "SELECT count(*) FROM inbound_inbox WHERE status = 'quarantined';"`.
+3. Build the release next to the running one:
+   `git worktree add --detach .live/wt-<sha> <sha>`, then `(cd .live/wt-<sha> && ./mill app.assembly)`.
+4. Stop `580bcd2` (Ctrl-C or SIGTERM; the log ends with `shutdown: pool closed`), then start
+   `LIVE_WT="$PWD/.live/wt-<sha>" .live/run.sh`. On the rehearsed schema-28 database the head logged 25 `sealing:`
+   lines, each `sealed 0 value(s), verified 0` (there was no sealed value to re-read), then
+   `migrate: 2 migration(s) applied, schema 30, 0 value(s) sealed, 0 key(s) rewrapped`,
+   `purge: replayed 0 deletion(s) of the purge list`, `workers started: outbox vendors=telegram`,
+   `adapter started: telegram`, and the health listener. The rehearsal health port was
+   `127.0.0.1:18082`. Live stays `127.0.0.1:18081`. If the network fails at start, section 33.3 still applies.
+5. Check, read-only (`docker exec -u postgres <pg> psql -U dosegram -d dosegram_v2 -tA -c '...'`):
+   - `SELECT max(version::int) FROM flyway_schema_history WHERE success;` returns 30;
+   - `SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success AND version::int >= 28;`
+     returns `28,29,30` when 28 was already applied, and the same three versions when this start applies 28 as well;
+   - `SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='region';`
+     and the same for `consent_events`, each return 1;
+   - `SELECT count(*) FROM pg_trigger WHERE tgname='medications_require_consent';` returns 1;
+   - the quarantined count is that of step 2, and `curl -fsS http://127.0.0.1:18081/readyz` answers 200.
+6. Do not turn signup on. Leave `ONBOARDING_REGIONS` as it is on live until the owner chooses to open it. An empty
+   value still turns a new person away. An account that already exists is not asked for age, region or names again
+   (`ExistingAccountSuite`, one test; the jar rehearsal itself seeded no chat).
+
+Rollback without a restore, rehearsed with the `2e4d31f` assembly over schema 30: stop the head and start
+`LIVE_WT="$PWD/.live/wt-2e4d31f" .live/run.sh`. Flyway logged six warnings
+`Schema "public" has a version (30) that is newer than the latest available migration (28) !`, then
+`migrate: 0 migration(s) applied, schema 30, 0 value(s) sealed, 0 key(s) rewrapped`, and `/readyz` answered 200.
+`SELECT max(version::int) FROM flyway_schema_history WHERE success;` stayed 30. A start of `580bcd2` over schema 30
+was not rehearsed. To return the database itself to schema 27, restore the backup of step 1. That restore was not
+repeated this round.
+
+The trigger stays with the schema. After the head had stopped, a direct insert of a medication with a null name and
+dummy sealed bytes, and with no medication consent, failed with
+`dosegram: a medication requires an active medication consent`. The same insert after a granted `medication` row in
+`consent_state` succeeded (`med_rows=1`). `SET LOCAL ROLE dosegram_app` with no account claim then saw
+`app_users=0` and `app_meds=0`. Forced row-level security covered 45 tables. A medication write through the old jar
+was not tried.
+
+A second start of the head, after `shutdown: pool closed`, logged
+`migrate: 0 migration(s) applied, schema 30, 0 value(s) sealed, 0 key(s) rewrapped` and `/readyz` answered 200.
+No log line of the three starts was at `ERROR`. The Telegram adapter ran against a local stand-in on `127.0.0.1`
+(`getMe`, `setChatMenuButton`, `setMyCommands`, `getUpdates`). Nothing reached Telegram. `ENVIRONMENT=test` was
+used because production refuses `TELEGRAM_API_BASE_URL`. The console adapter was not used. resvg was 0.49.0.
+
+Not rehearsed this round: the weekly album, a seeded chat, a medication-name scan of a `pg_dump`, a direct migrate
+from schema 27, live sends, and setting `ONBOARDING_REGIONS`.
+
+Left on purpose: `dosegram_require_medication_consent` does not pin `search_path`. A temporary `consent_state` on
+that connection could satisfy the check. No production path creates one. V30 is frozen, so this is not a new
+migration. G2.8 stays `building`.

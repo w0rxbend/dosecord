@@ -146,9 +146,10 @@ final class PgExportRepository(conn: Connection, ids: IdSource, audit: AuditLog,
   override def recordChatConsent(accountId: UUID, exportId: UUID, notice: ConsentNotice, taps: ConsentTaps): Unit =
     val hash = MessageDigest.getInstance("SHA-256").digest(notice.statement.getBytes(UTF_8))
     sql"""INSERT INTO consent_events (id, account_id, purpose, action, policy_version, notice_hash, locale, agreed_at,
-                                      channel, subject_ref, occurred_at)
+                                      channel, subject_ref, occurred_at, region)
           VALUES (${ids.next(taps.confirmedAt)}, $accountId, 'export_to_chat', 'granted', ${notice.policyVersion},
-                  $hash, ${notice.locale}, ${taps.agreedAt}, 'bot', $exportId, ${taps.confirmedAt})""".execute()
+                  $hash, ${notice.locale}, ${taps.agreedAt}, 'bot', $exportId, ${taps.confirmedAt},
+                  (SELECT region FROM users WHERE id = $accountId))""".execute()
     ()
 
   override def issueTicket(
