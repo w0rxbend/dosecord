@@ -527,11 +527,12 @@ For every product slice:
    record the executed test count per module. Do not replace the stated
    acceptance criteria with narrower checks, and do not weaken or skip a test
    to get a green run.
-5. Owner's standing instruction (2026-11-13): work is committed directly to
-   `main`, in small conventional commits, each after a green standard gate. A
-   change that cannot be made green is not committed; report the decisive
-   output instead. Pushing, live sends, secret access and deployments need the
-   owner's separate authorisation.
+5. Owner's standing instruction (2026-11-13, push added 2026-11-30): work is
+   committed directly to `main`, in small conventional commits, each after a
+   green standard gate, and that commit is pushed to `origin/main`. A change
+   that cannot be made green is not committed and not pushed; report the
+   decisive output instead. Never force-push. Live sends, secret access and
+   deployments still need the owner's separate authorisation.
 6. Update Appendix B only when the roadmap's definition of the status is met.
 
 ## Boundaries
