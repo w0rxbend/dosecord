@@ -9000,6 +9000,22 @@
           }
         }
       },
+      "RegionChoice" : {
+        "title" : "RegionChoice",
+        "type" : "object",
+        "required" : [
+          "code",
+          "label"
+        ],
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
       "ReminderKindView" : {
         "title" : "ReminderKindView",
         "type" : "object",
@@ -9825,6 +9841,9 @@
           },
           "animatedRecaps" : {
             "type" : "boolean"
+          },
+          "region" : {
+            "type" : "string"
           }
         }
       },
@@ -9876,6 +9895,15 @@
           },
           "animatedMoodOffered" : {
             "type" : "boolean"
+          },
+          "region" : {
+            "type" : "string"
+          },
+          "regions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RegionChoice"
+            }
           }
         }
       },

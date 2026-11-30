@@ -890,6 +890,10 @@ export interface AccountSettings {
   readonly whatsNew: boolean;
   /** "Animated recaps": the monthly report ends with the month in motion (VISUALS IMG-31). */
   readonly animatedRecaps: boolean;
+  /** The region declared at onboarding (ROADMAP G2.8); absent for an account created before onboarding asked it. */
+  readonly region?: string;
+  /** The regions it may be set to, named in the reader's language. */
+  readonly regions: readonly Choice[];
   readonly version: number;
 }
 
@@ -902,6 +906,7 @@ export interface AccountSettingsInput {
   readonly countsInReports?: boolean;
   readonly whatsNew?: boolean;
   readonly animatedRecaps?: boolean;
+  readonly region?: string;
 }
 
 export interface QuietHours {

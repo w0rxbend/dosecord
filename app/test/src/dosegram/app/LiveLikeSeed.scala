@@ -1,7 +1,9 @@
 package dosegram.app
 
 import dosegram.adapter.telegram.FakeTelegramTransport
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.ConsentCopy
+import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.Labels
 import dosegram.core.domain.copy.PromptCopy
 import dosegram.core.domain.copy.WaterCopy
@@ -72,7 +74,8 @@ object LiveLikeSeed:
       publicBaseUrl = None,
       healthPort = freePort(),
       environment = Environment.Development,
-      kek = kek
+      kek = kek,
+      onboardingRegions = Region.values.toSet
     )
     val queries = Queries(dataSource)
     supervised:
@@ -97,9 +100,12 @@ object LiveLikeSeed:
   private def setUp(chat: NewUserWalk, wallNow: Instant): Unit =
     def hhmm(at: Instant): String = at.atOffset(ZoneOffset.UTC).toLocalTime.truncatedTo(ChronoUnit.MINUTES).toString
     chat.say("/start")
+    chat.tap(IdentityCopy.Adult)
+    chat.tap(IdentityCopy.regionLabel(Region.Ua))
     chat.tap(ConsentCopy.onboardingLabel(ConsentPurpose.Medication))
     chat.tap(ConsentCopy.Agree)
     chat.tap(ConsentCopy.Confirm)
+    chat.tap(IdentityCopy.ShowNames)
     chat.tapWhere("UTC")(_.endsWith("— UTC"))
     chat.tap(Labels.Yes)
     chat.say("/meds")

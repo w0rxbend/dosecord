@@ -3,7 +3,9 @@ package dosegram.api
 import dosegram.contracts.HhMm
 import dosegram.core.application.settings.AccountSettingsEdits
 import dosegram.core.domain.QuietHours
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.Formats
+import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.Lang
 import dosegram.core.domain.copy.LanguageCopy
 import dosegram.core.domain.copy.tr
@@ -50,6 +52,7 @@ final class AccountSettingsApi(uow: UnitOfWork, clock: Clock):
         current <- stored(tx, accountId)
         _ <- Either.cond(settingsView(current).version == version, (), ApiFailure.versionConflict())
         zone <- validated(input, current.zone)
+        region <- regionOf(input)
         _ <- animatedAllowed(current, input)
       yield
         val saved = edits.saveInZone(tx, accountId, AuditChannel.MiniApp, zone, lifecycle): settings =>
@@ -57,7 +60,8 @@ final class AccountSettingsApi(uow: UnitOfWork, clock: Clock):
             locale = Some(input.language),
             imageTheme = themeOf(input.imageTheme),
             animatedMood = input.animatedMood.getOrElse(settings.animatedMood),
-            animatedRecaps = input.animatedRecaps.getOrElse(settings.animatedRecaps)
+            animatedRecaps = input.animatedRecaps.getOrElse(settings.animatedRecaps),
+            region = region.orElse(settings.region)
           )
         input.countsInReports.foreach(edits.setCounts(tx, accountId, AuditChannel.MiniApp, _))
         input.whatsNew.foreach(edits.setWhatsNew(tx, accountId, AuditChannel.MiniApp, _))
@@ -91,6 +95,15 @@ final class AccountSettingsApi(uow: UnitOfWork, clock: Clock):
             isDiscreet = input.discreet
           )
         notificationView(current.copy(settings = saved.fold(current.settings)(_.after)))
+
+  /** A region of the onboarding list, or none to keep the stored one. Any region of the list may be set: the
+    * region-list setting decides who may sign up, not where an account lives (ROADMAP G2.8).
+    */
+  private def regionOf(input: SettingsInput): Either[ApiFailure, Option[Region]] =
+    input.region match
+      case None       => Right(None)
+      case Some(code) =>
+        Region.ofCode(code).map(Some(_)).toRight(ApiFailure.invalid(List(FieldError("region", "unsupported"))))
 
   /** "Animated mood" is turned on only while the mood consent is given, as the chat's switch is (BOT_UX BUX-SET-09);
     * turning it off, or keeping it, is always allowed.
@@ -194,7 +207,8 @@ object AccountSettingsApi:
         animated.toString,
         stored.counts.toString,
         stored.notes.toString,
-        stored.settings.animatedRecaps.toString
+        stored.settings.animatedRecaps.toString,
+        stored.settings.region.fold("")(_.code)
       )
     SettingsView(
       language,
@@ -206,7 +220,9 @@ object AccountSettingsApi:
       stored.notes,
       stored.settings.animatedRecaps,
       version,
-      animatedMoodOffered = stored.moodConsent
+      animatedMoodOffered = stored.moodConsent,
+      region = stored.settings.region.map(_.code),
+      regions = Region.values.toList.map(r => RegionChoice(r.code, IdentityCopy.regionLabel(r)))
     )
 
   private def notificationView(stored: Stored): NotificationSettingsView =

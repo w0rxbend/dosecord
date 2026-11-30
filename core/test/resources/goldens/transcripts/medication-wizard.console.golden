@@ -1,5 +1,19 @@
 > /start
-Welcome to Dosegram. Before you start, please read this.
+Welcome to Dosegram: a private record of your own medications, water, mood, sleep and meals, kept in this chat. Reminders are best effort, and Dosegram gives no medical advice.
+
+Dosegram is for adults. Are you 18 or older?
+
+1) I am 18 or older 2) I am under 18
+
+3) Cancel
+> 1
+Where do you live?
+
+1) EU or EEA 2) Ukraine 3) Other
+
+4) Back 5) Cancel
+> 2
+Before you choose, please read this.
 
 Dosegram stores what you record here: medications, schedules and doses, water, mood, sleep. This is health data.
 
@@ -15,7 +29,7 @@ What do you want to start with? You can turn on the others later.
 
 1) Medication 2) Water 3) Mood
 
-4) Cancel
+4) Back 5) Cancel
 > 1
 I agree that Dosegram stores and processes my medication records: medications, schedules, reminders and the doses I record.
 
@@ -28,6 +42,12 @@ Please confirm: Dosegram may store and process your medication records: medicati
 1) Confirm
 
 2) Back 3) Cancel
+> 1
+Should reminders and images show your medication names? With names hidden, a reminder reads "Time for your 09:00 dose." You can change this later in /settings.
+
+1) Show names 2) Hide names
+
+3) Back 4) Cancel
 > 1
 Pick your timezone:
 

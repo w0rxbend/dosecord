@@ -24,6 +24,7 @@ import dosegram.core.chat.CallbackCodec
 import dosegram.core.chat.ChatHandler
 import dosegram.core.chat.Flow
 import dosegram.core.chat.WizardEngine
+import dosegram.core.domain.Region
 import dosegram.core.ports.Clock
 import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.IdSource
@@ -44,11 +45,11 @@ import java.util.UUID
   */
 object Application:
 
-  def flows(clock: Clock, lifecycle: ScheduleLifecycle, codec: CallbackCodec): Map[String, Flow] =
+  def flows(clock: Clock, lifecycle: ScheduleLifecycle, codec: CallbackCodec, regions: Set[Region]): Map[String, Flow] =
     val menu = MenuButtons(codec)
     Map(
       AccountCreateFlow.Id -> AccountCreateFlow
-        .flow(clock, (tx, chat, account) => List(menu.firstMedication(tx, chat, account))),
+        .flow(clock, regions, (tx, chat, account) => List(menu.firstMedication(tx, chat, account))),
       AddMedicationFlow.Id -> AddMedicationFlow.flow(clock, lifecycle),
       AccountTimezoneFlow.Id -> AccountTimezoneFlow.flow(clock, lifecycle)
     )
@@ -80,7 +81,7 @@ object Application:
     // The settings hub (supervisor decision, 2026-11-28; BOT_UX section 17), inside the engine for its time zone flow.
     val settings = SettingsChat(codec, clock, Application.reminderSettings(clock), inner = depth)
     val engine = WizardEngine(
-      flows = flows(clock, lifecycle, codec),
+      flows = flows(clock, lifecycle, codec, capture.regions),
       flowCommands = Map.empty,
       codec = codec,
       clock = clock,

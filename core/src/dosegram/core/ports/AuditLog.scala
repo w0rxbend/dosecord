@@ -39,7 +39,7 @@ enum AuditEventType(val code: String, val written: Boolean, val pending: String 
   case ConsentGranted extends AuditEventType("consent.granted", written = true)
   case ConsentWithdrawn extends AuditEventType("consent.withdrawn", written = true)
   case ConsentReprompted extends AuditEventType("consent.reprompted", false, "no notice change exists yet")
-  case AgeAttested extends AuditEventType("age.attested", false, "adult attestation, G2.8")
+  case AgeAttested extends AuditEventType("age.attested", written = true)
   // Security
   case WebhookRejected extends AuditEventType("webhook.rejected", false, "G11.6b, with the chain")
   case CallbackRejected extends AuditEventType("callback.rejected", false, "kept in auth_audit_log until G11.6b")
@@ -114,10 +114,13 @@ object AuditEvent:
       changedFields = changedFields
     )
 
-/** `record.updated` on the account settings: the names of the fields that changed, never their values. */
+/** `record.updated` on the account settings: the names of the fields that changed, never their values. No object id:
+  * the subject is the account, and an account deletion rewrites only the subject and the actor of its audit rows to the
+  * tombstone (V12), so an object id naming the account would outlive it.
+  */
 object SettingsAudit:
   def changed(accountId: UUID, channel: AuditChannel, fields: List[String]): AuditEvent =
-    AuditEvent.byUser(AuditEventType.RecordUpdated, accountId, "settings", Some(accountId), "update", channel, fields)
+    AuditEvent.byUser(AuditEventType.RecordUpdated, accountId, "settings", None, "update", channel, fields)
 
 /** `record.updated` on the account's reminders (supervisor decision, 2026-11-28): the action (`turn_on`, `turn_off`,
   * `pause`, `resume`) and the prompt kinds it changed, never a time, a preset or a name. A plan the prompt loop turned
@@ -126,7 +129,7 @@ object SettingsAudit:
 object ReminderAudit:
   def changed(accountId: UUID, channel: AuditChannel, action: String, kinds: List[String]): AuditEvent =
     val event =
-      AuditEvent.byUser(AuditEventType.RecordUpdated, accountId, "reminders", Some(accountId), action, channel, kinds)
+      AuditEvent.byUser(AuditEventType.RecordUpdated, accountId, "reminders", None, action, channel, kinds)
     if channel == AuditChannel.Scheduler then event.copy(actor = AuditActor.System("prompt_loop")) else event
 
 /** `audit_log` (ROADMAP G2.16): append-only; a row is written on the transaction of the action it records. */

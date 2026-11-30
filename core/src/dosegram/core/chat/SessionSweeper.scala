@@ -23,8 +23,9 @@ object SessionSweeper:
 
 /** The session sweeper fork (ROADMAP M0.12b, DESIGN.md section 4.6): sessions idle for 30 min get one "Still there?
   * [Continue][Cancel]" grace prompt; when the further 30-min grace lapses the session is aborted — its callback slots
-  * are deleted and the prompt is finalized "Setup cancelled — nothing saved". Time comes from the injected [[Clock]];
-  * tests advance it, no real waiting.
+  * are deleted and the prompt is finalized "Setup cancelled — nothing saved". A session marked `_nograce` (account
+  * create, BOT_UX step W) is deleted on the first sweep after its own idle lapses, with no grace prompt. Time comes
+  * from the injected [[Clock]]; tests advance it, no real waiting.
   */
 final class SessionSweeper(
     uow: UnitOfWork,
@@ -43,7 +44,7 @@ final class SessionSweeper(
       tx.sessions
         .expiring(now, batch)
         .partitionMap: session =>
-          if WizardEngine.isGrace(session) then
+          if WizardEngine.isGrace(session) || WizardEngine.noGrace(session) then
             val slotsDeleted = tx.slots.deleteForSession(session.id)
             tx.formRuns.delete(session.id)
             tx.sessions.delete(session.id)

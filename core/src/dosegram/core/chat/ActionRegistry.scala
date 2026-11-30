@@ -189,7 +189,11 @@ object ActionRegistry:
     // The last 30 nights (sleep track, 625 to 644; supervisor decision, 2026-11-28): /sleep history from the /sleep card
     // and the 30-day /stats, direct mode on the account, value 0; its card (VISUALS IMG-32), value 0.
     ActionEntry(625, "sleep.history", requiresSession = false),
-    ActionEntry(626, "sleep.history_image", requiresSession = false)
+    ActionEntry(626, "sleep.history_image", requiresSession = false),
+    // The region of the /settings card (onboarding track, 645 to 664; ROADMAP G2.8): the picker, value 0, and the
+    // choice, direct mode on the account, the value the region's ordinal.
+    ActionEntry(645, "settings.region_pick", requiresSession = false),
+    ActionEntry(646, "settings.region_set", requiresSession = false)
   )
 
   require(entries.forall(e => e.id >= 0 && e.id <= 0xffff), "action ids are UInt16")

@@ -641,6 +641,8 @@ export function toAccountSettings(wire: Wire['SettingsView']): AccountSettings {
     countsInReports: wire.countsInReports,
     whatsNew: wire.whatsNew,
     animatedRecaps: wire.animatedRecaps,
+    ...(wire.region === undefined ? {} : { region: wire.region }),
+    regions: (wire.regions ?? []).map((choice) => ({ value: choice.code, label: choice.label })),
     version: wire.version,
   };
 }

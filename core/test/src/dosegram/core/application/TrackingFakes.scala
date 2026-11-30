@@ -34,6 +34,7 @@ final class FakeConsent(initial: Set[(UUID, ConsentPurpose)]) extends ConsentLed
   override def isGranted(accountId: UUID, purpose: ConsentPurpose): Boolean = current((accountId, purpose))
   override def grant(accountId: UUID, purpose: ConsentPurpose, notice: ConsentNotice, taps: ConsentTaps): Boolean =
     current.add((accountId, purpose))
+  override def attest(accountId: UUID, statement: ConsentNotice, at: Instant): Unit = ()
   override def withdraw(accountId: UUID, purpose: ConsentPurpose, at: Instant): Boolean =
     current.remove((accountId, purpose))
   override def granted(accountId: UUID): List[GrantedConsent] =
@@ -61,6 +62,13 @@ final class InMemoryConsentLedger extends ConsentLedger:
       events += s"${purpose.id}:granted"
       grants += ((purpose, notice, taps))
     changed
+
+  /** Every recorded attestation: the statement and the instant of the tap. */
+  val attestations: mutable.ListBuffer[(UUID, ConsentNotice, Instant)] = mutable.ListBuffer.empty
+
+  override def attest(accountId: UUID, statement: ConsentNotice, at: Instant): Unit =
+    events += "attestation:attested"
+    attestations += ((accountId, statement, at))
 
   override def withdraw(accountId: UUID, purpose: ConsentPurpose, at: Instant): Boolean =
     val removed = state.remove((accountId, purpose)).isDefined

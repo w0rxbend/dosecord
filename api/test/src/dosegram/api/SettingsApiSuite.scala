@@ -88,6 +88,43 @@ final class SettingsApiSuite extends ApiSuite:
     val kept = patch("/api/v1/settings", settingsBody("Europe/Kyiv", "dark"), token, ifMatch(on))
     assertEquals(kept.json("animatedRecaps").bool, true, kept.body)
 
+  test("the region declared at onboarding is read, set to any region of the list, audited, and kept when left out"):
+    // An account created before onboarding asked the region (ROADMAP G2.8) has none: the member is absent.
+    val account = telegramAccount("Europe/Kyiv")
+    val token = login(account)
+    val read = get("/api/v1/settings", token)
+    assert(!read.json.obj.contains("region"), read.body)
+    assertEquals(
+      read.json("regions").arr.map(r => r("code").str -> r("label").str).toList,
+      List("eu" -> "EU or EEA", "ua" -> "Ukraine", "other" -> "Other")
+    )
+    val body = settingsBody("Europe/Kyiv")
+    body("region") = "ua"
+    val set = patch("/api/v1/settings", body, token, ifMatch(read))
+    assertEquals(set.status, 200, set.body)
+    assertEquals(set.json("region").str, "ua")
+    assertNotEquals(set.json("version").num, read.json("version").num, "the region is part of the version")
+    val stored = uow.transactionAs(account.accountId)(_.accounts.settingsOf(account.accountId))
+    assertEquals(stored.flatMap(_.region), Some(dosegram.core.domain.Region.Ua))
+    val kept = patch("/api/v1/settings", settingsBody("Europe/Kyiv", "dark"), token, ifMatch(set))
+    assertEquals(kept.json("region").str, "ua", kept.body)
+    val unknown = settingsBody("Europe/Kyiv", "dark")
+    unknown("region") = "mars"
+    val refused = patch("/api/v1/settings", unknown, token, ifMatch(kept))
+    assertProblem(refused, 422, "validation_failed")
+    assertEquals(refused.fieldErrors.toSet, Set("region" -> "unsupported"))
+    val audited = withConnection: conn =>
+      val st = conn.prepareStatement(
+        """SELECT array_to_string(changed_fields, ',') FROM audit_log
+          |WHERE subject_ref = ? AND object_type = 'settings' ORDER BY occurred_at, id""".stripMargin
+      )
+      try
+        st.setObject(1, account.accountId)
+        val rows = st.executeQuery()
+        Iterator.continually(rows).takeWhile(_.next()).map(_.getString(1)).toList
+      finally st.close()
+    assertEquals(audited.sorted, List("image_theme", "locale,region"), "the region by its code, never its value")
+
   test("Counts in reports and the notes after updates are switched with the settings, as the chat's /settings does"):
     val account = telegramAccount("Europe/Kyiv")
     val token = login(account)
@@ -124,6 +161,7 @@ final class SettingsApiSuite extends ApiSuite:
       "settings.work_pick",
       "settings.quiet_pick",
       "settings.summary_pick",
+      "settings.region_pick",
       "settings.privacy"
     )
     val readFrom = Map(
@@ -138,7 +176,9 @@ final class SettingsApiSuite extends ApiSuite:
       "settings.quiet_set" -> ("/api/v1/reminders/day", "quietStart"),
       "settings.anchor_set" -> ("/api/v1/reminders/day", "wake"),
       "settings.work_set" -> ("/api/v1/reminders/day", "workDays"),
-      "settings.summary_set" -> ("/api/v1/reminders", "kinds")
+      "settings.summary_set" -> ("/api/v1/reminders", "kinds"),
+      // An account may have no region yet, so the app reads the list it is chosen from.
+      "settings.region_set" -> ("/api/v1/settings", "regions")
     )
     val hub = dosegram.core.chat.ActionRegistry.entries.map(_.name).filter(_.startsWith("settings.")).toSet
     assertEquals(hub -- opensAPage -- readFrom.keySet, Set.empty[String], "a switch of the hub the app does not read")

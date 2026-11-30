@@ -348,7 +348,10 @@ class CallbackCodecSuite extends munit.ScalaCheckSuite:
         614 -> "settings.recaps",
         // The last 30 nights (supervisor decision, 2026-11-28).
         625 -> "sleep.history",
-        626 -> "sleep.history_image"
+        626 -> "sleep.history_image",
+        // The region of the settings card (ROADMAP G2.8).
+        645 -> "settings.region_pick",
+        646 -> "settings.region_set"
       )
     )
 

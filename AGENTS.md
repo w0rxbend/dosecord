@@ -60,12 +60,15 @@ and the two fixes of the verification of the fifth round, and the
 fixes of its open findings (reports never dropped for a nudge, one
 restore of a deleted entry, a rollup day read while the worker holds it;
 no migration).
-The migrations are V1 to V19 and V22 to V28, 26 files
-(`scripts/check-frozen-migrations.sh` prints `26 migrations unchanged
-(V1 to V19, V22 to V28)`); V20 and V21 must never be added; the motion
-track's V29 merged as V28 (supervisor decision, 2026-11-29), V29 and
-V30 stay unused, so the next migration is V29; the highest action id in
-use is 614. The live database is at V27 and runs `580bcd2` (the deploy
+The migrations are V1 to V19 and V22 to V30, 28 files
+(`scripts/check-frozen-migrations.sh` prints `28 migrations unchanged
+(V1 to V19, V22 to V30)`); V20 and V21 must never be added; the motion
+track's V29 merged as V28 (supervisor decision, 2026-11-29). Cycle 22
+then added V29 (nullable `users.region` and `consent_events.region`) and
+V30 (insert-only: a medication row needs an active medication consent;
+no new table). The next migration is V31. The highest action id in
+use is 646 (`settings.region_set`; sleep history is 625 and 626). G2.8
+stays `building`. The live database is at V27 and runs `580bcd2` (the deploy
 of `docs/OPERATIONS.md` section 31); section 34 is the owner's deploy
 of the head, with V28 (it replaces section 33, which replaced section
 32, whose start of `e4da6d8` on 2026-11-29 ended on one failed `getMe`;
@@ -320,9 +323,11 @@ Useful next, in this order:
    groups (G9.8, G9.9); the refill notice against the nudge budget, the
    course-finished message and pause with a date in the Mini App (G9.10,
    G9.12).
-7. What the consent and store work of 2026-11-13 left open: the rest of
-   onboarding (adult attestation, region, discreet choice, G2.8), the
-   `StorageError` port of G2.1, and of G2.4b the file ids, step-up
+7. What the consent and store work of 2026-11-13 left open: of G2.8,
+   the owner must set `ONBOARDING_REGIONS` before a new signup (empty
+   turns every new person away), plus live sends and the native-speaker
+   review; the coded steps are in and the slice stays `building`. Still
+   open: the `StorageError` port of G2.1, and of G2.4b the file ids, step-up
    parameters, the WAL half of the dump test and the scheduled rotation of
    the inbox key, each schema change as a new versioned migration. ARCHITECTURE section 10.17 lists the
    schema areas and the rules for adding a table; a new table also needs an

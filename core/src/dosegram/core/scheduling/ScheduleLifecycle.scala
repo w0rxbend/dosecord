@@ -12,6 +12,7 @@ import dosegram.core.domain.ReminderPolicy
 import dosegram.core.domain.Rule
 import dosegram.core.domain.copy.DoseActionKind
 import dosegram.core.ports.Clock
+import dosegram.core.ports.ConsentPurpose
 import dosegram.core.ports.NewDomainEvent
 import dosegram.core.ports.NewDoseAction
 import dosegram.core.ports.NewMedication
@@ -103,7 +104,10 @@ final class ScheduleLifecycle(uow: UnitOfWork, clock: Clock):
   def create(cmd: CreateSchedule): Either[List[String], RevisionOutcome] =
     val errors = ruleErrors(cmd.rule)
     if errors.nonEmpty then Left(errors)
-    else Right(uow.transaction(tx => createInTx(tx, cmd, clock.now())))
+    else
+      uow.transaction: tx =>
+        if tx.consents.isGranted(cmd.accountId, ConsentPurpose.Medication) then Right(createInTx(tx, cmd, clock.now()))
+        else Left(List("consent_required"))
 
   /** The transaction half of [[create]] (M1.9: the add-medication wizard completes inside the mediator's per-event
     * transaction, so the rows commit or roll back with the conversation state).

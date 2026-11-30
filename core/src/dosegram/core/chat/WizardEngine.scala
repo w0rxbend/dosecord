@@ -21,6 +21,9 @@ object WizardEngine:
   private[chat] val HistoryKey = "_history"
   private[chat] val GraceKey = "_grace"
 
+  /** A flow that declines the grace prompt. The sweeper deletes that session when its own idle lapses. */
+  private[chat] val NoGraceKey = "_nograce"
+
   /** The option keys currently on in a toggle keyboard, comma-joined; reset whenever the step changes. */
   private[chat] val SelectedKey = "_selected"
 
@@ -68,11 +71,20 @@ object WizardEngine:
   private[chat] def isGrace(session: ConversationSession): Boolean =
     WizardDocument.dataFromJson(session.data).contains(GraceKey)
 
-  private[chat] def sessionJson(data: Map[String, String], history: List[String], grace: Boolean): String =
+  private[chat] def noGrace(session: ConversationSession): Boolean =
+    WizardDocument.dataFromJson(session.data).contains(NoGraceKey)
+
+  private[chat] def sessionJson(
+      data: Map[String, String],
+      history: List[String],
+      grace: Boolean,
+      noGrace: Boolean = false
+  ): String =
     WizardDocument.dataToJson(
       data
         ++ Option.when(history.nonEmpty)(HistoryKey -> history.mkString(","))
         ++ Option.when(grace)(GraceKey -> "1")
+        ++ Option.when(noGrace)(NoGraceKey -> "1")
     )
 
 /** The wizard engine (DESIGN.md section 4.6, ROADMAP M0.12b): one [[ChatHandler]] that owns `conversation_sessions` and
@@ -101,6 +113,9 @@ final class WizardEngine(
   import WizardEngine.*
 
   private val formRunner = FormRunner(codec)
+
+  private def idleOf(flowId: String): Duration =
+    flows.get(flowId).fold(idleAfter)(_.idleAfter)
 
   override def handle(event: InboundEvent, principal: Principal, tx: Tx): Reply =
     event.body match
@@ -211,13 +226,19 @@ final class WizardEngine(
       session.stepSeq,
       tx,
       canGoBack = historyOf(session).nonEmpty,
-      selected
+      selected,
+      holdFor = idleOf(session.flow)
     ).copy(dedupeKey = s"wizard:${session.id}:${session.stepSeq}:toggle:${event.eventId.uuid}")
     tx.sessions.save(
       session.copy(
-        data = sessionJson(data + (SelectedKey -> selected.mkString(",")), historyOf(session), isGrace(session)),
+        data = sessionJson(
+          data + (SelectedKey -> selected.mkString(",")),
+          historyOf(session),
+          isGrace(session),
+          noGrace = noGrace(session)
+        ),
         lastPrompt = Some(OutboundMessage.toJson(prompt)),
-        expiresAt = clock.now().plus(idleAfter)
+        expiresAt = clock.now().plus(idleOf(session.flow))
       )
     )
     Reply(replace = Some(prompt.copy(replaces = source)))
@@ -331,7 +352,7 @@ final class WizardEngine(
     tx.sessions.save(
       session.copy(
         lastPrompt = Some(OutboundMessage.toJson(message)),
-        expiresAt = clock.now().plus(idleAfter)
+        expiresAt = clock.now().plus(idleOf(session.flow))
       )
     )
     Reply(replace = Some(message))
@@ -376,6 +397,7 @@ final class WizardEngine(
       case None          => begin(event, principal, flow, None, tx)
       case Some(session) =>
         val accountId = principal.accountId.map(_.uuid)
+        val holdFor = idleOf(session.flow)
         val prompt = OutboundMessage(
           body = List(paragraph(WizardCopy.cancelCurrentSetup)),
           blocks = List(
@@ -392,13 +414,23 @@ final class WizardEngine(
                       session.stepSeq,
                       StepAction,
                       ConfirmCancelPrefix + flow.id,
-                      tx
+                      tx,
+                      holdFor
                     ).wire,
                     ChoiceStyle.Danger
                   ),
                   Choice.callback(
                     Labels.No,
-                    mint(event.chat, accountId, session.id, session.stepSeq, StepAction, ConfirmKeepKey, tx).wire
+                    mint(
+                      event.chat,
+                      accountId,
+                      session.id,
+                      session.stepSeq,
+                      StepAction,
+                      ConfirmKeepKey,
+                      tx,
+                      holdFor
+                    ).wire
                   )
                 )
               )
@@ -410,7 +442,7 @@ final class WizardEngine(
         tx.sessions.save(
           session.copy(
             lastPrompt = Some(OutboundMessage.toJson(prompt)),
-            expiresAt = clock.now().plus(idleAfter)
+            expiresAt = clock.now().plus(holdFor)
           )
         )
         Reply(replace = Some(prompt))
@@ -426,7 +458,17 @@ final class WizardEngine(
     val step = flow.steps(flow.firstStep)
     val accountId = principal.accountId.map(_.uuid)
     val entered = step.onEnter(Map.empty, accountId, tx)
-    val prompt = renderStepPrompt(event.chat, accountId, sessionId, step, entered, 0, tx, canGoBack = false)
+    val prompt = renderStepPrompt(
+      event.chat,
+      accountId,
+      sessionId,
+      step,
+      entered,
+      0,
+      tx,
+      canGoBack = false,
+      holdFor = flow.idleAfter
+    )
     val now = clock.now()
     tx.sessions.insert(
       ConversationSession(
@@ -437,10 +479,10 @@ final class WizardEngine(
         flow = flow.id,
         step = step.id,
         stepSeq = 0,
-        data = sessionJson(entered, Nil, grace = false),
+        data = sessionJson(entered, Nil, grace = false, noGrace = !flow.offersGrace),
         version = 1,
         lastPrompt = Some(OutboundMessage.toJson(prompt)),
-        expiresAt = now.plus(idleAfter),
+        expiresAt = now.plus(flow.idleAfter),
         createdAt = now,
         updatedAt = now
       )
@@ -505,7 +547,8 @@ final class WizardEngine(
           dataOf(session),
           newSeq,
           tx,
-          canGoBack = historyOf(session).nonEmpty
+          canGoBack = historyOf(session).nonEmpty,
+          holdFor = idleOf(session.flow)
         )
         val prompt = base.copy(body = paragraph(reason) +: base.body)
         val counted = dataOf(session) + (FailuresKey -> failures.toString)
@@ -531,7 +574,8 @@ final class WizardEngine(
         val data = dataOf(session)
         cleanup(session, tx)
         flow.onComplete(data, FlowContext(event, principal, tx))
-      case StepTransition.Abort => abort(session, source, tx)
+      case StepTransition.Abort     => abort(session, source, tx)
+      case StepTransition.End(text) => end(session, source, tx, text, "ended")
 
   /** The one write path for a step change: render the prompt (minting fresh slots at the new `step_seq`), then persist
     * step/data/`last_prompt`/expiry in the versioned save — persist-then-send, because the mediator delivers the reply
@@ -561,7 +605,8 @@ final class WizardEngine(
       entered,
       newSeq,
       tx,
-      canGoBack = history.nonEmpty
+      canGoBack = history.nonEmpty,
+      holdFor = idleOf(session.flow)
     )
     val prompt = rendered.copy(body = notice.map(paragraph).toList ++ rendered.body)
     persist(session, step.id, entered, history, newSeq, prompt, tx)
@@ -580,19 +625,29 @@ final class WizardEngine(
       session.copy(
         step = stepId,
         stepSeq = newSeq,
-        data = sessionJson(data, history, grace = false),
+        data = sessionJson(data, history, grace = false, noGrace = noGrace(session)),
         lastPrompt = Some(OutboundMessage.toJson(prompt)),
-        expiresAt = clock.now().plus(idleAfter)
+        expiresAt = clock.now().plus(idleOf(session.flow))
       )
     )
 
   private def abort(session: ConversationSession, source: Option[MessageHandle], tx: Tx): Reply =
+    end(session, source, tx, WizardCopy.setupCancelled, "cancelled")
+
+  /** Closes the session and puts `text` in place of the card. */
+  private def end(
+      session: ConversationSession,
+      source: Option[MessageHandle],
+      tx: Tx,
+      text: String,
+      outcome: String
+  ): Reply =
     cleanup(session, tx)
     Reply(replace =
       Some(
         OutboundMessage(
-          body = List(paragraph(WizardCopy.setupCancelled)),
-          dedupeKey = s"wizard:${session.id}:${session.stepSeq}:cancelled",
+          body = List(paragraph(text)),
+          dedupeKey = s"wizard:${session.id}:${session.stepSeq}:$outcome",
           correlationId = s"wizard:${session.id}",
           replaces = source
         )
@@ -620,12 +675,14 @@ final class WizardEngine(
       stepSeq: Int,
       tx: Tx,
       canGoBack: Boolean,
-      selected: List[String] = Nil
+      selected: List[String] = Nil,
+      holdFor: Duration = idleAfter
   ): OutboundMessage =
     val (blocks, extraBody) =
       step.kind match
         case StepKind.Choices(options, minSelect, maxSelect, acceptsText) =>
-          def slot(key: String): String = mint(chat, accountId, sessionId, stepSeq, StepAction, key, tx).wire
+          def slot(key: String): String =
+            mint(chat, accountId, sessionId, stepSeq, StepAction, key, tx, holdFor).wire
           // A toggle keyboard marks the options that are on and ends with the choice that submits them.
           val toggled = maxSelect > 1 && hasButtons(chat.vendor)
           val picks = options(data).map: (key, label) =>
@@ -641,13 +698,13 @@ final class WizardEngine(
             maxSelect = maxSelect,
             numberHotkeys = !acceptsText
           )
-          val nav = navBlock(chat, accountId, sessionId, stepSeq, tx, !acceptsText, canGoBack)
+          val nav = navBlock(chat, accountId, sessionId, stepSeq, tx, !acceptsText, canGoBack, holdFor)
           (List(Block.Choices(choices), nav), Nil)
         case StepKind.Text =>
           (Nil, List(paragraph(navHint(canGoBack))))
         case StepKind.Form(formId, titleOf, fieldsOf) =>
           val (title, fields) = (titleOf(), fieldsOf())
-          val submit = mint(chat, accountId, sessionId, stepSeq, ConfirmAction, FormSubmitKey, tx)
+          val submit = mint(chat, accountId, sessionId, stepSeq, ConfirmAction, FormSubmitKey, tx, holdFor)
           // A re-rendered form (e.g. `[Back]` from the next step) pre-fills the previous answers: the FormRunner
           // keeps them on an empty re-answer.
           val prefill = fields.flatMap(f => data.get(f.key).map(f.key -> _)).toMap
@@ -674,9 +731,11 @@ final class WizardEngine(
       stepSeq: Int,
       tx: Tx,
       numberHotkeys: Boolean,
-      canGoBack: Boolean
+      canGoBack: Boolean,
+      holdFor: Duration
   ): Block =
-    def slot(key: String): String = mint(chat, accountId, sessionId, stepSeq, StepAction, key, tx).wire
+    def slot(key: String): String =
+      mint(chat, accountId, sessionId, stepSeq, StepAction, key, tx, holdFor).wire
     val back = Option.when(canGoBack)(Choice.callback(Labels.Back, slot(BackKey)))
     val cancel = Choice.callback(Labels.Cancel, slot(CancelKey), ChoiceStyle.Danger)
     Block.Choices(ChoiceSet(id = "wizard.nav", numberHotkeys = numberHotkeys, choices = back.toList :+ cancel))
@@ -688,7 +747,8 @@ final class WizardEngine(
       stepSeq: Int,
       action: ActionEntry,
       key: String,
-      tx: Tx
+      tx: Tx,
+      holdFor: Duration
   ): CallbackToken =
     val slotId = UUID.randomUUID()
     tx.slots.insert(
@@ -699,7 +759,7 @@ final class WizardEngine(
         payload = WizardDocument.slotPayloadToJson(key),
         sessionId = Some(sessionId),
         stepSeq = Some(stepSeq),
-        expiresAt = Some(clock.now().plus(idleAfter))
+        expiresAt = Some(clock.now().plus(holdFor))
       )
     )
     codec.encode(CallbackMode.Slot, action, slotId, stepSeq)

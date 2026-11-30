@@ -7,6 +7,7 @@ import dosegram.contracts.Reply
 import dosegram.contracts.RichText
 import dosegram.core.ports.Tx
 
+import java.time.Duration
 import java.util.UUID
 
 /** The declarative wizard model of DESIGN.md section 4.6: a `Flow` is a map of steps, each step renders a prompt from
@@ -41,6 +42,11 @@ enum StepTransition:
     * like the global `/cancel`, so a mid-flow exit never writes rows.
     */
   case Abort
+
+  /** The flow ends here with `text` in place of the card, and the session is deleted at once, so nothing it held stays
+    * (BOT_UX BUX-ONB-04: "I am under 18", or a region that is not served). Like [[Abort]], it writes no row.
+    */
+  case End(text: String)
 
 /** What kind of input a step takes. The engine renders the prompt controls from this and routes inputs accordingly. */
 enum StepKind:
@@ -110,7 +116,11 @@ final case class Flow(
     firstStep: String,
     steps: Map[String, Step],
     /** The closing reply for `StepTransition.Complete`, built from the final session data. */
-    onComplete: (Map[String, String], FlowContext) => Reply
+    onComplete: (Map[String, String], FlowContext) => Reply,
+    /** How long the session stays open after its last step. Account create holds a day (BOT_UX step W). */
+    idleAfter: Duration = WizardEngine.IdleAfter,
+    /** False deletes the session when `idleAfter` lapses. No "Still there?" grace. */
+    offersGrace: Boolean = true
 ):
   require(steps.contains(firstStep), s"flow '$id' first step '$firstStep' is not a step")
   require(steps.keySet.forall(k => !k.startsWith("_")), s"flow '$id' step ids must not start with '_'")

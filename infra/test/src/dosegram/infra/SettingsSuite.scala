@@ -1,5 +1,7 @@
 package dosegram.infra
 
+import dosegram.core.domain.Region
+
 import java.nio.file.Files
 
 class SettingsSuite extends munit.FunSuite:
@@ -134,6 +136,14 @@ class SettingsSuite extends munit.FunSuite:
     assert(!settings.toString.contains("CANARY"), settings.toString)
     val Left(errors) = parse(telegram + ("TELEGRAM_BOT_ID" -> "x")): @unchecked
     assert(!errors.exists(_.contains("CANARY")), errors.toString)
+
+  test("ONBOARDING_REGIONS is empty by default and names regions of the onboarding list (PRODUCT_SPEC R-IDC-4)"):
+    val Right(none) = parse(base): @unchecked
+    assertEquals(none.onboardingRegions, Set.empty[Region], "no region is enabled until the owner names one")
+    val Right(two) = parse(base ++ Map("ONBOARDING_REGIONS" -> " ua, eu ")): @unchecked
+    assertEquals(two.onboardingRegions, Set(Region.Ua, Region.Eu))
+    val Left(errors) = parse(base ++ Map("ONBOARDING_REGIONS" -> "ua,us")): @unchecked
+    assert(errors.exists(_.startsWith("ONBOARDING_REGIONS: unknown region code(s) us")), errors.toString)
 
   test("HEALTH_PORT overrides the /healthz port"):
     val Right(settings) = parse(base ++ Map("HEALTH_PORT" -> "18080")): @unchecked

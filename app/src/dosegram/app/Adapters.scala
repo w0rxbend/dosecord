@@ -62,7 +62,11 @@ object Adapters:
     val codec = CallbackCodec(settings.callbackKeys)
     val capture = CaptureParts
       .over(uow, parts.clock, IdSource.uuidV7(SecureRandom()), parts.images.cards)
-      .copy(purgeList = FilePurgeList(Path.of(settings.purgeListPath)), appOpens = settings.miniAppUrl.isDefined)
+      .copy(
+        purgeList = FilePurgeList(Path.of(settings.purgeListPath)),
+        appOpens = settings.miniAppUrl.isDefined,
+        regions = settings.onboardingRegions
+      )
     val mediator = ChatMediator(
       uow,
       adapters,

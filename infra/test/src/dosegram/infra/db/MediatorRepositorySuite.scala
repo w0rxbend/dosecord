@@ -158,6 +158,23 @@ class MediatorRepositorySuite extends PgSuite:
     val latest = uow.transaction(_.renderedMessages.latestPendingPrompt("fake", chat)).get
     assertEquals(latest.handle.messageId, "mB", "the newest message with a choice_map wins")
 
+    // A fixed clock records every prompt at one instant. Vendor ids grow ("9", "10" and "m9", "m10"), and a text
+    // sort of those ids puts the older card first once the id gains a digit.
+    val olderMap = List(ChoiceMapEntry("cs", 1, "old", None, "dc:old"))
+    val newerMap = List(ChoiceMapEntry("cs", 1, "yes", None, "dc:new"))
+    def pair(chat: String, olderId: String, newerId: String): Unit =
+      val older = MessageHandle("fake", chat, olderId)
+      val newer = MessageHandle("fake", chat, newerId)
+      uow.transaction { tx =>
+        tx.renderedMessages.record(older, None, "prompt", None, None, None, olderMap, t0)
+        tx.renderedMessages.record(newer, None, "prompt", None, None, None, newerMap, t0)
+      }
+      val grown = uow.transaction(_.renderedMessages.latestPendingPrompt("fake", chat)).get
+      assertEquals(grown.handle.messageId, newerId, s"$newerId is later than $olderId when sent_at ties")
+      assertEquals(grown.choiceMap, newerMap)
+    pair("chat-m", "m9", "m10")
+    pair("chat-n", "9", "10")
+
     withConnection { conn =>
       given Connection = conn
       sql"UPDATE rendered_messages SET controls_removed_at = ${t0.plusSeconds(90)} WHERE message_id = 'mB'".execute()

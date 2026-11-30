@@ -57,11 +57,13 @@ final class PgRenderedMessageRepository(conn: Connection, keys: KeyService) exte
         RenderedChoiceMap(handle, row.revision, openChoiceMap(row), row.controlsRemoved)
 
   override def latestPendingPrompt(vendor: String, chatId: String): Option[RenderedChoiceMap] =
+    // One instant can cover several prompts (a fixed test clock, or two sends in one transaction). Vendor ids only
+    // grow, and a text sort ranks "m9" after "m10", so the longer id is the later card.
     sql"""SELECT message_id, id, account_id, revision, choice_map_enc, controls_removed_at
           FROM rendered_messages
           WHERE vendor = $vendor AND chat_id = $chatId
             AND choice_map_enc IS NOT NULL AND controls_removed_at IS NULL
-          ORDER BY sent_at DESC, message_id DESC
+          ORDER BY sent_at DESC, length(message_id) DESC, message_id DESC
           LIMIT 1"""
       .queryOne[(String, StoredChoiceMap)]()
       .map: (messageId, row) =>

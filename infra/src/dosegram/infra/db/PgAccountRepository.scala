@@ -3,6 +3,7 @@ package dosegram.infra.db
 import dosegram.contracts.AccountId
 import dosegram.contracts.IdentityId
 import dosegram.core.domain.QuietHours
+import dosegram.core.domain.Region
 import dosegram.core.ports.AccountRepository
 import dosegram.core.ports.AccountSettings
 import dosegram.core.ports.ImageTheme
@@ -46,7 +47,7 @@ final class PgAccountRepository(conn: Connection, reads: TransactionReads) exten
 
   override def settingsOf(accountId: UUID): Option[AccountSettings] =
     reads.settingsOf(accountId):
-      sql"""SELECT locale, quiet_hours, discreet_default, image_theme, animated_mood, animated_recaps
+      sql"""SELECT locale, quiet_hours, discreet_default, image_theme, animated_mood, animated_recaps, region
             FROM users WHERE id = $accountId"""
         .queryOne[AccountSettings]()
 
@@ -57,7 +58,7 @@ final class PgAccountRepository(conn: Connection, reads: TransactionReads) exten
       sql"""UPDATE users SET locale = ${settings.locale}, quiet_hours = $quietHours,
               discreet_default = ${settings.isDiscreet}, image_theme = ${settings.imageTheme.dbValue},
               animated_mood = ${settings.animatedMood}, animated_recaps = ${settings.animatedRecaps},
-              updated_at = $now
+              region = ${settings.region.map(_.code)}, updated_at = $now
             WHERE id = $accountId""".execute()
     require(updated == 1, s"account $accountId vanished before saveSettings")
 
@@ -92,5 +93,6 @@ object PgAccountRepository:
       isDiscreet = rs.getBoolean("discreet_default"),
       imageTheme = ImageTheme.fromDbValue(rs.getString("image_theme")),
       animatedMood = rs.getBoolean("animated_mood"),
-      animatedRecaps = rs.getBoolean("animated_recaps")
+      animatedRecaps = rs.getBoolean("animated_recaps"),
+      region = rs.optString("region").flatMap(Region.ofCode)
     )

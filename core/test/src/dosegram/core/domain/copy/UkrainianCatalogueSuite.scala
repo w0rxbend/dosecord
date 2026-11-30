@@ -189,6 +189,7 @@ class UkrainianCatalogueSuite extends munit.FunSuite:
           "wizard.change_days" -> WizardCopy.changeDays,
           "wizard.change_timezone" -> WizardCopy.changeTimezoneLabel
         ) ++ MenuCopy.topLevel.map("menu.main" -> _) ++
+        IdentityCopy.onboardingButtons.map("onb.button" -> _) ++
         // The withdraw buttons of /privacy and the plans of the water offer and /reminders (walk-through of
         // 2026-11-27: a withdraw label was 35 and a plan 33, and each failed its card).
         dosegram.core.ports.ConsentPurpose.values.toList.map(p => s"privacy.${p.id}.withdraw" -> ConsentCopy.withdrawLabel(p)) ++

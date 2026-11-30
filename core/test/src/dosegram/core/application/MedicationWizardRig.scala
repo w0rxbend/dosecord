@@ -8,9 +8,11 @@ import dosegram.core.chat.MediatorFakes.*
 import dosegram.core.domain.DstKind
 import dosegram.core.domain.Occurrence
 import dosegram.core.domain.OccurrenceCandidate
+import dosegram.core.domain.Region
 import dosegram.core.domain.ReminderPolicy
 import dosegram.core.domain.Rule
 import dosegram.core.domain.copy.ConsentCopy
+import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.Labels
 import dosegram.core.domain.copy.MenuCopy
 import dosegram.core.domain.copy.WizardCopy
@@ -38,7 +40,8 @@ private final class MedicationWizardRig(
     profile: MedicationWizardRig.Profile,
     beforeSend: RenderedMessage => Unit = _ => (),
     captureParts: Option[UnitOfWork => Clock => CaptureParts] = None,
-    drawing: CardDrawing = CardDrawing.unavailable
+    drawing: CardDrawing = CardDrawing.unavailable,
+    regions: Set[Region] = Region.values.toSet
 )(using Ox):
   import MedicationWizardRig.*
 
@@ -53,6 +56,7 @@ private final class MedicationWizardRig(
     val parts = captureParts
       .map(_(uow)(clock))
       .getOrElse(CaptureParts.over(uow, clock, SequentialIds(), StatusCards.textOnly))
+      .copy(regions = regions)
     val handler = Application.handler(uow, adapters, codec, clock)(parts)
     ChatMediator(barrier.uow, adapters, codec, handler, clock, CommandRegistry.withCaptureByName)
 
@@ -157,9 +161,12 @@ private final class MedicationWizardRig(
 
   def bootstrapConsole(): Unit =
     line("/start")
+    line("1")  // I am 18 or older
+    line("2")  // Ukraine
     line("1")  // Medication
     line("1")  // I agree
     line("1")  // Confirm
+    line("1")  // Show names
     line("13") // UTC+03:00 — Europe/Kyiv
     line("1")  // Yes
 
@@ -178,9 +185,12 @@ private final class MedicationWizardRig(
 
   def bootstrapTelegram(): Unit =
     command("start")
-    tapLabel("Welcome to Dosegram", "Medication")
+    tapLabel("Dosegram is for adults", IdentityCopy.Adult)
+    tapLabel("Where do you live", "Ukraine")
+    tapLabel("Before you choose", "Medication")
     tapLabel("I agree that", ConsentCopy.Agree)
     tapLabel("Please confirm", ConsentCopy.Confirm)
+    tapLabel("Should reminders", IdentityCopy.ShowNames)
     tapLabel("Pick your timezone", "UTC+03:00 — Europe/Kyiv")
     tapLabel("It is", Labels.Yes)
 
@@ -195,7 +205,7 @@ private final class MedicationWizardRig(
   /** A fresh engine over the same stores (the process "restarts"); its `resumePending` re-sends stored prompts. */
   def restartEngine(): WizardEngine =
     WizardEngine(
-      flows = Application.flows(clock, ScheduleLifecycle(uow, clock), codec),
+      flows = Application.flows(clock, ScheduleLifecycle(uow, clock), codec, regions),
       flowCommands = Map.empty,
       codec = codec,
       clock = clock,
@@ -407,9 +417,12 @@ private object MedicationWizardRig:
 
   val ConsoleScript: List[MedicationWizardRig => List[String]] = List(
     _.lineT("/start"),
+    _.lineT("1"),  // I am 18 or older
+    _.lineT("2"),  // Ukraine
     _.lineT("1"),  // Medication
     _.lineT("1"),  // I agree
     _.lineT("1"),  // Confirm
+    _.lineT("1"),  // Show names
     _.lineT("13"), // UTC+03:00 — Europe/Kyiv
     _.lineT("1"),  // Yes
     _.lineT("/menu"),
@@ -425,9 +438,12 @@ private object MedicationWizardRig:
 
   val TelegramScript: List[MedicationWizardRig => List[String]] = List(
     _.commandT("start"),
-    _.tapT("Welcome to Dosegram", "Medication"),
+    _.tapT("Dosegram is for adults", IdentityCopy.Adult),
+    _.tapT("Where do you live", "Ukraine"),
+    _.tapT("Before you choose", "Medication"),
     _.tapT("I agree that", ConsentCopy.Agree),
     _.tapT("Please confirm", ConsentCopy.Confirm),
+    _.tapT("Should reminders", IdentityCopy.ShowNames),
     _.tapT("Pick your timezone", "UTC+03:00 — Europe/Kyiv"),
     _.tapT("It is", Labels.Yes),
     _.commandT("menu"),

@@ -606,6 +606,8 @@ export const uk: Catalogue = {
     saved: 'Збережено',
     notSaved: 'Не збережено. Повернено попереднє значення.',
     language: 'Мова',
+    region: 'Регіон',
+    regionNotSet: 'Не вказано',
     timeZone: 'Часовий пояс',
     notifications: 'Сповіщення',
     quietHours: 'Тихі години',

@@ -103,7 +103,7 @@ final class DeletionRequests(clock: Clock, ids: IdSource, messages: PrivacyMessa
     val sent = send(tx, accountId, messages.accountConfirm(accountId, confirmation, key), key)
     if sent then
       tx.auditLog.record(
-        AuditEvent.byUser(AuditEventType.AccountDeleteRequested, accountId, "account", Some(accountId), "delete", App)
+        AuditEvent.byUser(AuditEventType.AccountDeleteRequested, accountId, "account", None, "delete", App)
       )
       tx.auditLog.record(stepUp(accountId, "account", None))
     sent

@@ -87,5 +87,6 @@ object AccountSettingsEdits:
       Option.when(before.animatedMood != after.animatedMood)("animated_mood"),
       Option.when(before.animatedRecaps != after.animatedRecaps)("animated_recaps"),
       Option.when(before.quietHours != after.quietHours)("quiet_hours"),
-      Option.when(before.isDiscreet != after.isDiscreet)("discreet")
+      Option.when(before.isDiscreet != after.isDiscreet)("discreet"),
+      Option.when(before.region != after.region)("region")
     ).flatten

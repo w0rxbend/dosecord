@@ -106,6 +106,11 @@ export class MockTracking {
     countsInReports: true,
     whatsNew: true,
     animatedRecaps: false,
+    regions: [
+      { value: 'eu', label: 'EU or EEA' },
+      { value: 'ua', label: 'Ukraine' },
+      { value: 'other', label: 'Other' },
+    ],
     version: 1,
   };
   private notifications: NotificationSettings = {

@@ -3,6 +3,7 @@ package dosegram.core.application
 import dosegram.contracts.*
 import dosegram.core.chat.*
 import dosegram.core.chat.MediatorFakes.*
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.ConsentCopy
 import dosegram.core.domain.copy.HelpCopy
 import dosegram.core.domain.copy.IdentityCopy
@@ -60,7 +61,7 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       rig.line("/start")
-      (1 to 3).foreach(_ => rig.line("1")) // Medication, I agree, Confirm
+      (1 to 6).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Confirm, Show names
       rig.line("13")
       rig.line("1")
       val help = rig.line("/help")
@@ -72,23 +73,29 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       val out = rig.push(Inbound.ConversationStarted(None))
-      assert(out.exists(_.contains(ConsentCopy.notice.head)), s"the notice card: $out")
+      assert(out.exists(_.contains(IdentityCopy.welcome)), s"the first card: $out")
       assertEquals(rig.uow.sessions.all.size, 1, "a create session started")
 
   test("a Ukrainian client onboards in Ukrainian and the account keeps the locale (BUX-LANG-01, BUX-LANG-02)"):
     ox.supervised:
       val rig = FirstFlowsRig()
-      val notice = rig.push(Inbound.ConversationStarted(None), localeHint = Some("uk"))
-      val ukrainianNotice = Lang.within(Lang.Uk)(ConsentCopy.notice.head)
-      assert(notice.exists(_.contains(ukrainianNotice)), s"the Ukrainian notice card: $notice")
       // The buttons too (walk-through of 2026-11-27: they were built once, in English, with the flow).
       def uk(label: => String): String = Lang.within(Lang.Uk)(label)
       def shows(lines: List[String], label: String): Boolean = lines.exists(_.contains(label))
+      val age = rig.push(Inbound.ConversationStarted(None), localeHint = Some("uk"))
+      assert(shows(age, uk(IdentityCopy.ageQuestion)) && shows(age, uk(IdentityCopy.Adult)), s"the age card: $age")
+      val region = rig.line("1", localeHint = Some("uk"))
+      assert(shows(region, uk(IdentityCopy.regionLabel(Region.Ua))), s"region buttons: $region")
+      val notice = rig.line("2", localeHint = Some("uk")) // Україна
+      val ukrainianNotice = Lang.within(Lang.Uk)(ConsentCopy.notice.head)
+      assert(notice.exists(_.contains(ukrainianNotice)), s"the Ukrainian notice card: $notice")
       assert(shows(notice, uk(ConsentCopy.onboardingLabel(ConsentPurpose.Medication))), s"domain buttons: $notice")
       val agree = rig.line("1", localeHint = Some("uk"))
       assert(shows(agree, uk(ConsentCopy.Agree)), s"stage 1 button: $agree")
       val confirm = rig.line("1", localeHint = Some("uk"))
       assert(shows(confirm, uk(ConsentCopy.Confirm)), s"stage 2 button: $confirm")
+      val discreet = rig.line("1", localeHint = Some("uk"))
+      assert(shows(discreet, uk(IdentityCopy.HideNames)), s"discreet buttons: $discreet")
       // Leftover 4 (finding 16): the zone is suggested by the language and confirmed on the live echo, with no picker.
       val zone = rig.line("1", localeHint = Some("uk"))
       assert(shows(zone, uk(IdentityCopy.timezoneSuggested)) && shows(zone, "Europe/Kyiv"), s"the suggestion: $zone")
@@ -106,7 +113,7 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       rig.push(Inbound.ConversationStarted(None), localeHint = Some("uk"))
-      (1 to 3).foreach(_ => rig.line("1", localeHint = Some("uk")))
+      (1 to 6).foreach(_ => rig.line("1", localeHint = Some("uk")))
       val picker = rig.line("2", localeHint = Some("uk")) // Change
       assert(picker.exists(_.contains(Lang.within(Lang.Uk)(IdentityCopy.timezonePrompt))), s"the picker: $picker")
       val echo = rig.line("10", localeHint = Some("uk")) // UTC+01:00 — Europe/London
@@ -118,9 +125,9 @@ class FirstFlowsSuite extends munit.FunSuite:
   test("an English or unknown client onboards in English and stores English"):
     ox.supervised:
       val rig = FirstFlowsRig()
-      val notice = rig.push(Inbound.ConversationStarted(None), localeHint = Some("pt-BR"))
-      assert(notice.exists(_.contains(ConsentCopy.notice.head)), s"the English notice card: $notice")
-      (1 to 3).foreach(_ => rig.line("1"))
+      val age = rig.push(Inbound.ConversationStarted(None), localeHint = Some("pt-BR"))
+      assert(age.exists(_.contains(IdentityCopy.welcome)), s"the English first card: $age")
+      (1 to 6).foreach(_ => rig.line("1"))
       rig.line("13")
       rig.line("1")
       val account = rig.uow.accounts.all.head
@@ -131,7 +138,7 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       rig.line("/start")
-      (1 to 3).foreach(_ => rig.line("1")) // Medication, I agree, Confirm
+      (1 to 6).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Confirm, Show names
       rig.line("13")
       rig.line("1")
       assert(!CommandRegistry.all.exists(_.name == "mood"), "the registry lists no mood command")
@@ -159,7 +166,7 @@ private final class FirstFlowsRig(using Ox):
     barrier.uow,
     adapters,
     codec,
-    FirstFlows.handler(uow, adapters, codec, clock),
+    FirstFlows.handler(uow, adapters, codec, clock, Region.values.toSet),
     clock,
     CommandRegistry.byName
   )
@@ -224,9 +231,12 @@ private object FirstFlowsRig:
   /** The acceptance script: create with a wrong turn, the refused /mood, help, and the refused second create. */
   val Script: List[String] = List(
     "/start",
+    "1", // I am 18 or older
+    "2", // Ukraine
     "1", // Medication
     "1", // I agree
     "1", // Confirm
+    "2", // Hide names
     "22", // Other — type your timezone
     "Mars/Olympus_Mons", // invalid zone: the picker is re-shown, no row written
     "13", // UTC+03:00 — Europe/Kyiv

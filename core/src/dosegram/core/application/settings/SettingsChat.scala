@@ -26,6 +26,7 @@ import dosegram.core.chat.CallbackMode
 import dosegram.core.chat.ChatHandler
 import dosegram.core.chat.WizardEngine
 import dosegram.core.domain.QuietHours
+import dosegram.core.domain.Region
 import dosegram.core.domain.copy.IdentityCopy
 import dosegram.core.domain.copy.Labels
 import dosegram.core.domain.copy.Lang
@@ -103,6 +104,8 @@ final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: Reminder
         startTimezone.fold(toast(ReminderCopy.failureToast))(_(turn.event, principal, turn.tx))
       case Some("settings.summary_pick") => summaryAsk(turn)
       case Some("settings.summary_set")  => summaryOf(ref.value).fold(stale)(setSummary(turn, _))
+      case Some("settings.region_pick")  => regionAsk(turn)
+      case Some("settings.region_set")   => Region.values.lift(ref.value.toInt).fold(stale)(setRegion(turn, _))
       case _                             => stale
 
   // ---------- the switches ----------
@@ -152,6 +155,24 @@ final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: Reminder
       case Some(result) =>
         val (before, after) = (shown(result.before), shown(result.after))
         hub(turn, Option.when(before != after)(SettingsCopy.changed(name, before, after)))
+
+  // ---------- the region ----------
+
+  /** The region declared at onboarding (ROADMAP G2.8), or none for an account created before onboarding asked it. Any
+    * region of the list can be set here: the region-list setting decides who may sign up, not where an account lives.
+    */
+  private def regionAsk(turn: Turn): Reply =
+    val current = SettingsCopy.regionValue(settingsOf(turn).region)
+    val choices = Region.values.toList.map(r => button(turn, IdentityCopy.regionLabel(r), RegionSet, r.ordinal.toLong))
+    show(
+      turn,
+      "settings.region",
+      List(SettingsCopy.regionAsk(current)),
+      List(choices, List(button(turn, Labels.Back, Open, 0)))
+    )
+
+  private def setRegion(turn: Turn, region: Region): Reply =
+    saved(turn, SettingsCopy.regionName, s => SettingsCopy.regionValue(s.region))(_.copy(region = Some(region)))
 
   // ---------- the day ----------
 
@@ -296,7 +317,8 @@ final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: Reminder
     val region = List(
       SettingsCopy.regionSection,
       SettingsCopy.line(SettingsCopy.languageName, LanguageCopy.name(Lang.current)),
-      SettingsCopy.line(SettingsCopy.zoneName, SettingsCopy.zoneValue(state.zone, state.now))
+      SettingsCopy.line(SettingsCopy.zoneName, SettingsCopy.zoneValue(state.zone, state.now)),
+      SettingsCopy.line(SettingsCopy.regionName, SettingsCopy.regionValue(settings.region))
     )
     val yourDay = List(
       SettingsCopy.daySection,
@@ -327,7 +349,8 @@ final class SettingsChat(codec: CallbackCodec, clock: Clock, reminders: Reminder
     val nextTheme = ImageTheme.values((settings.imageTheme.ordinal + 1) % ImageTheme.values.length)
     val languages = Lang.values.toList.filter(_ != Lang.current)
     List(
-      languages.map(lang => button(turn, LanguageCopy.name(lang), LanguageSet, lang.ordinal.toLong)),
+      languages.map(lang => button(turn, LanguageCopy.name(lang), LanguageSet, lang.ordinal.toLong)) :+
+        button(turn, SettingsCopy.RegionButton, RegionPick, 0),
       List(button(turn, SettingsCopy.ZoneButton, Timezone, 0), button(turn, SettingsCopy.DayButton, Day, 0)),
       List(
         button(turn, SettingsCopy.ThemeButton(settings.imageTheme), Theme, nextTheme.ordinal.toLong),
@@ -399,6 +422,8 @@ object SettingsChat:
   private val Timezone = named("settings.timezone")
   private val SummaryPick = named("settings.summary_pick")
   private val SummarySet = named("settings.summary_set")
+  private val RegionPick = named("settings.region_pick")
+  private val RegionSet = named("settings.region_set")
 
   /** The value of `settings.summary_set` that turns the morning summary off; any other is a minute of the day. */
   val SummaryOff: Long = 24L * 60

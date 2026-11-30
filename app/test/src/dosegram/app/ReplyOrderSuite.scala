@@ -1,6 +1,7 @@
 package dosegram.app
 
 import dosegram.adapter.telegram.FakeTelegramTransport
+import dosegram.core.domain.Region
 import dosegram.adapter.telegram.FakeTelegramTransport.RecordedCall
 import dosegram.adapter.telegram.WireReply
 import dosegram.core.domain.copy.ConsentCopy
@@ -84,7 +85,8 @@ class ReplyOrderSuite extends PgSuite:
       telegram = Some(telegram),
       publicBaseUrl = None,
       healthPort = freePort(),
-      environment = Environment.Development
+      environment = Environment.Development,
+      onboardingRegions = Region.values.toSet
     )
 
   private def strings(query: String): List[String] = withConnection { conn =>
@@ -204,10 +206,13 @@ class ReplyOrderSuite extends PgSuite:
           Thread.sleep(10)
       try
         val crowd = Crowd(wire, clock)
-        crowd.say("/start", ConsentCopy.notice.head)
+        crowd.say("/start", IdentityCopy.ageQuestion)
+        crowd.tapLabel(IdentityCopy.Adult, IdentityCopy.regionQuestion)
+        crowd.tapLabel(IdentityCopy.regionLabel(Region.Ua), ConsentCopy.notice.head)
         crowd.tapLabel(ConsentCopy.onboardingLabel(medication), ConsentCopy.statement(medication))
         crowd.tapLabel(ConsentCopy.Agree, ConsentCopy.confirmation(medication))
-        crowd.tapLabel(ConsentCopy.Confirm, IdentityCopy.timezonePrompt)
+        crowd.tapLabel(ConsentCopy.Confirm, IdentityCopy.discreetQuestion)
+        crowd.tapLabel(IdentityCopy.ShowNames, IdentityCopy.timezonePrompt)
         crowd.tapWhere(_.endsWith("— UTC"), "UTC")
         crowd.tapLabel(Labels.Yes, IdentityCopy.accountReadyMedication)
         people.foreach: person =>
