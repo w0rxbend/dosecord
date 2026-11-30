@@ -3,7 +3,6 @@ package dosegram.app
 import dosegram.contracts.ChatAdapter
 import dosegram.contracts.HhMm
 import dosegram.contracts.Weekday
-import dosegram.core.chat.WizardEngine
 import dosegram.core.domain.Rule
 import dosegram.core.domain.SlotGroup
 import dosegram.core.domain.copy.WizardCopy
@@ -236,7 +235,7 @@ class LaunchPathSuite extends PgSuite:
       assertEquals(outbox(), List("digest" -> "sent"), "no reminder and no missed notice for the stale doses")
       assertEquals(occurrenceStatuses(scheduleId, clock.now()), List("unknown", "unknown"))
 
-  test("an idle wizard session gets one grace prompt and is then cancelled"):
+  test("an abandoned setup is cancelled after 24 hours, with no grace prompt"):
     val clock = SteppedClock(monday)
     launched(as(Role.All, clock)): rig =>
       rig.typeLine("/start")
@@ -245,13 +244,11 @@ class LaunchPathSuite extends PgSuite:
       // The mediator marks the prompt's outbox safety row sent only after the console has printed it. A clock stepped
       // past that row's delay before then lets the dispatcher send the prompt a second time.
       eventually("the prompt's safety row is marked sent")(outbox() == List("interaction_reply" -> "sent"))
-      clock.advance(WizardEngine.IdleAfter.plusSeconds(1))
-      eventually("the grace prompt is printed")(rig.messages.size == 2)
-      assert(rig.messages(1).contains(WizardCopy.stillThere), rig.messages(1))
-      assertEquals(count("conversation_sessions"), 1, "the session survives the grace prompt")
-      clock.advance(WizardEngine.GracePeriod.plusSeconds(1))
-      eventually("the cancellation is printed")(rig.messages.size == 3)
-      assert(rig.messages(2).contains(WizardCopy.setupCancelled), rig.messages(2))
+      // Account create holds a day and offers no "Still there?" (BOT_UX step W). Other wizards still use the 30 min grace.
+      clock.advance(Duration.ofHours(24).plusSeconds(1))
+      eventually("the cancellation is printed")(rig.messages.size == 2)
+      assert(rig.messages(1).contains(WizardCopy.setupCancelled), rig.messages(1))
+      assert(!rig.messages.exists(_.contains(WizardCopy.stillThere)), rig.messages.mkString("\n"))
       assertEquals(count("conversation_sessions"), 0)
 
   test("dosegram migrate replays the purge list: an account it lists and the database holds is deleted again"):

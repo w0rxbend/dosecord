@@ -7,6 +7,7 @@ import dosegram.contracts.Reply
 import dosegram.contracts.RichText
 import dosegram.core.ports.Tx
 
+import java.time.Duration
 import java.util.UUID
 
 /** The declarative wizard model of DESIGN.md section 4.6: a `Flow` is a map of steps, each step renders a prompt from
@@ -115,7 +116,11 @@ final case class Flow(
     firstStep: String,
     steps: Map[String, Step],
     /** The closing reply for `StepTransition.Complete`, built from the final session data. */
-    onComplete: (Map[String, String], FlowContext) => Reply
+    onComplete: (Map[String, String], FlowContext) => Reply,
+    /** How long the session stays open after its last step. Account create holds a day (BOT_UX step W). */
+    idleAfter: Duration = WizardEngine.IdleAfter,
+    /** False deletes the session when `idleAfter` lapses. No "Still there?" grace. */
+    offersGrace: Boolean = true
 ):
   require(steps.contains(firstStep), s"flow '$id' first step '$firstStep' is not a step")
   require(steps.keySet.forall(k => !k.startsWith("_")), s"flow '$id' step ids must not start with '_'")

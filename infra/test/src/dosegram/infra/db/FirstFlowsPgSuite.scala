@@ -16,6 +16,7 @@ import dosegram.core.ports.Tx
 import dosegram.core.ports.UnitOfWork
 
 import java.sql.Connection
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -50,6 +51,10 @@ class FirstFlowsPgSuite extends PgSuite:
     }
 
   private final class FixedClock(at: Instant) extends Clock:
+    override def now(): Instant = at
+
+  private final class MovableClock extends Clock:
+    var at: Instant = t0
     override def now(): Instant = at
 
   private final class SyncAdapter(val inner: FakeAdapter) extends ChatAdapter:
@@ -105,8 +110,8 @@ class FirstFlowsPgSuite extends PgSuite:
         if !done.await(15, TimeUnit.SECONDS) then throw TimeoutException("event delivery did not reach its FIFO fence")
       finally pending.remove(id)
 
-  private final class Rig(using ox.Ox):
-    val uow = PgUnitOfWork(dataSource, FixedClock(t0), DataKeys.development)
+  private final class Rig(clock: Clock = FixedClock(t0))(using ox.Ox):
+    val uow = PgUnitOfWork(dataSource, clock, DataKeys.development)
     val adapter = SyncAdapter(FakeAdapter(CapabilityProfiles.Console))
     val adapters: Map[String, ChatAdapter] = Map("fake" -> adapter)
     // One event can send several messages (the consent receipt, then the welcome): a reply is complete only when the
@@ -116,10 +121,11 @@ class FirstFlowsPgSuite extends PgSuite:
       barrier.uow,
       adapters,
       codec,
-      FirstFlows.handler(uow, adapters, codec, FixedClock(t0), Set(Region.Eu, Region.Ua)),
-      FixedClock(t0),
+      FirstFlows.handler(uow, adapters, codec, clock, Set(Region.Eu, Region.Ua)),
+      clock,
       commands = CommandRegistry.byName
     )
+    val sweeper = SessionSweeper(uow, adapters, codec, clock)
     private var seq = 0
 
     /** Feeds one console-grammar line through the mediator and returns the newly printed chunks. */
@@ -322,6 +328,37 @@ class FirstFlowsPgSuite extends PgSuite:
         1L,
         "still one account_created event"
       )
+
+  // BOT_UX step W: a setup session outlives the 30-minute wizard idle and is deleted 24 hours after the last step.
+  test("an abandoned setup stays past the wizard idle and is deleted 24 hours later (AC-IDC-1)"):
+    ox.supervised:
+      val clock = MovableClock()
+      val rig = Rig(clock)
+      rig.line("/start")
+      assertEquals(countSql("SELECT count(*) FROM users"), 0L, "starting stores no account")
+      assertEquals(countSql("SELECT count(*) FROM conversation_sessions"), 1L)
+
+      val pastWizard = WizardEngine.IdleAfter.plus(WizardEngine.GracePeriod).plusMinutes(1)
+      clock.at = t0.plus(pastWizard)
+      assertEquals(rig.sweeper.sweepOnce(), SessionSweeper.Report(0, 0, 0), "the 30-minute grace does not apply")
+      assertEquals(countSql("SELECT count(*) FROM conversation_sessions"), 1L, "the setup is still there an hour later")
+
+      clock.at = t0.plus(Duration.ofHours(24)).minusSeconds(1)
+      assertEquals(rig.sweeper.sweepOnce().aborted, 0)
+      assertEquals(countSql("SELECT count(*) FROM conversation_sessions"), 1L)
+      assert(
+        countSql(
+          "SELECT count(*) FROM callback_slots WHERE expires_at > TIMESTAMP WITH TIME ZONE '2026-09-21 23:59:58Z'"
+        ) > 0L,
+        "the age buttons still work the next evening"
+      )
+
+      clock.at = t0.plus(Duration.ofHours(24)).plusSeconds(1)
+      val gone = rig.sweeper.sweepOnce()
+      assertEquals(gone.aborted, 1)
+      assertEquals(countSql("SELECT count(*) FROM conversation_sessions"), 0L, "gone 24 hours after the last step")
+      assertEquals(countSql("SELECT count(*) FROM callback_slots"), 0L)
+      assertEquals(countSql("SELECT count(*) FROM users"), 0L)
 
   // Acceptance 7: /help lists every registered command including itself, rendered from the CommandSpec registry.
   test("/help lists every registered command including itself"):

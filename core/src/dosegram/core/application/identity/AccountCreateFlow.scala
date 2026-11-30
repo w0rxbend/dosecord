@@ -23,6 +23,7 @@ import dosegram.core.ports.ConsentTaps
 import dosegram.core.ports.SettingsAudit
 import dosegram.core.ports.Tx
 
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -130,7 +131,9 @@ object AccountCreateFlow:
     id = Id,
     firstStep = "age",
     steps = entrySteps(clock, regions) ++ consentSteps(clock) ++ discreetSteps ++ timezonePickerSteps(clock, Nil),
-    onComplete = (data, ctx) => complete(data, ctx, readyControls)
+    onComplete = (data, ctx) => complete(data, ctx, readyControls),
+    idleAfter = Duration.ofHours(24),
+    offersGrace = false
   )
 
   /** Steps A and G (BOT_UX section 5.3): session data only; neither has a preselected option (BUX-ONB-05). */
