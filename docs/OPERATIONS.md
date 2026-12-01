@@ -2083,3 +2083,32 @@ from schema 27, live sends, and setting `ONBOARDING_REGIONS`.
 Left on purpose: `dosegram_require_medication_consent` does not pin `search_path`. A temporary `consent_state` on
 that connection could satisfy the check. No production path creates one. V30 is frozen, so this is not a new
 migration. G2.8 stays `building`.
+
+## 36. The live start of `125c3f5` on 2026-12-01
+
+This section records the start section 35 describes. The database was already schema 28.
+`flyway_schema_history` gives version 28 `installed_on` 2026-11-29 09:09:57 +0200. The bot process was not
+running. The last `shutdown: pool closed` in `.live/bot.log` is 2026-11-29T07:09:55Z, before that schema-28
+start, and the log has no later shutdown line.
+
+The restore point, taken before this start, is `.live/backups/dosegram_v2-pre-125c3f5.dump` (mode 600,
+893529 bytes, 644 archive entries). It was not copied off the host. `.live/purge-list` is mode 600.
+Quarantined updates were 0.
+
+`LIVE_WT` was `.live/wt-125c3f5`. The start logged `run.sh: run environment=production allowlist=1 user`,
+25 `sealing:` lines each `sealed 0 value(s), verified 0`,
+`migrate: 2 migration(s) applied, schema 30, 0 value(s) sealed, 0 key(s) rewrapped`,
+`purge: replayed 0 deletion(s) of the purge list`, `workers started: outbox vendors=telegram`,
+`adapter started: telegram`, and `/healthz, /readyz and /metrics listening on 127.0.0.1:18081`.
+No line of that start was at `ERROR`. `/readyz` answered 200
+`{"status":"ready","database":"up","outbox_pending":0,"outbox_oldest_pending_seconds":0}`.
+
+Read-only checks after the start: schema 30; versions `28,29,30`; `users.region` and `consent_events.region`
+each present; trigger `medications_require_consent` present; quarantined still 0.
+
+`ONBOARDING_REGIONS` was not set. The Mini App stayed off. G2.8 stays `building`. The launcher still sets
+`RESVG_PATH` to `/usr/sbin/resvg`, which prints 0.50.0. The test pin remains 0.49.0. That path was not changed.
+The launcher's default `LIVE_WT` is now `.live/wt-125c3f5`, so a later start without the variable uses this jar.
+
+Rollback without a restore remains the `2e4d31f` jar from section 35, and the schema stays 30. To return the
+data to schema 28, restore `dosegram_v2-pre-125c3f5.dump`. That restore was not run.
