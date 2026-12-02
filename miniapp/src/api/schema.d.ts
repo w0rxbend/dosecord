@@ -1542,6 +1542,7 @@ export interface components {
         HydrationEntryInput: {
             /** Format: int32 */
             amountMl: number;
+            drink?: string;
         };
         /** HydrationEntryView */
         HydrationEntryView: {
@@ -1556,6 +1557,7 @@ export interface components {
             amountMl: number;
             text: string;
             imported: boolean;
+            drink: string;
         };
         /** HydrationLimits */
         HydrationLimits: {

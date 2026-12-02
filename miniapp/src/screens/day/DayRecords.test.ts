@@ -36,6 +36,16 @@ describe('Day detail records (MINI_APP S-13)', () => {
     expect(screen.getByText('Water, 300 ml')).toBeTruthy();
   });
 
+  it('shows a named drink as the server wrote it (R-HYD-11)', () => {
+    const entry = { id: 'w-tea', date: '2026-11-13', time: '21:36', amountMl: 200, text: 'Tea 200 ml' };
+    render(DayRecords, {
+      props: { tracking: { water: { entries: [entry], presetsMl: [] }, mood: OFF, sleep: OFF, food: OFF }, onChanged: () => {} },
+      context: createHarness().context,
+    });
+
+    expect(screen.getByText('Tea 200 ml')).toBeTruthy();
+  });
+
   it('changes a water entry with one request, and Undo puts the old amount back as another change', async () => {
     const harness = createHarness();
     const user = openDay(harness, TODAY);

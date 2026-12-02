@@ -198,8 +198,9 @@ export function createHttpApi(config: HttpApiConfig): HttpApi {
     waterSummary: async () => toWaterSummary(await request<Wire['HydrationSummary']>('hydration/summary')),
     waterEntries: async (from, to) =>
       (await request<Wire['HydrationEntries']>(`hydration/entries?${range(from, to)}`)).items ?? [],
-    addWater: async (amountMl, key) => {
-      const body: Wire['HydrationEntryInput'] = { amountMl };
+    addWater: async (amountMl, key, drink) => {
+      const body: Wire['HydrationEntryInput'] =
+        drink !== undefined && drink !== 'water' ? { amountMl, drink } : { amountMl };
       return request<Wire['HydrationLogged']>('hydration/entries', { method: 'POST', body, headers: command(key) });
     },
     removeWater: (entryId) => request<Wire['HydrationDayView']>(`hydration/entries/${id(entryId)}`, { method: 'DELETE' }),

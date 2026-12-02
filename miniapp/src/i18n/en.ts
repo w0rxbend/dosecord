@@ -455,6 +455,16 @@ export const en = {
     setGoal: 'Set a goal',
     settings: 'Goal and amounts',
     goalReached: 'Goal reached',
+    drink: 'Drink',
+    drinks: {
+      water: 'Water',
+      tea: 'Tea',
+      coffee: 'Coffee',
+      juice: 'Juice',
+      milk: 'Milk',
+      soft_drink: 'Soft drink',
+      other: 'Other',
+    },
   },
 
   waterSettings: {

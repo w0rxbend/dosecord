@@ -44,6 +44,19 @@ final class TrackingApiSuite extends ApiSuite:
     assertProblem(reused, 422, "idempotency_key_reuse")
     assertProblem(post("/api/v1/hydration/entries", ujson.Obj("amountMl" -> 250), token), 422, "validation_failed")
 
+  test("a named drink counts in full and an unknown drink is refused (R-HYD-11, G9.13)"):
+    val (_, token) = tracker(ConsentPurpose.Hydration)
+    val tea = post("/api/v1/hydration/entries", ujson.Obj("amountMl" -> 200, "drink" -> "tea"), token, newKey())
+    assertEquals(tea.status, 201, tea.body)
+    assertEquals(tea.json("entry")("text").str, "Tea 200 ml")
+    assertEquals(tea.json("entry")("drink").str, "tea")
+    assertEquals(drink(token, 300).json("day")("totalMl").num.toInt, 500)
+    val ounces = post("/api/v1/hydration/entries", ujson.Obj("amountMl" -> 355, "drink" -> "coffee"), token, newKey())
+    assertEquals(ounces.json("entry")("text").str, "Coffee 355 ml")
+    val unknown = post("/api/v1/hydration/entries", ujson.Obj("amountMl" -> 100, "drink" -> "beer"), token, newKey())
+    assertProblem(unknown, 422, "validation_failed")
+    assertEquals(unknown.fieldErrors, List("drink" -> "unknown"))
+
   test("an amount outside 1 to 5000 ml is refused and names the member"):
     val (_, token) = tracker(ConsentPurpose.Hydration)
     val refused = drink(token, 6000)

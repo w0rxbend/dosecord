@@ -23,6 +23,7 @@ import type {
   NotificationSettingsInput,
   TimeZonePreview,
   WaterDay,
+  DrinkKind,
   WaterEntry,
   WaterLogged,
   WaterSettings,
@@ -49,6 +50,20 @@ const OFFSETS: Readonly<Record<string, string>> = {
   'Europe/London': '+00:00',
   'America/New_York': '-05:00',
   'Asia/Tokyo': '+09:00',
+};
+
+const DRINK_NAMES: Partial<Record<DrinkKind, string>> = {
+  tea: 'Tea',
+  coffee: 'Coffee',
+  juice: 'Juice',
+  milk: 'Milk',
+  soft_drink: 'Soft drink',
+  other: 'Other',
+};
+
+const drinkText = (amountMl: number, drink?: DrinkKind): string => {
+  const name = drink === undefined ? undefined : DRINK_NAMES[drink];
+  return name === undefined ? `${amountMl} ml` : `${name} ${amountMl} ml`;
 };
 
 const litres = (ml: number): string => {
@@ -163,8 +178,8 @@ export class MockTracking {
     this.storeMood(today, 7 * 60 + 40, 4, 3);
   }
 
-  private storeWater(date: LocalDate, minute: number, amountMl: number): StoredWater {
-    const entry = { id: `water-${this.nextId++}`, date, time: toTime(minute), minute, amountMl, text: `${amountMl} ml` };
+  private storeWater(date: LocalDate, minute: number, amountMl: number, drink?: DrinkKind): StoredWater {
+    const entry = { id: `water-${this.nextId++}`, date, time: toTime(minute), minute, amountMl, text: drinkText(amountMl, drink) };
     this.water.push(entry);
     return entry;
   }
@@ -232,14 +247,14 @@ export class MockTracking {
     return this.water.filter((entry) => entry.date >= from && entry.date <= to).sort((a, b) => a.minute - b.minute);
   }
 
-  addWater(amountMl: number): WaterLogged {
+  addWater(amountMl: number, drink?: DrinkKind): WaterLogged {
     this.gate('hydration');
     if (amountMl < LIMITS.entryMinMl || amountMl > LIMITS.entryMaxMl) {
       throw new ApiError('validation', 'MOCK-0422', [{ field: 'amountMl', code: 'out_of_range' }]);
     }
     const today = this.today();
     const before = this.waterDay(today);
-    const entry = this.storeWater(today, this.minute(), amountMl);
+    const entry = this.storeWater(today, this.minute(), amountMl, drink);
     const day = this.waterDay(today);
     const goal = day.goalMl ?? Number.POSITIVE_INFINITY;
     return { entry, day, goalReachedNow: before.totalMl < goal && day.totalMl >= goal };

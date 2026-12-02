@@ -227,8 +227,8 @@ export class MockBackend implements ApiClient {
   waterEntries: ApiClient['waterEntries'] = (from, to) =>
     this.respond('hydration/entries', () => this.tracking.waterEntries(from, to));
 
-  addWater: ApiClient['addWater'] = (amountMl, key) =>
-    this.respond('hydration/entries:create', () => this.once(key, () => this.tracking.addWater(amountMl)));
+  addWater: ApiClient['addWater'] = (amountMl, key, drink) =>
+    this.respond('hydration/entries:create', () => this.once(key, () => this.tracking.addWater(amountMl, drink)));
 
   removeWater: ApiClient['removeWater'] = (id) =>
     this.respond('hydration/entries/{id}:delete', () => this.tracking.removeWater(id));

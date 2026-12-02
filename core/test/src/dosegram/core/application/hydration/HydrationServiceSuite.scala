@@ -7,6 +7,9 @@ import dosegram.core.application.SequentialIds
 import dosegram.core.application.TrackingTxDouble
 import dosegram.core.domain.EntryDay
 import dosegram.core.domain.EntrySource
+import dosegram.core.domain.copy.InsightPhrases
+import dosegram.core.domain.copy.WaterCopy
+import dosegram.core.domain.hydration.DrinkType
 import dosegram.core.domain.hydration.WaterAmount
 import dosegram.core.domain.insights.DateRange
 import dosegram.core.domain.insights.HydrationDay
@@ -60,6 +63,25 @@ class HydrationServiceSuite extends munit.ScalaCheckSuite:
     assertEquals(logged.entry.occurredAt, noon)
     assertEquals(logged.day.recorded, Some(HydrationDay(250, 1, None)))
     assert(!logged.replayed)
+
+  test("tea and water both count in full, and no line rates the drink (R-HYD-11, G9.13)"):
+    val rig = Rig()
+    val tea = WaterAmount.ofMillilitres(200).fold(refusal => fail(s"refused: $refusal"), identity)
+    val water = WaterAmount.ofMillilitres(300).fold(refusal => fail(s"refused: $refusal"), identity)
+    val first = rig.service
+      .log(rig.tx, LogWater(account, tea, EntryDay.Today, EntrySource.Bot, "tea", DrinkType.Tea))
+      .fold(refusal => fail(s"refused: $refusal"), identity)
+    val second = rig.service
+      .log(rig.tx, LogWater(account, water, EntryDay.Today, EntrySource.Bot, "water", DrinkType.Water))
+      .fold(refusal => fail(s"refused: $refusal"), identity)
+    assertEquals(first.entry.drink, DrinkType.Tea)
+    assertEquals(second.entry.drink, DrinkType.Water)
+    assertEquals(second.day.recorded.map(day => (day.totalMl, day.entries)), Some((500, 2)))
+    val line = WaterCopy.entryLine(first.entry.amount, first.entry.drink)
+    val day = second.day.recorded.fold(fail("the day has two entries"))(identity)
+    assertEquals(line, "Tea 200 ml")
+    assertEquals(InsightPhrases.violations(line) ++ InsightPhrases.violations(WaterCopy.figures(day)), Nil)
+    assertEquals(WaterCopy.added(first.entry.amount, DrinkType.Tea, day, goalReachedNow = false).startsWith("Tea +"), true)
 
   test("the same control delivered twice creates one entry; two presses of a fresh control create two (AC-HYD-2)"):
     val rig = Rig()

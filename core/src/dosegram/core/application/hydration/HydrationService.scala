@@ -3,6 +3,7 @@ package dosegram.core.application.hydration
 import dosegram.core.domain.EntryDay
 import dosegram.core.domain.EntrySource
 import dosegram.core.domain.VoidReason
+import dosegram.core.domain.hydration.DrinkType
 import dosegram.core.domain.hydration.GoalChange
 import dosegram.core.domain.hydration.HydrationBounds
 import dosegram.core.domain.hydration.HydrationEntry
@@ -25,7 +26,14 @@ import java.util.UUID
 /** One request to record a drink. `clientKey` is the idempotency key of the creating request or the callback slot id:
   * the same key records at most once per account.
   */
-final case class LogWater(accountId: UUID, amount: WaterAmount, day: EntryDay, source: EntrySource, clientKey: String)
+final case class LogWater(
+    accountId: UUID,
+    amount: WaterAmount,
+    day: EntryDay,
+    source: EntrySource,
+    clientKey: String,
+    drink: DrinkType = DrinkType.Water
+)
 
 /** A correction of a recorded drink (PRODUCT_SPEC R-HYD-12): the amount and the time the user gave. The entry is
   * replaced by a new one that names it; `clientKey` makes the same request correct it once.
@@ -191,7 +199,8 @@ final class HydrationService(clock: Clock, ids: IdSource):
         source = command.source,
         clientKey = Some(command.clientKey),
         createdAt = now,
-        voidedAt = None
+        voidedAt = None,
+        drink = command.drink
       )
       if tx.tracking.hydration.insert(entry) then
         val after = dayView(tx, command.accountId, date, zone)

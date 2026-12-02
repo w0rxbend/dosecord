@@ -447,6 +447,26 @@ describe('HTTP API client', () => {
     expect(entries).toEqual([]);
   });
 
+  it('sends a named drink and leaves water as millilitres only (R-HYD-11)', async () => {
+    const entry = { id: 'w2', date: '2026-11-13', time: '12:01', occurredAt: '2026-11-13T12:01:00Z', amountMl: 200, text: 'Tea 200 ml', drink: 'tea' };
+    const calls = serve({
+      'POST /api/v1/session': [session('t')],
+      'POST /api/v1/hydration/entries': [
+        { status: 201, body: { entry, day: { date: '2026-11-13', totalMl: 200, entries: 1, text: '0.2 l' }, goalReachedNow: false } },
+        { status: 201, body: { entry, day: { date: '2026-11-13', totalMl: 450, entries: 2, text: '0.45 l' }, goalReachedNow: false } },
+      ],
+    });
+    const api = createHttpApi(config());
+    await api.open();
+
+    await api.client.addWater(200, 'tea-key', 'tea');
+    await api.client.addWater(250, 'water-key');
+
+    expect(calls[1]?.headers['Idempotency-Key']).toBe('tea-key');
+    expect(calls[1]?.body).toEqual({ amountMl: 200, drink: 'tea' });
+    expect(calls[2]?.body).toEqual({ amountMl: 250 });
+  });
+
   it('edits the goal on the version read and maps a missing consent to off, not to an error', async () => {
     const settings = { presetsMl: [200, 300], limits: { entryMinMl: 1, entryMaxMl: 5000, goalMinMl: 100, goalMaxMl: 10000, presetsMax: 4, entriesPerDayMax: 100 }, version: 7 };
     const calls = serve({

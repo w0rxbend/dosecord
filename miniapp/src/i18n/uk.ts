@@ -467,6 +467,16 @@ export const uk: Catalogue = {
     setGoal: 'Задати ціль',
     settings: 'Ціль і кількості',
     goalReached: 'Ціль досягнуто',
+    drink: 'Напій',
+    drinks: {
+      water: 'Вода',
+      tea: 'Чай',
+      coffee: 'Кава',
+      juice: 'Сік',
+      milk: 'Молоко',
+      soft_drink: 'Газованка',
+      other: 'Інше',
+    },
   },
 
   waterSettings: {

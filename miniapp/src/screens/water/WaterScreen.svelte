@@ -1,6 +1,6 @@
 <script lang="ts">
   import { newIdempotencyKey, toApiError, unlessOff } from '../../api/client';
-  import { OFF, type Chart, type Off, type WaterEntry } from '../../api/types';
+  import { OFF, type Chart, type DrinkKind, type Off, type WaterEntry } from '../../api/types';
   import { useApp } from '../../app/context';
   import ChartFigure from '../../charts/ChartFigure.svelte';
   import Vessel from '../../charts/Vessel.svelte';
@@ -11,6 +11,7 @@
   import Screen from '../../ui/Screen.svelte';
   import OtherAmount from './OtherAmount.svelte';
   import WaterEntries from './WaterEntries.svelte';
+  import DrinkChips from './DrinkChips.svelte';
   import { clockNow, withPending, type WaterView } from './water';
 
   interface Loaded {
@@ -35,6 +36,7 @@
   /** Rows the person removed: hidden at once, deleted when the undo period is over. */
   let removing = $state<readonly string[]>([]);
   let busy = $state(false);
+  let drink = $state<DrinkKind>('water');
 
   function setView(view: WaterView): void {
     if (water.data) water.set({ ...water.data, view });
@@ -46,9 +48,10 @@
     if (!loaded || loaded.view === OFF) return;
     const before = loaded.view;
     const key = newIdempotencyKey();
-    setView(withPending(before, amountMl, clockNow(), key));
+    const text = drink === 'water' ? `${amountMl} ml` : `${en.water.drinks[drink]} ${amountMl} ml`;
+    setView(withPending(before, amountMl, clockNow(), key, text));
     try {
-      const logged = await api.addWater(amountMl, key);
+      const logged = await api.addWater(amountMl, key, drink === 'water' ? undefined : drink);
       // Reaching the goal: one success haptic and the full vessel, no message (MA-HYD-5).
       tg.haptic(logged.goalReachedNow ? 'success' : 'impact-light');
       toasts.show(en.water.added(amountMl), { label: en.common.undo, run: () => void remove(logged.entry, false) });
@@ -111,6 +114,7 @@
               <button type="button" class="btn btn-tinted" onclick={() => router.navigate('/log/water/settings')}>{en.water.setGoal}</button>
             {/if}
           </div>
+          <DrinkChips {drink} onPick={(kind) => (drink = kind)} />
           <div class="presets">
             {#each view.presetsMl as amount (amount)}
               <button type="button" class="btn btn-filled numeric" aria-label={en.water.addLabel(amount)} onclick={() => add(amount)}>

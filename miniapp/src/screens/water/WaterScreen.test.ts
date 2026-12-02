@@ -28,6 +28,18 @@ describe('Water screen', () => {
     expect(within(todayList()).getAllByRole('listitem')).toHaveLength(2);
   });
 
+  it('tea counts the same millilitres as water and the row names the drink (R-HYD-11)', async () => {
+    const harness = createHarness();
+    const user = open(harness);
+
+    await user.click(await screen.findByRole('radio', { name: 'Tea' }));
+    await user.click(screen.getByRole('button', { name: 'Add 250 ml' }));
+
+    expect(await screen.findByText('1.45 of 2.0 l (72%)')).toBeTruthy();
+    expect(within(todayList()).getByText('Tea 250 ml')).toBeTruthy();
+    expect(creates(harness)).toHaveLength(1);
+  });
+
   it('adds a preset with one tap and one request, and offers undo', async () => {
     const harness = createHarness();
     const user = open(harness);

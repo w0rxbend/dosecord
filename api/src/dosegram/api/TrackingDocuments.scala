@@ -35,7 +35,8 @@ final case class HydrationEntryView(
     occurredAt: Instant,
     amountMl: Int,
     text: String,
-    imported: Boolean
+    imported: Boolean,
+    drink: String
 ) derives ReadWriter,
       Schema
 
@@ -43,8 +44,8 @@ final case class HydrationEntries(from: LocalDate, to: LocalDate, items: List[Hy
     derives ReadWriter,
       Schema
 
-/** A drink of now, in millilitres. */
-final case class HydrationEntryInput(amountMl: Int) derives ReadWriter, Schema
+/** A drink of now, in millilitres. `drink` is a type word; absent means water (PRODUCT_SPEC R-HYD-11). */
+final case class HydrationEntryInput(amountMl: Int, drink: Option[String] = None) derives ReadWriter, Schema
 
 /** The entry and its day after it. `goalReachedNow` is true only for the entry that first takes the day to the goal. */
 final case class HydrationLogged(entry: HydrationEntryView, day: HydrationDayView, goalReachedNow: Boolean)

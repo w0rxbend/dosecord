@@ -6685,6 +6685,9 @@
           "amountMl" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "drink" : {
+            "type" : "string"
           }
         }
       },
@@ -6698,7 +6701,8 @@
           "occurredAt",
           "amountMl",
           "text",
-          "imported"
+          "imported",
+          "drink"
         ],
         "properties" : {
           "id" : {
@@ -6725,6 +6729,9 @@
           },
           "imported" : {
             "type" : "boolean"
+          },
+          "drink" : {
+            "type" : "string"
           }
         }
       },

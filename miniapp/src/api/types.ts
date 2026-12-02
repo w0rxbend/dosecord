@@ -514,6 +514,9 @@ export interface WaterDay {
   readonly vesselLabel?: string;
 }
 
+/** A drink type. Every type counts in full toward the goal. Water is the default (R-HYD-11). */
+export type DrinkKind = 'water' | 'tea' | 'coffee' | 'juice' | 'milk' | 'soft_drink' | 'other';
+
 export interface WaterEntry {
   readonly id: string;
   readonly date: LocalDate;

@@ -52,6 +52,7 @@ import type {
   TimeZoneChoice,
   TimeZonePreview,
   WaterDay,
+  DrinkKind,
   WaterEntry,
   WaterLogged,
   WaterSettings,
@@ -136,7 +137,7 @@ export interface ApiClient {
   // hydration (MINI_APP 7.7): a write carries the key made when the person tapped (MA-HYD-1).
   waterSummary(): Promise<WaterSummary>;
   waterEntries(from: LocalDate, to: LocalDate): Promise<readonly WaterEntry[]>;
-  addWater(amountMl: number, idempotencyKey: string): Promise<WaterLogged>;
+  addWater(amountMl: number, idempotencyKey: string, drink?: DrinkKind): Promise<WaterLogged>;
   removeWater(id: string): Promise<WaterDay>;
   waterSettings(): Promise<WaterSettings>;
   saveWaterSettings(input: WaterSettingsInput, version: number): Promise<WaterSettings>;

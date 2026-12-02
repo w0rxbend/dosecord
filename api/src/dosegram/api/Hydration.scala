@@ -7,6 +7,7 @@ import dosegram.core.application.hydration.WaterLogged
 import dosegram.core.domain.EntryDay
 import dosegram.core.domain.EntrySource
 import dosegram.core.domain.copy.WaterCopy
+import dosegram.core.domain.hydration.DrinkType
 import dosegram.core.domain.hydration.HydrationBounds
 import dosegram.core.domain.hydration.HydrationEntry
 import dosegram.core.domain.hydration.WaterAmount
@@ -39,7 +40,8 @@ final class Hydration(uow: UnitOfWork, tracking: TrackingUseCases):
   def log(accountId: UUID, key: UUID, input: HydrationEntryInput): Either[ApiFailure, HydrationLogged] =
     for
       amount <- WaterAmount.ofMillilitres(input.amountMl).left.map(_ => ApiFailure.invalid("amountMl", "out_of_range"))
-      command = LogWater(accountId, amount, EntryDay.Today, EntrySource.MiniApp, s"api:$key")
+      drink <- Hydration.drinkOf(input.drink)
+      command = LogWater(accountId, amount, EntryDay.Today, EntrySource.MiniApp, s"api:$key", drink)
       logged <- uow.transactionAs(accountId)(tracking.hydration.log(_, command)).left.map(Refusals.of)
     yield HydrationLogged(entryView(logged.entry), dayView(logged.day), logged.goalReachedNow)
 
@@ -187,9 +189,15 @@ object Hydration:
       time = ApiCopy.clock(entry.occurredAt, entry.zone),
       occurredAt = entry.occurredAt,
       amountMl = entry.amount.millilitres,
-      text = ApiCopy.imported(ApiCopy.millilitres(entry.amount.millilitres), entry.source),
-      imported = entry.source == EntrySource.Import
+      text = ApiCopy.imported(WaterCopy.entryLine(entry.amount, entry.drink), entry.source),
+      imported = entry.source == EntrySource.Import,
+      drink = entry.drink.apiValue
     )
+
+  private def drinkOf(word: Option[String]): Either[ApiFailure, DrinkType] =
+    word match
+      case None       => Right(DrinkType.Water)
+      case Some(name) => DrinkType.fromApi(name).toRight(ApiFailure.invalid("drink", "unknown"))
 
   /** A day in the server's words. A day without an entry says so; it shows no zero total as a figure of its own. */
   def dayView(view: WaterDayView): HydrationDayView =

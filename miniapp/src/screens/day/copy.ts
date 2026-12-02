@@ -35,7 +35,8 @@ const en = {
   noMood: 'No check-in on this day.',
   noSleep: 'No night logged for this day.',
   noFood: 'No meal logged on this day.',
-  waterText: (text: string) => `Water, ${text}`,
+  // A quantity starts with a digit ("250 ml", "12 fl oz"). A named drink already starts with its name.
+  waterText: (text: string) => (/^\d/.test(text) ? `Water, ${text}` : text),
   moodText: (label: string) => `Mood, ${label}`,
 };
 
@@ -73,7 +74,7 @@ const uk: EditCopy = {
   noMood: 'Цього дня позначок настрою немає.',
   noSleep: 'Для цього дня ніч не записано.',
   noFood: 'Цього дня прийомів їжі не записано.',
-  waterText: (text: string) => `Вода, ${text}`,
+  waterText: (text: string) => (/^\d/.test(text) ? `Вода, ${text}` : text),
   moodText: (label: string) => `Настрій, ${label}`,
 };
 

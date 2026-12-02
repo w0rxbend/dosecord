@@ -16,6 +16,7 @@ import dosegram.core.domain.copy.ReminderCopy
 import dosegram.core.domain.copy.StatsCopy
 import dosegram.core.domain.copy.WaterCopy
 import dosegram.core.domain.hydration.AmountOutOfBounds
+import dosegram.core.domain.hydration.DrinkType
 import dosegram.core.domain.hydration.HydrationUnit
 import dosegram.core.domain.hydration.WaterAmount
 import dosegram.core.domain.insights.HydrationDay
@@ -41,23 +42,23 @@ private[capture] final class WaterChat(
       turn.show(turn.message("water.card", List(WaterCopy.card(dayOf(view))), cardRows(turn, view, undo = None)))
 
   /** A typed amount. A count of glasses is sized by the user's own first preset, not by the default one. */
-  def typed(turn: Turn, parsed: WaterAmount): Reply =
-    if parsed.entered.unit != HydrationUnit.Glass then add(turn, parsed)
+  def typed(turn: Turn, parsed: WaterAmount, drink: DrinkType): Reply =
+    if parsed.entered.unit != HydrationUnit.Glass then add(turn, parsed, drink)
     else
       answered(turn, hydration.presets(turn.tx, turn.accountId)): presets =>
         WaterAmount.of(parsed.entered, presets.head) match
-          case Right(sized)            => add(turn, sized)
+          case Right(sized)            => add(turn, sized, drink)
           case Left(AmountOutOfBounds) => turn.toast(WaterCopy.tooMuch)
 
   def addMillilitres(turn: Turn, millilitres: Int): Reply =
     WaterAmount.ofMillilitres(millilitres) match
-      case Right(amount)           => add(turn, amount)
+      case Right(amount)           => add(turn, amount, DrinkType.Water)
       case Left(AmountOutOfBounds) => turn.toast(WaterCopy.tooMuch)
 
-  def add(turn: Turn, amount: WaterAmount): Reply =
-    val command = LogWater(turn.accountId, amount, EntryDay.Today, EntrySource.Bot, turn.clientKey)
+  def add(turn: Turn, amount: WaterAmount, drink: DrinkType): Reply =
+    val command = LogWater(turn.accountId, amount, EntryDay.Today, EntrySource.Bot, turn.clientKey, drink)
     answered(turn, hydration.log(turn.tx, command)): logged =>
-      val text = WaterCopy.added(amount.millilitres, dayOf(logged.day), logged.goalReachedNow)
+      val text = WaterCopy.added(amount, drink, dayOf(logged.day), logged.goalReachedNow)
       turn.show(turn.message("water.added", List(text), cardRows(turn, logged.day, undo = Some(logged.entry.id))))
 
   def undo(turn: Turn, entryId: UUID): Reply =

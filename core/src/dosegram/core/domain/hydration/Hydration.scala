@@ -40,6 +40,24 @@ object HydrationUnit:
   def fromDbValue(value: String): HydrationUnit =
     values.find(_.dbValue == value).getOrElse(throw new IllegalArgumentException(s"unknown hydration unit '$value'"))
 
+/** A drink the user logged (PRODUCT_SPEC R-HYD-11). Every type counts as the millilitres logged. `code` matches
+  * `hydration_entries.beverage_code` (0 = water). The product ships no factor and rates no type.
+  */
+enum DrinkType(val code: Int, val apiValue: String):
+  case Water extends DrinkType(0, "water")
+  case Tea extends DrinkType(1, "tea")
+  case Coffee extends DrinkType(2, "coffee")
+  case Juice extends DrinkType(3, "juice")
+  case Milk extends DrinkType(4, "milk")
+  case SoftDrink extends DrinkType(5, "soft_drink")
+  case Other extends DrinkType(6, "other")
+
+object DrinkType:
+  def fromCode(code: Int): DrinkType =
+    values.find(_.code == code).getOrElse(throw new IllegalArgumentException(s"unknown drink type code $code"))
+
+  def fromApi(word: String): Option[DrinkType] = values.find(_.apiValue == word)
+
 /** The value and unit exactly as the user gave them, so an entry is always shown the way it was made (R-HYD-1). */
 final case class EnteredAmount(value: BigDecimal, unit: HydrationUnit)
 
@@ -83,7 +101,8 @@ final case class HydrationEntry(
     clientKey: Option[String],
     createdAt: Instant,
     voidedAt: Option[Instant],
-    supersedesId: Option[UUID] = None
+    supersedesId: Option[UUID] = None,
+    drink: DrinkType = DrinkType.Water
 ):
   def isLive: Boolean = voidedAt.isEmpty
 

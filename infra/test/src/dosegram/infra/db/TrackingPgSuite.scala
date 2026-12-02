@@ -8,6 +8,7 @@ import dosegram.core.application.insights.RollupService
 import dosegram.core.application.mood.CheckIn
 import dosegram.core.domain.EntryDay
 import dosegram.core.domain.EntrySource
+import dosegram.core.domain.hydration.DrinkType
 import dosegram.core.domain.hydration.EnteredAmount
 import dosegram.core.domain.hydration.HydrationUnit
 import dosegram.core.domain.hydration.WaterAmount
@@ -87,9 +88,16 @@ class TrackingPgSuite extends PgSuite, munit.ScalaCheckSuite:
     val amount = WaterAmount.of(entered, glassMl = 250).toOption.get
     val logged = rig.water.log(LogWater(rig.account, amount, EntryDay.Today, EntrySource.MiniApp, "k1")).toOption.get
     val read = rig.uow.transaction(_.tracking.hydration.get(rig.account, logged.entry.id)).get
-    assertEquals((read.amount.millilitres, read.amount.entered), (355, entered))
+    assertEquals((read.amount.millilitres, read.amount.entered, read.drink), (355, entered, DrinkType.Water))
     assertEquals((read.localDate, read.zone.getId, read.source), (today, "Europe/Kyiv", EntrySource.MiniApp))
     assertEquals(read.id.version(), 7)
+    val tea = WaterAmount.ofMillilitres(200).fold(refusal => fail(s"refused: $refusal"), identity)
+    val mixed = rig.water
+      .log(LogWater(rig.account, tea, EntryDay.Today, EntrySource.MiniApp, "k2", DrinkType.Tea))
+      .fold(refusal => fail(s"refused: $refusal"), identity)
+    val teaRead = rig.uow.transaction(_.tracking.hydration.get(rig.account, mixed.entry.id)).fold(fail("missing"))(identity)
+    assertEquals(teaRead.drink, DrinkType.Tea)
+    assertEquals(mixed.day.recorded.map(_.totalMl), Some(555))
 
   test("eight concurrent deliveries of one tap record exactly one entry (AC-HYD-2)"):
     val rig = Rig()

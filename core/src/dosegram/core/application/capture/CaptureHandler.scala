@@ -21,6 +21,7 @@ import dosegram.core.domain.copy.SleepCopy
 import dosegram.core.domain.copy.StatsCardCopy
 import dosegram.core.domain.copy.WaterCopy
 import dosegram.core.domain.hydration.AmountOutOfBounds
+import dosegram.core.domain.hydration.DrinkType
 import dosegram.core.domain.hydration.HydrationBounds
 import dosegram.core.domain.hydration.WaterAmount
 import dosegram.core.domain.hydration.WaterText
@@ -135,8 +136,8 @@ final class CaptureHandler(codec: CallbackCodec, clock: Clock, parts: CapturePar
     if argument.isEmpty then consent.guarded(turn, ConsentPurpose.Hydration, Pending.WaterCard)(water.card(turn))
     else
       DefaultGlass.inWaterPrompt(argument) match
-        case WaterText.Amount(amount) => recordWater(turn, amount.millilitres)(water.typed(turn, amount))
-        case WaterText.OutOfBounds    => turn.toast(WaterCopy.tooMuch)
+        case WaterText.Amount(amount, drink) => recordWater(turn, amount.millilitres)(water.typed(turn, amount, drink))
+        case WaterText.OutOfBounds           => turn.toast(WaterCopy.tooMuch)
         case WaterText.MissingUnit | WaterText.NotWater => turn.toast(WaterCopy.usage)
 
   private def sleepCommand(turn: Turn, argument: String): Reply =
@@ -190,8 +191,9 @@ final class CaptureHandler(codec: CallbackCodec, clock: Clock, parts: CapturePar
     */
   private def onText(turn: Turn, text: String): Option[Reply] =
     DefaultGlass.free(text) match
-      case WaterText.Amount(amount) => Some(recordWater(turn, amount.millilitres)(water.typed(turn, amount)))
-      case WaterText.OutOfBounds    => Some(turn.toast(WaterCopy.tooMuch))
+      case WaterText.Amount(amount, drink) =>
+        Some(recordWater(turn, amount.millilitres)(water.typed(turn, amount, drink)))
+      case WaterText.OutOfBounds                      => Some(turn.toast(WaterCopy.tooMuch))
       case WaterText.MissingUnit | WaterText.NotWater =>
         text.trim match
           case MoodLine(step) => step.toIntOption.flatMap(Valence.of).map(recordMood(turn, _))
@@ -298,7 +300,7 @@ final class CaptureHandler(codec: CallbackCodec, clock: Clock, parts: CapturePar
   /** A quick-add button. The amount is checked again here: the bounds may have changed since the button was made. */
   private def waterButton(turn: Turn, value: Long): Reply =
     WaterAmount.ofMillilitres(value.min(Int.MaxValue.toLong).toInt) match
-      case Right(amount)           => recordWater(turn, amount.millilitres)(water.add(turn, amount))
+      case Right(amount)           => recordWater(turn, amount.millilitres)(water.add(turn, amount, DrinkType.Water))
       case Left(AmountOutOfBounds) => turn.toast(WaterCopy.tooMuch)
 
   /** "Not now" forgets a typed meal or night held for the consent; every other tap goes on as the card says. */

@@ -2,6 +2,7 @@ package dosegram.infra.db
 
 import dosegram.core.domain.EntrySource
 import dosegram.core.domain.VoidReason
+import dosegram.core.domain.hydration.DrinkType
 import dosegram.core.domain.hydration.EnteredAmount
 import dosegram.core.domain.hydration.GoalChange
 import dosegram.core.domain.hydration.HydrationEntry
@@ -42,7 +43,8 @@ final class PgHydrationRepository(conn: Connection) extends HydrationRepository:
       clientKey = rs.optString("client_key"),
       createdAt = rs.instant("created_at"),
       voidedAt = rs.optInstant("voided_at"),
-      supersedesId = rs.optUuid("supersedes_id")
+      supersedesId = rs.optUuid("supersedes_id"),
+      drink = DrinkType.fromCode(rs.getInt("beverage_code"))
     )
 
   private given RowMapper[GoalChange] = rs => GoalChange(rs.localDate("effective_from"), rs.optInt("target_ml"))
@@ -50,20 +52,21 @@ final class PgHydrationRepository(conn: Connection) extends HydrationRepository:
   override def insert(entry: HydrationEntry): Boolean =
     sql"""INSERT INTO hydration_entries
             (id, account_id, occurred_at, local_date, tz, source, client_key, supersedes_id, amount_ml,
-             entered_value, entered_unit, created_at)
+             entered_value, entered_unit, beverage_code, created_at)
           VALUES (${entry.id}, ${entry.accountId}, ${entry.occurredAt}, ${entry.localDate}, ${entry.zone.getId},
                   ${entry.source.dbValue}, ${entry.clientKey}, ${entry.supersedesId}, ${entry.amount.millilitres},
-                  ${entry.amount.entered.value}, ${entry.amount.entered.unit.dbValue}, ${entry.createdAt})
+                  ${entry.amount.entered.value}, ${entry.amount.entered.unit.dbValue}, ${entry.drink.code},
+                  ${entry.createdAt})
           ON CONFLICT (account_id, client_key) DO NOTHING""".execute() == 1
 
   override def get(accountId: UUID, id: UUID): Option[HydrationEntry] =
     sql"""SELECT id, account_id, occurred_at, local_date, tz, source, client_key, amount_ml, entered_value,
-                 entered_unit, created_at, voided_at, supersedes_id
+                 entered_unit, beverage_code, created_at, voided_at, supersedes_id
           FROM hydration_entries WHERE id = $id AND account_id = $accountId""".queryOne[HydrationEntry]()
 
   override def findByClientKey(accountId: UUID, clientKey: String): Option[HydrationEntry] =
     sql"""SELECT id, account_id, occurred_at, local_date, tz, source, client_key, amount_ml, entered_value,
-                 entered_unit, created_at, voided_at, supersedes_id
+                 entered_unit, beverage_code, created_at, voided_at, supersedes_id
           FROM hydration_entries WHERE account_id = $accountId AND client_key = $clientKey"""
       .queryOne[HydrationEntry]()
 
@@ -81,7 +84,7 @@ final class PgHydrationRepository(conn: Connection) extends HydrationRepository:
 
   override def listLive(accountId: UUID, range: DateRange): List[HydrationEntry] =
     sql"""SELECT id, account_id, occurred_at, local_date, tz, source, client_key, amount_ml, entered_value,
-                 entered_unit, created_at, voided_at, supersedes_id
+                 entered_unit, beverage_code, created_at, voided_at, supersedes_id
           FROM hydration_entries
           WHERE account_id = $accountId AND local_date >= ${range.start} AND local_date <= ${range.end}
             AND voided_at IS NULL
