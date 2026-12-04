@@ -258,7 +258,7 @@ class ProductionPathSuite extends PgSuite:
 
   // ---------- The owner's set-up, through the chat only ----------
 
-  /** `/start`, the age and the region, the medication consent in two stages, names shown, and the timezone: the
+  /** `/start`, the age and the region, the medication consent in one tap, names shown, and the timezone: the
     * account exists only after this.
     */
   protected def onboard(chat: Chat): Unit =
@@ -267,8 +267,7 @@ class ProductionPathSuite extends PgSuite:
     chat.tapLabel(IdentityCopy.Adult, IdentityCopy.regionQuestion)
     chat.tapLabel(IdentityCopy.regionLabel(Region.Ua), ConsentCopy.notice.head)
     chat.tapLabel(ConsentCopy.onboardingLabel(medication), ConsentCopy.statement(medication))
-    chat.tapLabel(ConsentCopy.Agree, ConsentCopy.confirmation(medication))
-    chat.tapLabel(ConsentCopy.Confirm, IdentityCopy.discreetQuestion)
+    chat.tapLabel(ConsentCopy.Agree, IdentityCopy.discreetQuestion)
     chat.tapLabel(IdentityCopy.ShowNames, IdentityCopy.timezonePrompt)
     chat.tap(_.endsWith("— UTC"), "UTC")
     chat.tapLabel(Labels.Yes, ConsentCopy.receipt(medication, "21 Sep 2026"))
@@ -286,11 +285,10 @@ class ProductionPathSuite extends PgSuite:
     chat.tapLabel(Labels.Create, "")
     eventually("the schedule exists")(strings("SELECT status FROM medication_schedules") == List("active"))
 
-  /** A typed amount, the water consent in two stages, the goal, then the hourly plan from the offer. */
+  /** A typed amount, the water consent in one tap, the goal, then the hourly plan from the offer. */
   private def turnOnHourlyWater(chat: Chat): Unit =
     chat.say("250 ml", ConsentCopy.statement(ConsentPurpose.Hydration))
-    chat.tapLabel(ConsentCopy.Agree, ConsentCopy.confirmation(ConsentPurpose.Hydration))
-    chat.tapLabel(ConsentCopy.Confirm, WaterCopy.goalAsk)
+    chat.tapLabel(ConsentCopy.Agree, WaterCopy.goalAsk)
     chat.tapLabel(WaterCopy.goalChoice(2000), PromptCopy.offerWater)
     val hourly = PromptCopy.presetName("water.hourly")
     chat.tapLabel(hourly, PromptCopy.TurnOn)
@@ -621,8 +619,7 @@ class ProductionPathSuite extends PgSuite:
       chat.tapLabel(Labels.Create, "")
       eventually("both schedules exist")(strings("SELECT status FROM medication_schedules").size == 2)
       chat.say(s"lunch: $mealWords", ConsentCopy.statement(ConsentPurpose.Nutrition))
-      chat.tapLabel(ConsentCopy.Agree, ConsentCopy.confirmation(ConsentPurpose.Nutrition))
-      chat.tapLabel(ConsentCopy.Confirm, "")
+      chat.tapLabel(ConsentCopy.Agree, "")
       eventually("the meal is recorded")(strings("SELECT id::text FROM meals").size == 1)
       // A second wizard is left open with a typed name: its draft stays in the session.
       chat.say("/meds", "Add medication")
@@ -706,8 +703,7 @@ class ProductionPathSuite extends PgSuite:
           clock.advance(Duration.ofSeconds(1))
           chat.messages.exists(call => chat.body(call).contains(ExportCopy.summaryReady))
         chat.tapLabel(ExportCopy.SendHere, ExportCopy.IUnderstand)
-        chat.tapLabel(ExportCopy.IUnderstand, ExportCopy.SendFile)
-        chat.tapLabel(ExportCopy.SendFile, ExportCopy.sending)
+        chat.tapLabel(ExportCopy.IUnderstand, ExportCopy.sending)
         eventually("the file is sent as a document"):
           clock.advance(Duration.ofSeconds(1))
           chat.wire.calls("sendDocument").nonEmpty

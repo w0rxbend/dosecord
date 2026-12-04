@@ -104,7 +104,6 @@ object LiveLikeSeed:
     chat.tap(IdentityCopy.regionLabel(Region.Ua))
     chat.tap(ConsentCopy.onboardingLabel(ConsentPurpose.Medication))
     chat.tap(ConsentCopy.Agree)
-    chat.tap(ConsentCopy.Confirm)
     chat.tap(IdentityCopy.ShowNames)
     chat.tapWhere("UTC")(_.endsWith("— UTC"))
     chat.tap(Labels.Yes)
@@ -118,14 +117,12 @@ object LiveLikeSeed:
     chat.tap(Labels.Create)
     chat.say("250 ml")
     chat.tap(ConsentCopy.Agree)
-    chat.tap(ConsentCopy.Confirm)
     chat.tap(WaterCopy.goalChoice(2000))
     chat.tap(PromptCopy.presetName(PromptPresets.WaterHourly.id))
     chat.tap(PromptCopy.TurnOn)
     List("mood 4", "slept 23:30 7:10", "lunch: canary-seed-soup").foreach: first =>
       chat.say(first)
       chat.tap(ConsentCopy.Agree)
-      chat.tap(ConsentCopy.Confirm)
     chat.say(s"/reminders summary ${hhmm(wallNow.plus(Duration.ofMinutes(15)))}")
     List(PromptKind.WeeklyReport -> PromptPresets.WeeklyReport, PromptKind.MonthlyReport -> PromptPresets.MonthlyReport)
       .foreach: (kind, preset) =>

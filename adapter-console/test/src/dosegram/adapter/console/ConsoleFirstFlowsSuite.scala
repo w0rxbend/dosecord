@@ -93,7 +93,6 @@ private object ConsoleFlowRig:
     "2", // Ukraine
     "1", // Medication
     "1", // I agree
-    "1", // Confirm
     "2", // Hide names
     "22", // Other — type your timezone
     "Mars/Olympus_Mons", // invalid zone: the picker is re-shown, no row written

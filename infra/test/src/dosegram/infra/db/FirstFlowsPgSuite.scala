@@ -180,9 +180,7 @@ class FirstFlowsPgSuite extends PgSuite:
       val notice = rig.line("2") // Ukraine
       assert(notice.exists(_.contains("health data")), s"the notice follows the region: $notice")
       rig.line("1") // Medication
-      rig.line("1") // I agree
-      assertEquals(countSql("SELECT count(*) FROM users"), 0L, "no account before the confirming tap")
-      val discreet = rig.line("1") // Confirm
+      val discreet = rig.line("1") // I agree
       assert(discreet.exists(_.contains(IdentityCopy.discreetQuestion)), s"the discreet choice: $discreet")
       assertEquals(countSql("SELECT count(*) FROM users"), 0L, "no account before the time zone")
       assertEquals(countSql("SELECT count(*) FROM consent_events"), 0L, "no ledger row before the account")
@@ -207,8 +205,8 @@ class FirstFlowsPgSuite extends PgSuite:
       assert(welcome.exists(_.contains(IdentityCopy.accountCreated)), s"welcome: $welcome")
       assert(welcome.exists(w => w.contains("Consent recorded on") && w.contains("medication records")), s"receipt: $welcome")
 
-      // PRODUCT_SPEC R-IDC-8, BOT_UX step C2: the account comes with its consent, and the ledger row has the purpose
-      // the user chose, both taps and the locale of the statement.
+      // PRODUCT_SPEC R-IDC-8: the account comes with its consent. The ledger row has the purpose the user chose,
+      // both instants of the one enrollment tap, and the locale of the statement.
       withConnection { conn =>
         given Connection = conn
         val ledger = sql"""SELECT concat_ws('|', purpose, action, locale, region, (agreed_at <= occurred_at)::text,
@@ -314,7 +312,7 @@ class FirstFlowsPgSuite extends PgSuite:
     ox.supervised:
       val rig = Rig()
       rig.line("/start")
-      (1 to 6).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Confirm, Show names
+      (1 to 5).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Show names
       rig.line("13")
       rig.line("1")
       assertEquals(countSql("SELECT count(*) FROM users"), 1L)
@@ -365,7 +363,7 @@ class FirstFlowsPgSuite extends PgSuite:
     ox.supervised:
       val rig = Rig()
       rig.line("/start")
-      (1 to 6).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Confirm, Show names
+      (1 to 5).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Show names
       rig.line("13")
       rig.line("1")
       val help = rig.line("/help")

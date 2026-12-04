@@ -15,7 +15,7 @@ import java.nio.file.Files
 import java.util.random.RandomGenerator
 
 /** ROADMAP G10.5 and BOT_UX section 11.1 rule 7 on Testcontainers Postgres 18, from the production code path: `/import`
-  * asks the two-stage `import` consent, then offers the app and the templates; a template arrives as a document with a
+  * asks the `import` consent, then offers the app and the templates; a template arrives as a document with a
   * header row only; a file sent to the chat is not opened, and the answer says why, the 20 MB limit included. The
   * consent given in the chat is the one the import service checks.
   */
@@ -31,8 +31,7 @@ class ImportChatPgSuite extends PgSuite:
       val asked = rig.line("/import")
       assert(asked.exists(_.contains("I agree that Dosegram reads the files I choose to import")), asked.toString)
       assert(!rig.uow.transaction(_.consents.isGranted(account, ConsentPurpose.Import)))
-      rig.tap("I agree that", "I agree")
-      val card = rig.tap("Please confirm", "Confirm")
+      val card = rig.tap("I agree that", "I agree")
       assert(card.exists(_.contains("Bring records in from a file")), card.toString)
       assert(rig.uow.transaction(_.consents.isGranted(account, ConsentPurpose.Import)))
       val (_, shown) = rig.adapter.sent.reverse.find((_, m) => m.chunks.exists(_.contains("Bring records in"))).get

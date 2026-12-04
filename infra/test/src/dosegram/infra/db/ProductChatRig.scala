@@ -111,16 +111,14 @@ final class ProductChatRig(dataSource: DataSource, val clock: MutableClock, purg
     tap("Where do you live", "Ukraine")
     tap("Before you choose", "Water")
     tap("I agree that", "I agree")
-    tap("Please confirm", "Confirm")
     tap("Should reminders", "Show names")
     tap("Pick your timezone", "Europe/Kyiv")
     tap("Correct?", "Yes")
     accountId.getOrElse(throw IllegalStateException("onboarding created no account"))
 
-  /** Answers the two-stage consent card that a first use opened. */
+  /** Answers the enrollment card that a first use opened. */
   def consent(): Unit =
     tap("I agree that", "I agree")
-    tap("Please confirm", "Confirm")
     ()
 
   def accountId: Option[UUID] =

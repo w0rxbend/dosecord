@@ -165,7 +165,6 @@ private final class MedicationWizardRig(
     line("2")  // Ukraine
     line("1")  // Medication
     line("1")  // I agree
-    line("1")  // Confirm
     line("1")  // Show names
     line("13") // UTC+03:00 — Europe/Kyiv
     line("1")  // Yes
@@ -189,7 +188,6 @@ private final class MedicationWizardRig(
     tapLabel("Where do you live", "Ukraine")
     tapLabel("Before you choose", "Medication")
     tapLabel("I agree that", ConsentCopy.Agree)
-    tapLabel("Please confirm", ConsentCopy.Confirm)
     tapLabel("Should reminders", IdentityCopy.ShowNames)
     tapLabel("Pick your timezone", "UTC+03:00 — Europe/Kyiv")
     tapLabel("It is", Labels.Yes)
@@ -421,7 +419,6 @@ private object MedicationWizardRig:
     _.lineT("2"),  // Ukraine
     _.lineT("1"),  // Medication
     _.lineT("1"),  // I agree
-    _.lineT("1"),  // Confirm
     _.lineT("1"),  // Show names
     _.lineT("13"), // UTC+03:00 — Europe/Kyiv
     _.lineT("1"),  // Yes
@@ -442,7 +439,6 @@ private object MedicationWizardRig:
     _.tapT("Where do you live", "Ukraine"),
     _.tapT("Before you choose", "Medication"),
     _.tapT("I agree that", ConsentCopy.Agree),
-    _.tapT("Please confirm", ConsentCopy.Confirm),
     _.tapT("Should reminders", IdentityCopy.ShowNames),
     _.tapT("Pick your timezone", "UTC+03:00 — Europe/Kyiv"),
     _.tapT("It is", Labels.Yes),

@@ -194,8 +194,9 @@ object AccountCreateFlow:
       .flatMap(ConsentPurpose.ofId)
       .getOrElse(throw IllegalStateException("the set-up session reached a consent step without a chosen domain"))
 
-  /** Notice, stage 1 and stage 2 (BOT_UX section 5.5). Nothing is recorded here: each tap time goes into the session,
-    * and the ledger row is written when the account is.
+  /** Notice and one enrollment (BOT_UX section 5.5). Nothing is recorded here: the tap time goes into the session, and
+    * the ledger row is written when the account is. `consent_confirm` stays so a set-up already on that card can
+    * finish.
     */
   private def consentSteps(clock: Clock): Map[String, Step] = Map(
     "notice" -> Step(
@@ -214,7 +215,8 @@ object AccountCreateFlow:
       render = data => List(paragraph(ConsentCopy.statement(purposeOf(data)))),
       accept = {
         case (StepInput.Chosen("agree"), _) =>
-          Right(StepTransition.Next("consent_confirm", Map(AgreedAtKey -> clock.now().toString)))
+          val at = clock.now().toString
+          Right(StepTransition.Next("discreet", Map(AgreedAtKey -> at, ConfirmedAtKey -> at)))
         case _ => Left(ConsentCopy.agreeHint)
       }
     ),

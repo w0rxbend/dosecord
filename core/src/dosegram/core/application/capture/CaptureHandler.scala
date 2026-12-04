@@ -45,7 +45,7 @@ import java.time.ZoneId
 
 /** The capture surface of the chat (BOT_UX sections 5.5, 11, 12.5 and 20.1): `/water`, `/mood`, `/stats`, `/privacy`,
   * their buttons, and the quick-capture text of the water and mood grammars. Every domain is behind its consent: the
-  * first use shows the two-stage consent and then runs the input that opened it. Anything else goes to `inner`.
+  * first use shows the one-tap consent and then runs the input that opened it. Anything else goes to `inner`.
   *
   * The tracking use cases run on the mediator's transaction (ROADMAP G2.1): an entry commits with its inbound event or
   * not at all, and a capture event holds one connection. The client key of an entry is still the inbound event, so a

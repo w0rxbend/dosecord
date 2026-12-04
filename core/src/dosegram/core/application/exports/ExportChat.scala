@@ -86,10 +86,9 @@ final class ExportChat(clock: Clock, requests: ExportRequests, messages: ExportM
       case Some(ExportActions.Cancel)  => onJob(turn, ref.subject)(cancel(turn, _))
       case Some(ExportActions.SendAsk) =>
         onReadyJob(turn, ref.subject)(job => turn.show(messages.warning(job.id, turn.key)))
-      case Some(ExportActions.SendAgree) =>
-        onReadyJob(turn, ref.subject)(job => turn.show(messages.sendConfirmation(job.id, clock.now(), turn.key)))
-      case Some(ExportActions.Send) => onReadyJob(turn, ref.subject)(send(turn, _, ref.value))
-      case _                        => stale
+      case Some(ExportActions.SendAgree) => onReadyJob(turn, ref.subject)(send(turn, _, 0L))
+      case Some(ExportActions.Send)      => onReadyJob(turn, ref.subject)(send(turn, _, ref.value))
+      case _                             => stale
 
   /** `export.start` and `export.summary_make`: the full archive, or the record summary of the last 30, 90 or 365 days
     * or of a month the picker offers, with the medication names when the user chose them.
@@ -134,15 +133,13 @@ final class ExportChat(clock: Clock, requests: ExportRequests, messages: ExportM
       turn.show(messages.text("export.cancelled", turn.key, ExportCopy.cancelled))
     else stale
 
-  /** The second tap of the warning: the per-export consent with both taps, then the file as a new message. */
+  /** "I understand" records `export_to_chat` and sends the file. An older "Send the file" button still sends. */
   private def send(turn: Turn, job: ExportJob, agreedMinute: Long): Reply =
     val now = clock.now()
-    val firstTap = Instant.ofEpochSecond(agreedMinute * 60)
-    val agreedAt = if firstTap.isAfter(now) then now else firstTap
     turn.tx.exports.file(turn.accountId, job.id, now) match
       case Some(file) =>
         val notice = ConsentNotice(ExportCopy.WarningVersion, ExportCopy.chatWarning, ConsentCopy.Locale)
-        turn.tx.exports.recordChatConsent(turn.accountId, job.id, notice, ConsentTaps(agreedAt, now))
+        turn.tx.exports.recordChatConsent(turn.accountId, job.id, notice, consentTaps(agreedMinute, now))
         turn.tx.exports.markDownloaded(turn.accountId, job.id, now)
         turn.tx.auditLog.record(
           AuditEvent.byUser(
@@ -157,6 +154,14 @@ final class ExportChat(clock: Clock, requests: ExportRequests, messages: ExportM
         val sending = turn.show(messages.text("export.sending", turn.key, ExportCopy.sending))
         sending.copy(followUps = sending.followUps :+ messages.document(job, file, turn.zone, now, turn.key))
       case None => turn.show(messages.text("export.gone", turn.key, ExportCopy.gone))
+
+  /** Minute 0 is the one-tap card. An older card carries the minute of "I understand". */
+  private def consentTaps(agreedMinute: Long, now: Instant): ConsentTaps =
+    if agreedMinute == 0 then ConsentTaps(now, now)
+    else
+      val firstTap = Instant.ofEpochSecond(agreedMinute * 60)
+      val agreedAt = if firstTap.isAfter(now) then now else firstTap
+      ConsentTaps(agreedAt, now)
 
   private def onJob(turn: Turn, id: UUID)(run: ExportJob => Reply): Reply =
     turn.tx.exports.find(turn.accountId, id).map(run).getOrElse(stale)

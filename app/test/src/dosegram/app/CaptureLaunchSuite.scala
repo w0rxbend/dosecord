@@ -283,18 +283,14 @@ class CaptureLaunchSuite extends PgSuite:
   private def uploadOf(call: FakeTelegramTransport.RecordedCall): Option[String] =
     call.request.file.map(file => String(file.bytes, UTF_8))
 
-  test("a typed amount goes through the two-stage consent and the goal, is recorded once, and its image is a photo"):
+  test("a typed amount goes through the one-tap consent and the goal, is recorded once, and its image is a photo"):
     seedOwner()
     launched: bot =>
       val List(stageOne) = bot.say("250 ml", expected = 1): @unchecked
       assertEquals(bot.body(stageOne), ConsentCopy.statement(ConsentPurpose.Hydration))
       assertEquals(strings("SELECT 1 FROM hydration_entries"), Nil, "nothing is recorded before the consent")
 
-      val List(stageTwo) = bot.tap(stageOne, ConsentCopy.Agree, expected = 1): @unchecked
-      assertEquals(stageTwo.method, "editMessageText")
-      assertEquals(strings("SELECT 1 FROM consent_events"), Nil, "the first tap records no consent")
-
-      val List(receipt, goalAsk) = bot.tap(stageTwo, ConsentCopy.Confirm, expected = 2): @unchecked
+      val List(receipt, goalAsk) = bot.tap(stageOne, ConsentCopy.Agree, expected = 2): @unchecked
       assertEquals(bot.body(receipt), ConsentCopy.receipt(ConsentPurpose.Hydration, "21 Sep 2026"))
       // The typed amount waits for the goal, and the card says so (walk-through of 2026-11-27).
       assertEquals(bot.body(goalAsk), s"${WaterCopy.goalAsk}\n\n${WaterCopy.goalPending(250)}")
@@ -312,8 +308,7 @@ class CaptureLaunchSuite extends PgSuite:
       val List(imagesAsk) = bot.tap(echo, WaterCopy.ShowAsImage, expected = 1): @unchecked
       assertEquals(imagesAsk.method, "sendMessage", "the water card stays; the consent is a message of its own")
       assertEquals(bot.photos, Nil, "no personal image before the images consent")
-      val List(imagesConfirm) = bot.tap(imagesAsk, ConsentCopy.Agree, expected = 1): @unchecked
-      val List(_, photo) = bot.tap(imagesConfirm, ConsentCopy.Confirm, expected = 2): @unchecked
+      val List(_, photo) = bot.tap(imagesAsk, ConsentCopy.Agree, expected = 2): @unchecked
       assertEquals(photo.method, "sendPhoto")
       assertEquals(bot.body(photo), "Water today: 0.25 of 2.0 l (12%)", "the caption is the text equivalent")
       assertEquals(uploadOf(photo), Some("png:1"), "the bytes of the card are the upload")
@@ -481,8 +476,7 @@ class CaptureLaunchSuite extends PgSuite:
       val List(ask) = bot.say("/mood stickers", expected = 1): @unchecked
       assertEquals(bot.body(ask), ConsentCopy.statement(ConsentPurpose.ImagesInChat))
       assertEquals(stickerCalls(bot), Nil, "nothing is made before the consent")
-      val List(confirm) = bot.tap(ask, ConsentCopy.Agree, expected = 1): @unchecked
-      val List(_, answer) = bot.tap(confirm, ConsentCopy.Confirm, expected = 2): @unchecked
+      val List(_, answer) = bot.tap(ask, ConsentCopy.Agree, expected = 2): @unchecked
       val name = stickerSetOf(accountId)
       val link = s"https://t.me/addstickers/$name"
       assertEquals(answer.method, "sendMessage")

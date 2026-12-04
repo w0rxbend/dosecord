@@ -37,9 +37,9 @@ class MedicationWizardRigSuite extends munit.FunSuite:
         assert(sendEntered, "the send must reach the controlled delivery boundary")
         assertEquals(prematureSnapshot, None, "the snapshot must wait for the event's delivery plan")
         assert(transcript.exists(_.contains("Let's add a medication")), "the snapshot must include the final send")
-        // /start, the age, the region, the domain, I agree, Confirm, the names, the zone, Yes, /menu, Medications and
+        // /start, the age, the region, the domain, I agree, the names, the zone, Yes, /menu, Medications and
         // Add medication: one row per event, none added by the fixture.
-        assertEquals(rig.uow.inboundEvents.all.size, 12, "completion must not add fixture-only inbound rows")
+        assertEquals(rig.uow.inboundEvents.all.size, 11, "completion must not add fixture-only inbound rows")
       finally
         release.countDown()
         worker.shutdownNow()

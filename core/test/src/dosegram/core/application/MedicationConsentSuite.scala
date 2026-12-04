@@ -46,7 +46,6 @@ class MedicationConsentSuite extends munit.FunSuite:
     rig.tapLabel("Where do you live", "Ukraine")
     rig.tapLabel("Before you choose", domain)
     rig.tapLabel("I agree that", ConsentCopy.Agree)
-    rig.tapLabel("Please confirm", ConsentCopy.Confirm)
     rig.tapLabel("Should reminders", names)
     rig.tapLabel("Pick your timezone", "UTC+03:00 — Europe/Kyiv")
 
@@ -75,10 +74,8 @@ class MedicationConsentSuite extends munit.FunSuite:
       assertEquals(rig.lastChoiceMap("Before you choose").map(_.label).take(3), List("Medication", "Water", "Mood"))
       assertEquals(rig.tapLabel("Before you choose", "Medication").take(1), List(statement))
       rig.clock.at = rig.clock.at.plusSeconds(40)
-      val stageTwo = rig.tapLabel("I agree that", ConsentCopy.Agree)
-      assertEquals(stageTwo.take(1), List(ConsentCopy.confirmation(ConsentPurpose.Medication)))
-      rig.clock.at = rig.clock.at.plusSeconds(5)
-      assertEquals(rig.tapLabel("Please confirm", ConsentCopy.Confirm).take(1), List(IdentityCopy.discreetQuestion))
+      val discreet = rig.tapLabel("I agree that", ConsentCopy.Agree)
+      assertEquals(discreet.take(1), List(IdentityCopy.discreetQuestion))
       assertEquals(rig.lastChoiceMap("Should reminders").map(_.label).take(2), List("Show names", "Hide names"))
       rig.tapLabel("Should reminders", IdentityCopy.HideNames)
       rig.tapLabel("Pick your timezone", "UTC+03:00 — Europe/Kyiv")
@@ -91,7 +88,7 @@ class MedicationConsentSuite extends munit.FunSuite:
       val (purpose, recorded, taps) = rig.uow.consents.grants.toList.head
       assertEquals(purpose, ConsentPurpose.Medication)
       assertEquals((recorded.locale, recorded.policyVersion, recorded.statement), ("en", ConsentCopy.NoticeVersion, statement))
-      assertEquals(Duration.between(taps.agreedAt, taps.confirmedAt), Duration.ofSeconds(5), "both tap times are kept")
+      assertEquals(Duration.between(taps.agreedAt, taps.confirmedAt), Duration.ZERO, "both ledger times are the enrollment tap")
       // ROADMAP G2.8: the attestation is a ledger event of its own, before the grant, at the time of its tap; the
       // region and the discreet choice are the account's settings.
       assertEquals(rig.uow.consents.events.toList, List("attestation:attested", "medication:granted"))
@@ -109,8 +106,7 @@ class MedicationConsentSuite extends munit.FunSuite:
       assertEquals(rig.uow.accounts.settingsOf(rig.uow.accounts.all.head.accountId).map(_.isDiscreet), Some(false))
 
       assertEquals(rig.command("meds"), List(statement), "the command answers with the consent prompt")
-      rig.tapLabel("I agree that", ConsentCopy.Agree)
-      val opened = rig.tapLabel("Please confirm", ConsentCopy.Confirm)
+      val opened = rig.tapLabel("I agree that", ConsentCopy.Agree)
       assert(opened.exists(_.startsWith("Consent recorded on")), s"the receipt: $opened")
       assert(rig.lastChoiceMap("Medications").exists(_.label == "Add medication"), "the screen that was asked for opens")
       assertEquals(rig.uow.consents.events.toList, List("attestation:attested", "hydration:granted", "medication:granted"))
@@ -122,7 +118,6 @@ class MedicationConsentSuite extends munit.FunSuite:
       rig.tapLabel("Where do you live", "Ukraine")
       rig.tapLabel("Before you choose", "Medication")
       rig.tapLabel("I agree that", ConsentCopy.Agree)
-      rig.tapLabel("Please confirm", ConsentCopy.Confirm)
       rig.line("/cancel")
       storesNothing(rig)
 
@@ -161,8 +156,7 @@ class MedicationConsentSuite extends munit.FunSuite:
       rig.tapLabel("Where do you live", "Ukraine")
       rig.tapLabel("Before you choose", "Medication")
       rig.tapLabel("I agree that", ConsentCopy.Agree)
-      rig.tapLabel("Please confirm", ConsentCopy.Confirm)
-      assertEquals(rig.tapLabel("Should reminders", "Back").take(1), List(ConsentCopy.confirmation(ConsentPurpose.Medication)))
+      assertEquals(rig.tapLabel("Should reminders", "Back").take(1), List(statement))
       assertEquals(rig.uow.accounts.all, Nil)
 
   // ---------- The gate (R-IDC-9) ----------
@@ -239,6 +233,5 @@ class MedicationConsentSuite extends munit.FunSuite:
       rig.tapLabel("Medication records", ConsentCopy.withdrawLabel(ConsentPurpose.Medication))
       rig.command("meds")
       rig.tapLabel("I agree that", ConsentCopy.Agree)
-      rig.tapLabel("Please confirm", ConsentCopy.Confirm)
       assertEquals(rig.uow.schedules.all.map(_.status), List(ScheduleStatus.Paused))
       assert(rig.lastChoiceMap("Medications").exists(_.label.startsWith("Resume")), "the menu offers Resume")

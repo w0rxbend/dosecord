@@ -134,7 +134,6 @@ class AuditPgSuite extends PgSuite:
       rig.tap("Where do you live", "Ukraine")
       rig.tap("Before you choose", "Water")
       rig.tap("I agree that", "I agree")
-      rig.tap("Please confirm", "Confirm")
       rig.tap("Should reminders", "Show names")
       rig.tap("Pick your timezone", "Europe/Kyiv")
       rig.tap("Correct?", "Yes")

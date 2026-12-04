@@ -63,7 +63,7 @@ Requirements are numbered `BUX-<area>-<nn>`. Each one is written so that a test 
 | D5 | Reminder cards are always text. Images are never attached to a reminder. | A photo plus a follow-up halves broadcast capacity (research 02 section 5); a reminder must be readable in a notification preview and by a screen reader. | Illustrated reminder cards. |
 | D6 | Unambiguous quick-capture input (a button, or text that matches exactly one deterministic grammar) is recorded at once and echoed with Undo. Ambiguous input is never recorded without a tap. Medication doses are never recorded from free text without a tap. | Undo is cheaper than confirm for low-stakes records; medication history must be truthful. | Confirm every parsed message; language-model parsing. |
 | D7 | Time zone is captured by a one-tap Mini App probe with a chat-only fallback (current-local-time grid, then region). | Telegram supplies no time zone `V[02 §19.2]`. | Asking for the device location (more data than needed; research 06 section 7.1 forbids requesting location). |
-| D8 | Consent is explicit, two-step and per domain. Onboarding asks for the first domain only; every other domain asks on first use. | GDPR Article 9 reading in research 06 section 14.3; speed of onboarding. | One "accept all" button. |
+| D8 | Consent is explicit, one tap and per domain. Onboarding asks for the first domain only; every other domain asks on first use. The statement is in the message. | GDPR Article 9 reading in research 06 section 14.3; speed of onboarding. Owner decision, 2026-12-04: the second "Confirm" tap is withdrawn. | One "accept all" button. |
 | D9 | Non-medication proactive messages share a daily budget (PROPOSED 4), are silent by default and are never sent in quiet hours. Medication reminders are outside the budget and bounded per occurrence. | A muted bot silences medication reminders too (research 03 section 6.2 item 10). | Per-domain reminder schedules without a common budget. |
 | D10 | Reactions and voice notes are not inputs at launch. | Delivery of reaction updates in a private chat is unverified `A`; a double tap sets a quick reaction by accident `A`; speech recognition needs a model, and third-party AI processing is excluded at launch (research 06 open question Q9). | Reaction as "Taken"; voice transcription. |
 | D11 | The bot works in private chats only. Inline mode is off. | Every record is health data (research 02 sections 10 and 18). | Family or caregiver groups; inline sharing. |
@@ -369,10 +369,9 @@ stateDiagram-v2
     Region --> Stopped: region not served
     Region --> Notice: region served
     Notice --> ConsentStage1: first domain chosen
-    ConsentStage1 --> ConsentStage2: I agree
+    ConsentStage1 --> Discreet: I agree (both times stored in the session)
     ConsentStage1 --> Notice: Back
-    ConsentStage2 --> ConsentStage1: Go back
-    ConsentStage2 --> Discreet: Confirm (consent recorded, receipt sent)
+    ConsentStage2 --> Discreet: Confirm (a set-up already on this card)
     Discreet --> TimeZone: Show names or Hide names
     TimeZone --> TzProbe: Detect automatically
     TimeZone --> TzManual: Choose manually
@@ -401,8 +400,8 @@ stateDiagram-v2
 | A Age | `onb.age` | I am 18 or older; I am under 18 | Session only; no date of birth is ever asked (research 06 section 14.10) |
 | G Region | `onb.region` | EU or EEA; Ukraine; Other | Session only |
 | N Notice | `onb.notice` | Medication; Water; Mood; Sleep; Meals; Full privacy notice (link) | Session only |
-| C1 Consent stage 1 | `consent.<domain>.stage1` | I agree; Back | Session only |
-| C2 Consent stage 2 | `consent.<domain>.stage2` | Confirm; Go back | Account created; consent ledger row with both tap times, notice version and locale; receipt message `consent.receipt` sent |
+| C1 Consent | `consent.<domain>.stage1` | I agree; Back | Session holds both tap times (the same instant) and continues to D. The ledger row and the receipt are written when the account is created, on Yes of Z. |
+| C2 Confirm (not shown for a new set-up) | `consent.<domain>.stage2` | Confirm | Not shown for a new set-up (owner decision, 2026-12-04). A set-up already on this card can finish. The account is created on the Yes of Z. |
 | D Discreet | `onb.discreet` | Show names; Hide names (no default, no preselection) | Account setting |
 | Z Time zone | `onb.tz` and section 5.7 | Detect automatically; Choose manually | Account zone |
 | R Ready | `onb.ready` | Add medication (or the chosen domain's first action); Open Today | Menu button switched to the Mini App for this chat (section 6.3) |
@@ -415,7 +414,7 @@ stateDiagram-v2
 | BUX-ONB-02 | Before step C2 completes, no account row and no health record exists. A test abandons onboarding at each earlier step and asserts that nothing durable remains after expiry. |
 | BUX-ONB-03 | No tracking command works before step C2. A command sent during onboarding re-renders the current step with the notice `onb.finish_first`. `/help`, `/privacy`, `/terms` and `/cancel` work at every step. |
 | BUX-ONB-04 | "I am under 18" and a region that is not served end the flow with a message that says nothing was stored. The set-up session is deleted at once. |
-| BUX-ONB-05 | Steps A, G, D and both consent stages have no preselected or highlighted option. Button `style` is not used on them. |
+| BUX-ONB-05 | Steps A, G, D and the consent step have no preselected or highlighted option. Button `style` is not used on them. |
 | BUX-ONB-06 | Every step has a way back except W, and `/cancel` ends onboarding at any step with `onb.cancelled`. |
 | BUX-ONB-07 | If the session expires, the next `/start` begins at W. A tap on the expired card yields `toast.wizard.expired` and renders W. |
 
@@ -423,17 +422,17 @@ Supervisor decision, 2026-11-27 (new-user review, finding 15 of [the walk-throug
 
 Supervisor decision, 2026-11-27 (new-user review, finding 7 of [the walk-through](verification/new-user-review-2026-11-27.md)): step R as built for an onboarding that chose medication is the closing message "You're all set — your account is ready. Add your first medication now?" with "Add medication" and "Today", the same screens as the menu's buttons; it replaced "Try /menu or /help", which left the first medication two commands away. An onboarding that chose another domain keeps the closing line without buttons.
 
-Supervisor decision, 2026-11-28 (finding 16 of [the walk-through](verification/new-user-review-2026-11-27.md)): onboarding in Ukrainian suggests Europe/Kyiv. After the confirming tap of the consent it goes straight to the live echo of step Z, with `identity.timezone.suggested` ("Suggested from your language.") above "It is 08:00 in Europe/Kyiv now. Right?" and [Yes] [Change]; "Change" opens the picker of 21 zones as before, and the zone is stored only on "Yes". English is spoken in most of the picker's zones, so an English onboarding suggests none and shows the picker first. Account -> Timezone always starts at the picker.
+Supervisor decision, 2026-11-28 (finding 16 of [the walk-through](verification/new-user-review-2026-11-27.md)): onboarding in Ukrainian suggests Europe/Kyiv. After the enrollment tap ("I agree"; owner decision, 2026-12-04) and the discreet choice, it goes to the live echo of step Z, with `identity.timezone.suggested` ("Suggested from your language.") above "It is 08:00 in Europe/Kyiv now. Right?" and [Yes] [Change]; "Change" opens the picker of 21 zones as before, and the zone is stored only on "Yes". English is spoken in most of the picker's zones, so an English onboarding suggests none and shows the picker first. Account -> Timezone always starts at the picker.
 
 Supervisor decision, 2026-11-28 (ROADMAP G2.8, onboarding track): the steps of onboarding as built, in this order:
 
 1. A (with W): the first card is `onb.welcome` (the service and the best-effort statement: "Welcome to Dosegram: a private record of your own medications, water, mood, sleep and meals, kept in this chat. Reminders are best effort, and Dosegram gives no medical advice.") and `onb.age` ("Dosegram is for adults. Are you 18 or older?") with "I am 18 or older" and "I am under 18" and "Cancel". W has no buttons of its own: "Get started" would be a tap that records nothing, "Language" follows the client's language (BUX-LANG-01) and stays `/language` and `/settings` once the account exists, and the privacy notice is the next card but one. No date of birth is asked.
 2. G: `onb.region` ("Where do you live?") with "EU or EEA", "Ukraine", "Other". A region is enabled by the region-list setting `ONBOARDING_REGIONS` (codes `eu`, `ua`, `other`, comma-separated; empty by default, PRODUCT_SPEC R-IDC-4); a region it does not name ends the flow with `onb.region.closed` ("Dosegram is not available in your region yet, so set-up ends here. Nothing was stored."), and "I am under 18" with `onb.under18` ("Dosegram is for adults only, so set-up ends here. Nothing was stored."). Either deletes the set-up session at once and leaves no row (BUX-ONB-04); the next `/start` begins at A again.
-3. N, C1, C2 as before. The notice card no longer repeats the welcome: its first line is "Before you choose, please read this."
+3. N and C1. The notice card no longer repeats the welcome: its first line is "Before you choose, please read this." C2 is not shown for a new set-up (owner decision, 2026-12-04). A set-up already on C2 can finish.
 4. D: `onb.discreet` ("Should reminders and images show your medication names? With names hidden, a reminder reads "Time for your 09:00 dose." You can change this later in /settings.") with "Show names" and "Hide names", two equal buttons and no default (BUX-DISC-01). It is asked for every first domain, since it also governs images.
 5. Z and R as before. The account is created on the confirming tap of Z, with the consent, the attestation (a ledger event with the time of the age tap and the hash of the question and answer shown), the region and the discreet choice as account settings, and one `audit_log` row `record.updated` on `settings` with the codes `locale`, `discreet`, `region`; the attestation writes `age.attested` with the region code (PRODUCT_SPEC R-IDC-8).
 
-Every later step has "Back" and "Cancel"; Back from D returns to C2 and records nothing. Taps from `/start` to "Account ready": 7 when the language suggests the zone (18 or older, region, domain, I agree, Confirm, names, Yes), 8 with the picker; the budget of section 5.8 is 9. None of the three new steps is skippable: R-IDC-4 makes age and region conditions of the service, and BUX-DISC-01 makes the names a forced choice. An account that exists never sees onboarding again (the identity gate answers `/start` with `identity.already_linked`), so the accounts created before these steps have no attestation and no region and are never asked; `/settings` shows "Region: not set" for them. The region is changed from `/settings` (section 17.1) and the Mini App settings; any region of the list may be set there, because the region list decides who may sign up, not where an existing account may live. The attestation is not a setting and is not changed later (PRODUCT_SPEC R-IDC-6).
+Every later step has "Back" and "Cancel"; Back from D returns to C1 and records nothing. Taps from `/start` to "Account ready": 6 when the language suggests the zone (18 or older, region, domain, I agree, names, Yes), 7 with the picker; the probe budget of section 5.8 is 8. None of the three new steps is skippable: R-IDC-4 makes age and region conditions of the service, and BUX-DISC-01 makes the names a forced choice. An account that exists never sees onboarding again (the identity gate answers `/start` with `identity.already_linked`), so the accounts created before these steps have no attestation and no region and are never asked; `/settings` shows "Region: not set" for them. The region is changed from `/settings` (section 17.1) and the Mini App settings; any region of the list may be set there, because the region list decides who may sign up, not where an existing account may live. The attestation is not a setting and is not changed later (PRODUCT_SPEC R-IDC-6).
 
 ### 5.4 Language
 
@@ -450,17 +449,17 @@ Supervisor decision, 2026-11-14, owner asleep (ROADMAP G2.22): (1) The language 
 
 ### 5.5 Consent
 
-The basis is explicit consent per domain, captured by two taps, with a versioned record (research 06 section 14.3).
+The basis is explicit consent per domain, captured by one tap, with a versioned record (research 06 section 14.3). Owner decision, 2026-12-04: the second "Confirm" tap is withdrawn. The statement stays in the message. "Not now" declines. No "accept all".
 
 | ID | Requirement |
 |---|---|
 | BUX-CONS-01 | The notice card `onb.notice` states, in plain words: what is stored; that it is health data; that Telegram can read bot messages and images because bot chats are not end-to-end encrypted; who can access the records; how to export, delete and withdraw; that reminders are best effort; that the product gives no medical advice. It links to the full privacy notice. |
-| BUX-CONS-02 | Stage 1 shows the full consent statement in the message text. The button reads "I agree". Stage 2 repeats the statement and the button reads "Confirm". Consent is recorded only on the stage 2 tap. Research 06 proposes that the button label itself is the statement; a label of that length is likely to be truncated on a phone `A`, so the statement is in the message and repeated at stage 2. Counsel should confirm this form (open question OQ-9). |
+| BUX-CONS-02 | The card shows the full consent statement in the message text. "I agree" records the consent. "Not now" declines. A new card has no second stage. An older "Confirm" button still records, and a set-up already on the confirm card can finish. Research 06 proposes that the button label itself is the statement; a label of that length is likely to be truncated on a phone `A`, so the statement stays in the message (open question OQ-9). |
 | BUX-CONS-03 | Onboarding asks consent for exactly one domain: the one the user chose on the notice card. No "accept all" control exists. |
-| BUX-CONS-04 | The first use of any other domain (command, button, quick-capture text or photo) shows that domain's two-stage consent in the navigation card before anything is recorded. The input that triggered it is kept in the session and applied after stage 2, so the user does not repeat it. |
-| BUX-CONS-05 | Separate two-stage consents, each asked at first use and never bundled. The purpose identifiers are those of PRODUCT_SPEC R-IDC-6 and no others: delivery of personal report images into the chat (`images_in_chat`); storage of meal photos (`photo_storage`); sleep estimate from bot activity (`sleep_passive_estimate`); comparisons across domains (`cross_domain_patterns`); caregiver sharing with a named person (`caregiver_sharing`, per grant); delivery of an export file into the chat (`export_to_chat`, per export); an import (`import`, per source). |
+| BUX-CONS-04 | The first use of any other domain (command, button, quick-capture text or photo) shows that domain's one-tap consent in the navigation card before anything is recorded. The input that triggered it is kept in the buttons and applied after "I agree", so the user does not repeat it. |
+| BUX-CONS-05 | Separate consents, each asked at first use in one tap and never bundled. The purpose identifiers are those of PRODUCT_SPEC R-IDC-6 and no others: delivery of personal report images into the chat (`images_in_chat`); storage of meal photos (`photo_storage`); sleep estimate from bot activity (`sleep_passive_estimate`); comparisons across domains (`cross_domain_patterns`); caregiver sharing with a named person (`caregiver_sharing`, per grant); delivery of an export file into the chat (`export_to_chat`, per export); an import (`import`, per source). |
 | BUX-CONS-06 | `/privacy` lists every consent with its date and a "Withdraw" button. Withdrawal takes effect at once: the domain's prompts stop, its commands return to the consent prompt, and the card offers "Delete this data" and "Keep the data". Deleting follows section 20.3. |
-| BUX-CONS-07 | A material change of the notice, or a new purpose, re-prompts with the same two stages. Silence is never treated as consent; features that depend on the new consent stay off until it is given. |
+| BUX-CONS-07 | A material change of the notice, or a new purpose, re-prompts with the same one tap. Silence is never treated as consent; features that depend on the new consent stay off until it is given. |
 | BUX-CONS-08 | Declining a consent always leaves a working product for the domains already agreed. The decline message names what stays off and how to turn it on later. |
 
 Supervisor decision, 2026-11-14 (BUX-CONS-04 as built for a typed meal; finding 8 of that day's verification): the words of a meal typed before the `nutrition` consent do not fit in the consent card's buttons, so they are held for 30 minutes, sealed with the account's key, one meal per account; "Confirm" records the meal with them, "Not now" forgets them, and after the 30 minutes "Confirm" opens the food card instead.
@@ -468,6 +467,8 @@ Supervisor decision, 2026-11-14 (BUX-CONS-04 as built for a typed meal; finding 
 Supervisor decision, 2026-11-27 (BUX-CONS-04 for a typed night or nap; finding 2 of that day's verification): a night or nap typed before the `sleep` consent ("slept 23:30 7:10", "nap 20m") is held the same way, with its times worked out as of the typed message, for 30 minutes, sealed with the account's key, one per account. "Confirm" records it, "Not now" forgets it, and after the 30 minutes, or for a length without times, "Confirm" opens the sleep card instead.
 
 Supervisor decision, 2026-11-27 (one consent card per purpose; finding 11 of [the new-user walk-through](verification/new-user-review-2026-11-27.md)): when a purpose's consent is asked again within 24 hours, for example by a second image button tapped before the `images_in_chat` consent, the earlier card of that purpose is deleted (or not sent, if it is still queued) and the new card, carrying the newest pending input, is the only one. The open request needs no table of its own: it is the account's outbox row of that purpose's card, found by its key. A card older than 24 hours stays, since the chat may no longer delete it.
+
+Owner decision, 2026-12-04 (BUX-CONS-04): "I agree" records a held meal, night or nap. An older "Confirm" button still records it. "Not now" still forgets it. The enrollment tap of a new set-up is that same single "I agree".
 
 ### 5.6 Discreet mode choice
 
@@ -509,12 +510,12 @@ Manual path, used when the probe returns nothing within 60 seconds, when the use
 
 | Budget | Target | How it is measured |
 |---|---|---|
-| Taps from `/start` to "Account ready" (probe path) | at most 9: Get started, 18 or older, region, domain, I agree, Confirm, discreet choice, Detect automatically, Yes | Counted on the transcript of section 21.1. The probe counts as one tap. |
+| Taps from `/start` to "Account ready" (probe path) | at most 8: Get started, 18 or older, region, domain, I agree, discreet choice, Detect automatically, Yes | Counted on the transcript of section 21.1. The probe counts as one tap. The built path is 6 or 7 (section 5.3). |
 | Time from "Add medication" to "Medication saved" | under 60 seconds, median, for a medication with one daily time | Usability measurement with the owner; scripted transcript proves 2 taps and 1 typed message |
 | Time from `/start` to the first saved medication | under 120 seconds, median | Same |
 | Typed messages in onboarding | 0 on the probe path; 1 on the manual time zone path | Transcript |
 
-The owner's "first medication in under a minute" is met from "Add medication", not from `/start`, because the notice and the two consent taps cannot be removed (section 1.2).
+The owner's "first medication in under a minute" is met from "Add medication", not from `/start`, because the notice and the consent tap cannot be removed (section 1.2).
 
 ## 6. Commands, menu button and bot profile
 
@@ -1200,7 +1201,7 @@ Check-ins and touchpoints as built (ROADMAP G7.2; supervisor decision, 2026-11-1
 
 The last 30 nights (supervisor decision, 2026-11-28, sleep track):
 
-- `/sleep history` (also `/sleep історія`), "Last 30 nights" on the `/sleep` card once a night exists, and "Last 30 nights" on its own row of the 30-day `/stats` while the sleep consent is active (action ids 625 `sleep.history` and 626 `sleep.history_image`, direct mode on the account). From a button the nights are a new message (`sleep.history`), so the card the tap came from keeps its buttons. Behind the sleep consent: without it the two-stage consent is asked and the nights follow the confirming tap (pending kind 9, argument 1).
+- `/sleep history` (also `/sleep історія`), "Last 30 nights" on the `/sleep` card once a night exists, and "Last 30 nights" on its own row of the 30-day `/stats` while the sleep consent is active (action ids 625 `sleep.history` and 626 `sleep.history_image`, direct mode on the account). From a button the nights are a new message (`sleep.history`), so the card the tap came from keeps its buttons. Behind the sleep consent: without it the one-tap consent is asked and the nights follow "I agree" (pending kind 9, argument 1). An older "Confirm" button still records.
 - The text comes first: the header ("Sleep, last 30 nights · 31 Oct to 29 Nov · Europe/Kyiv"), the `/stats` figures of the 30 days in their words with the naps ("22 nights logged · average 7 h 05 min · your records · 22 of 30 days have data · 3 naps"), the usual bedtime and wake time with how much each varied, in the words of the rhythm of the day, from 14 nights (below them, while the counts are kept, "Usual times show from 14 nights; 5 more nights needed."; with "Counts in reports" off the line is left out, R-GAM-5), then "Last 7 nights:" and one line per sleep day, newest first ("Thu 26 Nov: 23:30 to 07:10, 7 h 40 min · nap 30 min", or "no night logged"). With no record in the 30 days: "No night logged in the last 30 nights." and no image.
 - "Show as image" sends IMG-32 (VISUALS section 6.32) after the images consent (pending kind 11, argument 1), captioned with its text equivalent. The words state times, lengths and counts of the user's own records; no night is rated, scored or compared with a reference (BUX-SLEEP-07). The usual times are those `/stats rhythm` states over the same days.
 
@@ -1689,7 +1690,7 @@ Supervisor decision, 2026-11-27 (new-user review, finding 19 of the walk-through
 | ID | Requirement |
 |---|---|
 | BUX-EXP-01 | "Export my data" asks for confirmation in chat (step-up, BUX-DIV-04) and then offers "Download in the app" as the default delivery. |
-| BUX-EXP-02 | "Send the file to this chat" is offered below it and first shows `privacy.export.chat_warning`, which states that the file will contain all records and will be stored in Telegram's cloud. It needs the two-stage consent `export_to_chat` of BUX-CONS-05 each time it is used. File in chat is V1 (ROADMAP G10.4); the MVP offers the Mini App download only (ROADMAP conflict X-14). |
+| BUX-EXP-02 | "Send the file to this chat" is offered below it and first shows `privacy.export.chat_warning`, which states that the file will contain all records and will be stored in Telegram's cloud. "I understand" records the consent `export_to_chat` of BUX-CONS-05 and sends the file. An older "Send the file" button still sends. Each export asks again. File in chat is V1 (ROADMAP G10.4); the MVP offers the Mini App download only (ROADMAP conflict X-14). |
 | BUX-EXP-03 | When the export is ready, the bot sends one silent message with the download button; the download ticket expires 15 minutes after ready and follows the ticket rules of ARCHITECTURE section 9.7 (research 06 section 9.2). |
 
 Supervisor decision, 2026-11-28 (VISUALS DOC-01, version 2). "Record summary (PDF)" is the second button of `/export` and the last row of every `/stats` card. From `/export` the period choice (`privacy.export.summary_choice`) replaces the card; from `/stats` it is a new message under the statistics. It offers "Last 30 days", "Last 90 days", "Last 12 months" and "Pick a month"; "Pick a month" shows the current month and the eleven before it, three to a row (`privacy.export.month_choice`). With discreet reminders on and the medication consent given, a period first asks `privacy.export.names_choice` with "Leave names out" (primary) and "Include names". The tap that makes the summary is its confirmation (`privacy.export.preparing`), and the rest is the flow of BUX-EXP-01 to BUX-EXP-03. Buttons, direct mode on the account (ActionRegistry 601 to 603): `export.summary_month` (value 0), `export.summary_names` (the period: its days, or a month as `yyyymm`), `export.summary_make` (the period, plus 2^32 for the names); `export.summary` takes the value 1 from `/stats`. A month the picker does not offer, or a value that is no period, is a stale button.
@@ -1758,14 +1759,6 @@ B: (edit) I agree that Dosegram stores and processes my medication
    [ Back ]
 
 U: taps I agree
-B: (edit) Please confirm: Dosegram may store and process your medication
-   records. You can withdraw at any time with /privacy.
-   [ Confirm ]
-   [ Go back ]
-
-U: taps Confirm
-B: (send, never edited) Consent recorded on 12 Nov 2026: medication records.
-   Privacy notice version 2. Withdraw at any time with /privacy.
 B: (edit of the set-up card) Should reminder messages show medication names?
    Messages can appear on your lock screen.
    [ Show names ]  [ Hide names ]
@@ -1781,6 +1774,8 @@ B: (edit) Time zone: Europe/Kyiv. Your local time is 09:41. Is that right?
    [ Yes ]  [ Change ]
 
 U: taps Yes
+B: (send, never edited) Consent recorded on 12 Nov 2026: medication records.
+   Privacy notice version 2. Withdraw at any time with /privacy.
 B: (edit) Account ready.
    [ Add medication ]  [ Open Today ]
 
@@ -1829,6 +1824,8 @@ B: (edit) Time zone: Europe/Lisbon. Your local time is 07:41. Is that right?
    [ Yes ]  [ Change ]
 
 U: taps Yes
+B: (send, never edited) Consent recorded on 12 Nov 2026: medication records.
+   Privacy notice version 2. Withdraw at any time with /privacy.
 B: (edit) Account ready.
    [ Add medication ]  [ Open Today ]
 ```
@@ -1995,15 +1992,9 @@ B: (send) I agree that Dosegram stores and processes my water intake records.
    [ Not now ]
 
 U: taps I agree
-B: (edit) Please confirm: Dosegram may store and process your water intake
-   records. You can withdraw at any time with /privacy.
-   [ Confirm ]
-   [ Go back ]
-
-U: taps Confirm
-B: (send, never edited) Consent recorded on 13 Nov 2026: water records.
+B: (edit) Consent recorded on 13 Nov 2026: water records.
    Privacy notice version 2. Withdraw at any time with /privacy.
-B: (edit) Set a daily amount to count towards? Pick any amount that suits
+B: (send) Set a daily amount to count towards? Pick any amount that suits
    you. Dosegram does not recommend an amount.
    [ 1.5 l ]  [ 2.0 l ]  [ 2.5 l ]
    [ Other amount ]  [ No goal ]
@@ -2238,7 +2229,7 @@ Placeholders are in braces. "Fixed" length excludes placeholder content.
 | `onb.stopped.region` | Dosegram is not available where you live yet. Nothing was stored. | |
 | `onb.notice` | Before you start: 1. Dosegram stores what you log. This is health data. 2. Telegram can read bot messages and images. Bot chats are not end-to-end encrypted. 3. Only you can see your records. You can export or delete them at any time with /privacy. 4. Reminders are ordinary Telegram messages. They can be late or silent. Dosegram is not an alarm. 5. Dosegram gives no medical advice. What do you want to track first? | Numbered lines; legal text reviewed with the privacy notice |
 | `consent.med.stage1` | I agree that Dosegram stores and processes my medication records: names, doses, schedules and what I record about each dose. | One per domain and per separate consent |
-| `consent.med.stage2` | Please confirm: Dosegram may store and process your medication records. You can withdraw at any time with /privacy. | |
+| `consent.med.stage2` | Please confirm: Dosegram may store and process your medication records. You can withdraw at any time with /privacy. | Not shown on a new card (owner decision, 2026-12-04). Kept for a set-up already on the confirm card. |
 | `consent.water.stage1` | I agree that Dosegram stores and processes my water intake records. | |
 | `consent.food.stage1` | I agree that Dosegram stores and processes my meal records: meal type, time and my notes. | |
 | `consent.mood.stage1` | I agree that Dosegram stores and processes my mood check-ins and the notes I add to them. Dosegram cannot respond to emergencies. | |
@@ -2492,7 +2483,7 @@ Each entry needs the owner's decision. The recommendation is what this document 
 | OQ-6 | Crisis language in mood notes: the specification stores notes without analysis and shows a static sentence about emergencies. Is that the intended position? | Yes, subject to counsel. Detection would be unreliable and would move the product toward assessment (research 06 section 14.9). |
 | OQ-7 | Default values: daily budget 4, quiet hours 22:00 to 07:00, morning card 08:00, evening wrap-up 21:00, repeat every 30 minutes, 3 reminders, response window 120 minutes, "still tracking" after 7 days. | Accept as starting values; all are settings or configuration. |
 | OQ-8 | Launch gate: invitation-only, adults, regions EU or EEA and Ukraine (research 06 open question Q2). | Accept for the first external users; the owner's own use needs no invite. |
-| OQ-9 | Consent form: full statement in the message with an "I agree" button and a confirming second tap, instead of the statement as the button label. | Accept, and have counsel confirm before public beta. |
+| OQ-9 | Consent form: full statement in the message with an "I agree" button, instead of the statement as the button label. | Owner decision, 2026-12-04: the statement stays in the message and "I agree" records the consent. The confirming second tap is withdrawn. Counsel still confirms the form before public beta. |
 | OQ-10 | Is the Today card pinned by default? | Not pinned in the MVP; optional pinning is Could, V1 in PRODUCT_SPEC (ROADMAP conflict X-20). Revisit after spike SP-10. |
 | OQ-11 | Meals: text and one-tap first, photos in a later stage (research 06), or photos from the first food release (research 03)? | Text and one-tap first; photos next, behind the `photo_storage` consent. The photo flow is fully specified here so either order is buildable. |
 | OQ-12 | Keep the callback prefix `dc:` after the rename? | Keep (research 01 open question 1). No user sees it. |

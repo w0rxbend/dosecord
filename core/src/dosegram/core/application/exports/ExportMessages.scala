@@ -170,24 +170,13 @@ final class ExportMessages(codec: CallbackCodec):
 
   def failed(job: ExportJob): OutboundMessage = text("export.failed", s"export:${job.id}:failed", ExportCopy.failed)
 
-  /** Stage 1 of the per-export consent `export_to_chat`: the warning of BOT_UX BUX-EXP-02. */
+  /** The per-export consent `export_to_chat` (BOT_UX BUX-EXP-02). "I understand" records it and sends the file. */
   def warning(exportId: UUID, key: String): OutboundMessage =
     message(
       "export.warning",
       key,
       List(ExportCopy.chatWarning),
       List(List(button(ExportCopy.IUnderstand, ExportActions.SendAgree, exportId, 0L, primary = false)))
-    )
-
-  /** Stage 2: the confirming tap carries the minute of the first one, so the consent records both. */
-  def sendConfirmation(exportId: UUID, agreedAt: Instant, key: String): OutboundMessage =
-    message(
-      "export.send",
-      key,
-      List(ExportCopy.chatWarning, ExportCopy.chatConfirm),
-      List(
-        List(button(ExportCopy.SendFile, ExportActions.Send, exportId, agreedAt.getEpochSecond / 60, primary = true))
-      )
     )
 
   /** The file itself, as a document; its caption is its text equivalent. */

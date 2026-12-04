@@ -88,7 +88,7 @@ import java.util.UUID
 import scala.collection.mutable
 
 /** The capture surface of the chat on the in-memory ports, through the real mediator and the product composition
-  * ([[Application.withCapture]]): the two-stage consent before a domain records anything (BOT_UX section 5.5), water
+  * ([[Application.withCapture]]): the one-tap consent before a domain records anything (BOT_UX section 5.5), water
   * by text and by button with the user's own goal (11.2), the mood check-in answered with its image (11.4), the
   * statistics card with the daily summary image (12.5), and `/privacy` (20.1). Times are 03:00 in Kyiv.
   */
@@ -262,7 +262,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
 
   // ---------- Consent ----------
 
-  test("a typed amount before the consent shows stage 1 and records nothing"):
+  test("a typed amount before the consent shows the enrollment and records nothing"):
     withChat(Profile.Telegram): chat =>
       val shown = chat.rig.line("250 ml")
       assertEquals(shown, List(ConsentCopy.statement(ConsentPurpose.Hydration)))
@@ -270,15 +270,10 @@ class CaptureFlowsSuite extends munit.FunSuite:
       assertEquals(chat.liveWater, Nil)
       assertEquals(chat.world.consents.events.toList, Nil)
 
-  test("consent is recorded on the Confirm tap only; the card becomes the receipt and the typed amount is kept"):
+  test("consent is recorded on the I agree tap; the receipt follows and the typed amount is kept"):
     withChat(Profile.Telegram): chat =>
       chat.rig.line("250 ml")
-      val stageTwo = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      assertEquals(texts(stageTwo), List(ConsentCopy.confirmation(ConsentPurpose.Hydration)))
-      assert(stageTwo.forall(_.isInstanceOf[VendorOp.Edit]), s"stage 2 edits the card: $stageTwo")
-      assertEquals(chat.world.consents.events.toList, Nil, "stage 1 records nothing")
-
-      val confirmed = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val confirmed = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       assertEquals(chat.world.consents.events.toList, List("hydration:granted"))
       assertEquals(
         texts(confirmed),
@@ -307,28 +302,21 @@ class CaptureFlowsSuite extends munit.FunSuite:
       assert(!texts(changed).contains(PromptCopy.offerWater), s"a later goal change offers nothing: ${texts(changed)}")
       assert(texts(goalAgain).exists(_.startsWith(WaterCopy.goalAsk)), texts(goalAgain).toString)
 
-  test("a second Confirm on an old card records nothing and does not run the input again"):
+  test("a second I agree on the same card records nothing and does not run the input again"):
     withChat(Profile.Telegram): chat =>
       chat.rig.command("mood")
-      val stageTwo = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val confirmWire = stageTwo
-        .collect { case VendorOp.Edit(_, message) => message.choiceMap }
-        .flatten
-        .find(_.label == ConsentCopy.Confirm)
-        .get
-        .callback
-      chat.rig.tap(confirmWire)
-      val again = chat.rig.tap(confirmWire)
+      val (_, agreeWire) = chat.rig.controlOn("I agree that", ConsentCopy.Agree)
+      chat.rig.tap(agreeWire)
+      val again = chat.rig.tap(agreeWire)
       assertEquals(again, List(ReminderCopy.staleControlToast))
       assertEquals(chat.world.consents.events.toList, List("mood:granted"))
 
-  test("a Confirm on a card from before the notice version changed records nothing when the purpose is already on"):
+  test("I agree records nothing when the purpose was granted after the card was shown"):
     withChat(Profile.Telegram): chat =>
       chat.rig.line("250 ml")
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
+      val (_, agreeWire) = chat.rig.controlOn("I agree that", ConsentCopy.Agree)
       chat.grant(ConsentPurpose.Hydration) // granted meanwhile under notice version 1 (finding 4, 2026-11-27)
-      val (_, confirmWire) = chat.rig.controlOn("Please confirm", ConsentCopy.Confirm)
-      assertEquals(chat.rig.tap(confirmWire), List(ReminderCopy.staleControlToast))
+      assertEquals(chat.rig.tap(agreeWire), List(ReminderCopy.staleControlToast))
       assertEquals(chat.world.consents.events.toList, List("hydration:granted"))
       assertEquals(chat.liveWater, Nil, "the typed amount is not run a second time")
 
@@ -339,13 +327,6 @@ class CaptureFlowsSuite extends munit.FunSuite:
       assertEquals(texts(declined), List(ConsentCopy.declined(ConsentPurpose.Hydration)))
       assertEquals(labels(declined), Nil)
       assertEquals(chat.world.consents.events.toList, Nil)
-
-  test("Go back returns from stage 2 to stage 1"):
-    withChat(Profile.Telegram): chat =>
-      chat.rig.command("water")
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val back = chat.rig.tapOn("Please confirm", ConsentCopy.GoBack)
-      assertEquals(texts(back), List(ConsentCopy.statement(ConsentPurpose.Hydration)))
 
   test("the mood consent text carries the urgent-help sentence (BUX-MOOD-07)"):
     withChat(Profile.Telegram): chat =>
@@ -449,8 +430,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       assert(asked.forall(_.isInstanceOf[VendorOp.Send]), s"the consent is a message of its own, the card stays: $asked")
       assertEquals(cards.waters.toList, Nil, "nothing is rendered before the consent")
 
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val sent = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       val photo = sent.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
       assertEquals(photo.map(_.attachment.map(_.assetKey)), List(Some("water")))
       assertEquals(photo.flatMap(_.chunks), List("Water today: 0.5 of 2.0 l (25%)"))
@@ -476,8 +456,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
         List(firstCard.messageId),
         "the earlier card is deleted"
       )
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val sent = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       assertEquals(sent.count { case VendorOp.Send(_, m, _, _) => m.attachment.isDefined; case _ => false }, 1)
 
   // ---------- Mood ----------
@@ -527,8 +506,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       val asked = chat.rig.tapOn(CheckInCopy.historyTitle(2), StatsCardCopy.ShowAsImage)
       assertEquals(texts(asked), List(ConsentCopy.statement(ConsentPurpose.ImagesInChat)))
       assertEquals(cards.galleries.toList, Nil, "nothing is drawn before the images consent")
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = photos(chat.rig.tapOn("Please confirm", ConsentCopy.Confirm))
+      val sent = photos(chat.rig.tapOn("I agree that", ConsentCopy.Agree))
       assertEquals(sent.map(_.attachment.map(_.assetKey)), List(Some("mood-gallery")))
       assertEquals(sent.flatMap(_.chunks), List("alt of mood-gallery"))
       assertEquals(cards.galleries.toList.flatMap(_.entries.map(entry => (entry.valence.step, entry.energy))), List(2 -> None, 4 -> None))
@@ -577,8 +555,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       chat.rig.uow.accounts.saveSettings(chat.account, AccountSettings.Default.copy(locale = Some("uk")), chat.rig.clock.now())
       chat.rig.line("250 мл")
       Lang.within(Lang.Uk):
-        chat.rig.tapOn(ConsentCopy.statement(ConsentPurpose.Hydration), ConsentCopy.Agree)
-        val confirmed = chat.rig.tapOn(ConsentCopy.confirmation(ConsentPurpose.Hydration), ConsentCopy.Confirm)
+        val confirmed = chat.rig.tapOn(ConsentCopy.statement(ConsentPurpose.Hydration), ConsentCopy.Agree)
         assertEquals(chat.world.consents.events.toList, List("hydration:granted"))
         assert(texts(confirmed).exists(_.contains(WaterCopy.goalAsk)), texts(confirmed).toString)
         assert(!texts(confirmed).contains(PromptCopy.offerWater), texts(confirmed).toString)
@@ -686,8 +663,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
   test("/stats asks the medication consent first, then shows the period with one button per period"):
     withChat(Profile.Telegram): chat =>
       assertEquals(chat.rig.command("stats"), List(ConsentCopy.statement(ConsentPurpose.Medication)))
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val shown = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val shown = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       assert(texts(shown).exists(_.startsWith("Last 7 days · Europe/Kyiv")), s"got: ${texts(shown)}")
       // The seven days offer their picture (IMG-19) and the three week cards (IMG-20 to IMG-22).
       assertEquals(
@@ -743,8 +719,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       val asked = chat.rig.tapOn("By medication · last 14 days", StatsCardCopy.ShowAsImage)
       assertEquals(texts(asked), List(ConsentCopy.statement(ConsentPurpose.ImagesInChat)))
       assertEquals(cards.strips.toList, Nil, "the strip is not drawn before the images consent")
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = photos(chat.rig.tapOn("Please confirm", ConsentCopy.Confirm))
+      val sent = photos(chat.rig.tapOn("I agree that", ConsentCopy.Agree))
       assertEquals(sent.map(_.attachment.map(_.assetKey)), List(Some("strip")))
       assertEquals(sent.flatMap(_.chunks), List("alt of strip"))
       val view = cards.strips.toList.last
@@ -1037,8 +1012,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
     withChat(Profile.Telegram): chat =>
       chat.grant(ConsentPurpose.Medication)
       assertEquals(chat.rig.line("/sleep history"), List(ConsentCopy.statement(ConsentPurpose.Sleep)))
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val shown = texts(chat.rig.tapOn("Please confirm", ConsentCopy.Confirm))
+      val shown = texts(chat.rig.tapOn("I agree that", ConsentCopy.Agree))
       assert(shown.exists(_.startsWith("Sleep, last 30 nights · 23 Aug to 21 Sep")), shown)
 
   test("Last 30 nights on /sleep and on the 30-day /stats opens the nights; Show as image asks the images consent"):
@@ -1063,8 +1037,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
         List(ConsentCopy.statement(ConsentPurpose.ImagesInChat))
       )
       assertEquals(cards.nights.toList, Nil, "the card is not drawn before the images consent")
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val sent = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       val photos = sent.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
       assertEquals(photos.map(_.attachment.map(_.assetKey)), List(Some("nights")))
       val view = cards.nights.head
@@ -1119,8 +1092,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       chat.rig.line("/stats month")
       chat.rig.tapOn("September 2026", ReportCopy.PreviousMonth)
       assertEquals(texts(chat.rig.tapOn("August 2026", "Show as image")), List(ConsentCopy.statement(ConsentPurpose.ImagesInChat)))
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val sent = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       val photos = sent.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
       assertEquals(photos.map(_.attachment.map(_.assetKey)), List(Some("month-1"), Some("month-2")))
       assertEquals(photos.flatMap(_.chunks), List("alt of month-1", "alt of month-2"))
@@ -1178,8 +1150,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       waterOn(chat, 22 to 40, _ => 1500)
       chat.rig.line("/stats year")
       assertEquals(texts(chat.rig.tapOn("2026 · Europe/Kyiv", "Show as image")), List(ConsentCopy.statement(ConsentPurpose.ImagesInChat)))
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val sent = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       val photos = sent.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
       assertEquals(photos.map(_.attachment.map(_.assetKey)), List(Some("year")))
       assertEquals(photos.flatMap(_.chunks), List("alt of year"))
@@ -1244,8 +1215,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
         texts(chat.rig.tapOn("Compare two periods", "Show as image")),
         List(ConsentCopy.statement(ConsentPurpose.ImagesInChat))
       )
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val sent = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       val photos = sent.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
       assertEquals(photos.map(_.attachment.map(_.assetKey)), List(Some("compare")))
       val view = cards.compares.head
@@ -1308,8 +1278,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
         List(ConsentCopy.statement(ConsentPurpose.ImagesInChat))
       )
       assertEquals(cards.rhythms.toList, Nil, "the card is not drawn before the images consent")
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val sent = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       val photos = sent.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
       assertEquals(photos.map(_.attachment.map(_.assetKey)), List(Some("rhythm")))
       val view = cards.rhythms.head
@@ -1357,8 +1326,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
         texts(chat.rig.tapOn(InsightCopy.title, InsightCopy.CompareAcrossAreas)),
         List(ConsentCopy.statement(ConsentPurpose.CrossDomainPatterns))
       )
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val on = texts(chat.rig.tapOn("Please confirm", ConsentCopy.Confirm))
+      val on = texts(chat.rig.tapOn("I agree that", ConsentCopy.Agree))
       assert(on.exists(_.contains("days you reached your water goal, your average mood was")), on)
       val image = chat.rig.tapOn(InsightCopy.title, "Show as image")
       val photo = image.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
@@ -1434,7 +1402,6 @@ class CaptureFlowsSuite extends munit.FunSuite:
       chat.grant(ConsentPurpose.ImagesInChat)
       val asked = chat.rig.line("/mood 3")
       assert(asked.exists(text => text.contains("1) I agree") && text.contains("2) Not now")), s"got: $asked")
-      chat.rig.line("1")
       val confirmed = chat.rig.line("1")
       assert(confirmed.exists(_.contains("Consent recorded on 21 Sep 2026: mood records.")), s"got: $confirmed")
       assert(confirmed.exists(_.contains("[image: alt of mood]")), s"got: $confirmed")
@@ -1445,12 +1412,11 @@ class CaptureFlowsSuite extends munit.FunSuite:
   private def liveMeals(chat: Chat): List[(MealType, Option[String])] =
     chat.world.tracking.meals.live.map(entry => entry.mealType -> entry.text.map(_.value))
 
-  test("/food before the consent shows stage 1 and records nothing; the receipt is followed by the meal buttons"):
+  test("/food before the consent shows the enrollment and records nothing; the receipt is followed by the meal buttons"):
     withChat(Profile.Telegram): chat =>
       assertEquals(chat.rig.line("/food"), List(ConsentCopy.statement(ConsentPurpose.Nutrition)))
       assertEquals(liveMeals(chat), Nil)
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val confirmed = texts(chat.rig.tapOn("Please confirm", ConsentCopy.Confirm))
+      val confirmed = texts(chat.rig.tapOn("I agree that", ConsentCopy.Agree))
       assert(confirmed.exists(_.contains("meal records")), s"got: $confirmed")
       assert(confirmed.contains(FoodCopy.which), s"got: $confirmed")
       assertEquals(chat.world.consents.events.toList, List("nutrition:granted"))
@@ -1655,8 +1621,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       val asked = chat.rig.tapOn("Last 7 days", StatsCardCopy.WaterWeek)
       assertEquals(texts(asked), List(ConsentCopy.statement(ConsentPurpose.ImagesInChat)))
       assertEquals(cards.waterWeeks.toList, Nil, "the card is not drawn before the images consent")
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val water = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val water = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       val waterPhoto = photos(water)
       assertEquals(waterPhoto.map(_.attachment.map(_.assetKey)), List(Some("water-week")))
       assertEquals(waterPhoto.flatMap(_.chunks), List("alt of water-week"))
@@ -1707,8 +1672,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       val asked = chat.rig.tapOn("Trends · last 30 days", StatsCardCopy.ShowAsImage)
       assertEquals(texts(asked), List(ConsentCopy.statement(ConsentPurpose.ImagesInChat)))
       assertEquals(cards.trends.toList, Nil, "the card is not drawn before the images consent")
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = photos(chat.rig.tapOn("Please confirm", ConsentCopy.Confirm))
+      val sent = photos(chat.rig.tapOn("I agree that", ConsentCopy.Agree))
       assertEquals(sent.map(_.attachment.map(_.assetKey)), List(Some("trends")))
       assertEquals(sent.flatMap(_.chunks), List("alt of trends"))
       val view = cards.trends.toList.last
@@ -1760,8 +1724,7 @@ class CaptureFlowsSuite extends munit.FunSuite:
       assert(chat.rig.lastChoiceMap(MenuCopy.medicationsTodaysDoses).map(_.label).contains(StatsCardCopy.ShowAsImage))
       val asked = chat.rig.tapOn(MenuCopy.medicationsTodaysDoses, StatsCardCopy.ShowAsImage)
       assertEquals(texts(asked), List(ConsentCopy.statement(ConsentPurpose.ImagesInChat)))
-      chat.rig.tapOn("I agree that", ConsentCopy.Agree)
-      val sent = chat.rig.tapOn("Please confirm", ConsentCopy.Confirm)
+      val sent = chat.rig.tapOn("I agree that", ConsentCopy.Agree)
       val photo = sent.collect { case VendorOp.Send(_, message, _, _) if message.attachment.isDefined => message }
       assertEquals(photo.map(_.attachment.map(_.assetKey)), List(Some("day")))
       assertEquals(cards.days.toList.map(_.doses.isDefined), List(true))

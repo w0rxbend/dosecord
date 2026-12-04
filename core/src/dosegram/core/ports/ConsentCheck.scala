@@ -42,8 +42,8 @@ final case class ConsentNotice(policyVersion: Int, statement: String, locale: St
   require(statement.nonEmpty, "a consent statement must not be empty")
   require(locale.nonEmpty, "a consent is recorded with the locale of its text")
 
-/** The two taps of a consent (PRODUCT_SPEC R-IDC-7): "I agree" at stage 1 and "Confirm" at stage 2. The consent counts
-  * from the confirming tap.
+/** The enrollment tap (PRODUCT_SPEC R-IDC-7). Both instants are that tap. An older two-tap card still stores the first
+  * tap and the confirming tap.
   */
 final case class ConsentTaps(agreedAt: Instant, confirmedAt: Instant):
   require(!confirmedAt.isBefore(agreedAt), "the confirming tap does not come before the first one")

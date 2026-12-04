@@ -61,7 +61,7 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       rig.line("/start")
-      (1 to 6).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Confirm, Show names
+      (1 to 5).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Show names
       rig.line("13")
       rig.line("1")
       val help = rig.line("/help")
@@ -91,9 +91,7 @@ class FirstFlowsSuite extends munit.FunSuite:
       assert(notice.exists(_.contains(ukrainianNotice)), s"the Ukrainian notice card: $notice")
       assert(shows(notice, uk(ConsentCopy.onboardingLabel(ConsentPurpose.Medication))), s"domain buttons: $notice")
       val agree = rig.line("1", localeHint = Some("uk"))
-      assert(shows(agree, uk(ConsentCopy.Agree)), s"stage 1 button: $agree")
-      val confirm = rig.line("1", localeHint = Some("uk"))
-      assert(shows(confirm, uk(ConsentCopy.Confirm)), s"stage 2 button: $confirm")
+      assert(shows(agree, uk(ConsentCopy.Agree)), s"enrollment button: $agree")
       val discreet = rig.line("1", localeHint = Some("uk"))
       assert(shows(discreet, uk(IdentityCopy.HideNames)), s"discreet buttons: $discreet")
       // Leftover 4 (finding 16): the zone is suggested by the language and confirmed on the live echo, with no picker.
@@ -113,7 +111,7 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       rig.push(Inbound.ConversationStarted(None), localeHint = Some("uk"))
-      (1 to 6).foreach(_ => rig.line("1", localeHint = Some("uk")))
+      (1 to 5).foreach(_ => rig.line("1", localeHint = Some("uk")))
       val picker = rig.line("2", localeHint = Some("uk")) // Change
       assert(picker.exists(_.contains(Lang.within(Lang.Uk)(IdentityCopy.timezonePrompt))), s"the picker: $picker")
       val echo = rig.line("10", localeHint = Some("uk")) // UTC+01:00 — Europe/London
@@ -127,7 +125,7 @@ class FirstFlowsSuite extends munit.FunSuite:
       val rig = FirstFlowsRig()
       val age = rig.push(Inbound.ConversationStarted(None), localeHint = Some("pt-BR"))
       assert(age.exists(_.contains(IdentityCopy.welcome)), s"the English first card: $age")
-      (1 to 6).foreach(_ => rig.line("1"))
+      (1 to 5).foreach(_ => rig.line("1"))
       rig.line("13")
       rig.line("1")
       val account = rig.uow.accounts.all.head
@@ -138,7 +136,7 @@ class FirstFlowsSuite extends munit.FunSuite:
     ox.supervised:
       val rig = FirstFlowsRig()
       rig.line("/start")
-      (1 to 6).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Confirm, Show names
+      (1 to 5).foreach(_ => rig.line("1")) // 18 or older, EU or EEA, Medication, I agree, Show names
       rig.line("13")
       rig.line("1")
       assert(!CommandRegistry.all.exists(_.name == "mood"), "the registry lists no mood command")
@@ -235,7 +233,6 @@ private object FirstFlowsRig:
     "2", // Ukraine
     "1", // Medication
     "1", // I agree
-    "1", // Confirm
     "2", // Hide names
     "22", // Other — type your timezone
     "Mars/Olympus_Mons", // invalid zone: the picker is re-shown, no row written

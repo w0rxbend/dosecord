@@ -137,7 +137,7 @@ Appendix B and its status notes are the record; this is the short form.
   chart of each `GET /insights/correlations` item in the Mini App.
 - Export (G3.10, G10.4, V6 `export_jobs`, `export_download_tickets`): one ZIP
   of every account-owned table (`ExportCoverage` decides each table), download
-  tickets, the file into the chat after two taps, and the record summary PDF
+  tickets, the file into the chat after one tap on the warning, and the record summary PDF
   (DOC-01) with a food section of counts. Version 2 of the record summary
   (G10.3, 2026-11-29): "Record summary (PDF)" on `/export`, the last row of
   every `/stats` card and S-14; the last 30, 90 or 365 days or a month of the
@@ -263,13 +263,13 @@ Appendix B and its status notes are the record; this is the short form.
   stores them; "Animated mood" needs the mood consent; "Vibration" and
   "Reduce motion" per device; MainButton on Sleep, Water, Reports and the
   day page.
-- Consent: `/start` asks the two-stage consent for the one domain the user
+- Consent: `/start` asks the one-tap enrollment for the one domain the user
   chose before the account exists. Without the `medication` consent no
   medication command, button or API route records or shows anything, and
   withdrawing it pauses every schedule and cancels every open dose in the
   same transaction. `Application.handler` is the one handler composition.
 - Chat: besides the medication flows, `/water`, `/mood`, `/sleep`, `/food`,
-  `/stats` (with `/stats month`) and `/privacy` with the two-stage consent at
+  `/stats` (with `/stats month`) and `/privacy` with the same one-tap enrollment at
   first use, the hidden `/insights` and `/export`, quick-capture text
   ("250 ml", "mood 4", "slept 23:30 7:10", "lunch: soup"), the mood image as the answer to a
   check-in, and the vessel, daily summary and sleep images on request

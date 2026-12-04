@@ -31,9 +31,9 @@ import java.util.random.RandomGenerator
 import scala.language.implicitConversions
 
 /** `/export` on Testcontainers Postgres 18 (BOT_UX section 20.2, ROADMAP G3.10 and G10.4): the tap in the chat is the
-  * confirmation; the worker makes the file and tells the chat; the file goes into the chat only after both taps of its
-  * warning, which record the per-export consent; a button of another account's export is stale; the record summary
-  * holds the figures of the statistics and no forbidden phrase.
+  * confirmation; the worker makes the file and tells the chat; "I understand" records the per-export consent and sends
+  * the file; an older "Send the file" button still sends; a button of another account's export is stale; the record
+  * summary holds the figures of the statistics and no forbidden phrase.
   */
 class ExportChatPgSuite extends PgSuite:
 
@@ -122,7 +122,7 @@ class ExportChatPgSuite extends PgSuite:
     assertEquals(buttons.map(_.label), List("Download in the app", "Send the file to this chat"))
     assertEquals(buttons.head.action, ChoiceAction.OpenApp(AppRoute("reports")))
 
-  test("the file goes into the chat only after both taps of the warning, which record the consent with the export"):
+  test("I understand records the consent and sends the file"):
     val rig = Rig(seeded().account)
     rig.tap("export.start", rig.account, 0L)
     rig.drain()
@@ -131,11 +131,8 @@ class ExportChatPgSuite extends PgSuite:
     assert(text(warning).contains("stores all your records in Telegram's cloud"), text(warning))
     assertEquals(labels(warning), List("I understand"))
     rig.clock.advance(Duration.ofMinutes(1))
-    val second = rig.tap("export.send_agree", id, 0L)
-    assertEquals(labels(second), List("Send the file"))
-    val agreedMinute = rig.clock.now().getEpochSecond / 60
-    rig.clock.advance(Duration.ofSeconds(20))
-    val sent = rig.tap("export.send", id, agreedMinute)
+    val sent = rig.tap("export.send_agree", id, 0L)
+    assert(text(sent).contains(ExportCopy.sending), text(sent))
     val document = sent.followUps.flatMap(_.attachment)
     assertEquals(document.map(_.kind), List(MediaKind.Document))
     assertEquals(document.map(_.assetKey), List(ExportMessages.assetKey(id)))
@@ -144,9 +141,21 @@ class ExportChatPgSuite extends PgSuite:
     assertEquals(rig.jobs.head.status, ExportStatus.Downloaded)
     withConnection: conn =>
       given Connection = conn
-      val consent = sql"""SELECT subject_ref FROM consent_events
-                          WHERE account_id = ${rig.account} AND purpose = 'export_to_chat'""".query[UUID]()
-      assertEquals(consent, List(id))
+      val consent = sql"""SELECT subject_ref::text || '|' || (agreed_at = occurred_at)::text
+                          FROM consent_events
+                          WHERE account_id = ${rig.account} AND purpose = 'export_to_chat'""".query[String]()
+      assertEquals(consent, List(s"$id|true"))
+
+  test("an older Send the file button still sends and records the consent"):
+    val rig = Rig(seeded().account)
+    rig.tap("export.start", rig.account, 0L)
+    rig.drain()
+    val id = rig.jobs.head.id
+    val agreedMinute = rig.clock.now().getEpochSecond / 60
+    rig.clock.advance(Duration.ofSeconds(20))
+    val sent = rig.tap("export.send", id, agreedMinute)
+    assertEquals(sent.followUps.flatMap(_.attachment).map(_.kind), List(MediaKind.Document))
+    assertEquals(rig.jobs.head.status, ExportStatus.Downloaded)
 
   test("after 15 minutes the file is gone and its buttons say so"):
     val rig = Rig(seeded().account)

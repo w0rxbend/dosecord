@@ -175,15 +175,15 @@ private[capture] object Pending:
       case n if n >= FoodTypedBase => Some(FoodTyped(n - FoodTypedBase))
       case n                       => Some(FoodLog(n - FoodLogBase))
 
-/** The two stages of a consent (BUX-CONS-02) and the two ways out of them. The codes are the wire form. */
+/** The enrollment card and the taps an older card can still send. The codes are the wire form. */
 private[capture] enum ConsentStage(val code: Int):
-  /** Show stage 1 (also "Go back" from stage 2). */
+  /** Show the enrollment card (also "Go back" from an older confirmation card). */
   case Ask extends ConsentStage(0)
 
-  /** "I agree": show stage 2. */
+  /** "I agree": record the consent and run the pending input. */
   case Agree extends ConsentStage(1)
 
-  /** "Confirm": record the consent and run the pending input. */
+  /** "Confirm" on a card sent before the one-tap enrollment. It still records. */
   case Confirm extends ConsentStage(2)
 
   /** "Not now". */
@@ -205,7 +205,7 @@ private[capture] final case class ConsentRequest(
 
   def at(next: ConsentStage): ConsentRequest = copy(stage = next)
 
-  /** The request as the stage 2 card carries it: with the time of the first tap. */
+  /** The request as an older confirmation card carries it: with the minute of "I agree". */
   def agreedAt(tap: Instant): ConsentRequest = copy(agreedMinute = ConsentRequest.minuteOf(tap))
 
   /** Both taps for the ledger. The first one comes back to the minute: the token has 22 bits for it, which hold the

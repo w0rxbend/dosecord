@@ -474,7 +474,7 @@ Tier and wave: Must, MVP, except where a row says otherwise.
 |---|---|---|
 | Account creation from `/start` in a private chat; invite gate | Must | MVP |
 | Adult attestation, region step, layered notice | Must | MVP |
-| Per-domain two-step consent, consent receipt, withdrawal | Must | MVP |
+| Per-domain one-tap consent, consent receipt, withdrawal | Must | MVP |
 | Time zone capture and change | Must | MVP |
 | Discreet mode as a forced choice at onboarding | Must | MVP |
 | Mini App session from validated launch data | Must | MVP |
@@ -522,12 +522,12 @@ Tier and wave: Must, MVP, except where a row says otherwise.
   | `import` | Import from one external source (asked per source) | Feature | V2 |
 
   Acceptance of the terms and the adult attestation are not consent purposes. They are recorded in the same ledger as `attestation` events and cannot be withdrawn separately; leaving the service is account deletion. There is no purpose for model-based processing, because no model processes user content in any wave (Q-21, N10).
-- R-IDC-7. Consent is explicit and two-step: the first button's label is the statement itself, the second message repeats the statement and asks for "Confirm". The consent is recorded on the second tap only. No option is preselected and "accept all" is never the only path.
+- R-IDC-7. Consent is explicit and one tap. The message shows the full statement. "I agree" records the consent. "Not now" declines and records nothing. No option is preselected and "accept all" is never offered. Both ledger instants are that one tap. Withdrawn on 2026-12-04 (owner decision): the two-step form, a second message and "Confirm", recorded on the second tap only. A "Confirm" button already in a chat still records. A set-up session already on the confirm card can still finish. The statement stays in the message, because a label of that length is truncated on a phone.
 - R-IDC-8. Each consent is stored in an append-only ledger with: purpose, granted and withdrawn instants, notice version, hash of the notice text, locale, region, channel, and the identifier of the confirming update. The bot then sends a consent receipt message.
 - R-IDC-9. A feature of a domain without an active consent is unavailable: its commands answer with the consent prompt, its nudges are not scheduled and its data is not shown.
 - R-IDC-10. Withdrawing a consent stops that domain's processing at once, cancels its queued nudges, and offers "Delete this domain's data now" and "Keep my data, just stop". Withdrawing `medication` cancels all pending occurrences.
 - R-IDC-11. A material change to the notice or a new purpose triggers a re-prompt. Silence is never treated as consent.
-  Supervisor decision, 2026-11-27 (finding 4 of that day's verification): the Ukrainian wording of the import statement and its confirmation changed on 2026-11-15 without a change of meaning, so the notice version became 2 (the code's rule: a changed statement is a new version) and the change is not material. A grant under version 1 stays in force with no re-prompt; new grants, and grants after a withdrawal, record version 2. A Confirm on a consent card while the purpose is already granted, under any version, records nothing.
+  Supervisor decision, 2026-11-27 (finding 4 of that day's verification): the Ukrainian wording of the import statement and its confirmation changed on 2026-11-15 without a change of meaning, so the notice version became 2 (the code's rule: a changed statement is a new version) and the change is not material. A grant under version 1 stays in force with no re-prompt; new grants, and grants after a withdrawal, record version 2. An "I agree" or a "Confirm" on a consent card while the purpose is already granted, under any version, records nothing.
 - R-IDC-12. Time zone: an IANA zone is mandatory. In the Mini App the device zone is proposed (PC-26, ASSUMPTION) and the user confirms it. In chat the user picks a region and then a city from a keyboard, or types a city name. The zone is never derived from location sharing, a phone number or an IP address.
 - R-IDC-13. On every Mini App launch the device zone is compared with the account zone. If they differ the user is asked "You seem to be in <zone>. Switch?" with "Switch", "Keep <current>" and "Do not ask for 7 days". The zone never changes without a tap. The consequences for schedules are in R-SCH-9.
 - R-IDC-14. Discreet mode is a forced choice with no preselection. On: reminder text shows the time or a neutral label and no medication name; the name appears only after the user taps "Show" inside the chat. Off: names are shown. If the owner insists on a default, the default is discreet (Q-05). Discreet mode applies to text, captions, alt text, file names and images alike.
@@ -560,9 +560,9 @@ Tier and wave: Must, MVP, except where a row says otherwise.
 
 **Acceptance criteria**
 
-- AC-IDC-1. Before the second consent tap, the database holds no row for the user other than the onboarding record of R-IDC-3; after 24 hours of abandonment that record is gone. [P]
-- AC-IDC-2. With one domain enabled, onboarding from `/start` to "Account ready" takes at most 9 taps and no typed text when the time zone is picked from the keyboard. [T]
-- AC-IDC-3. A consent row exists if and only if both taps occurred; a first tap with no second tap within 30 minutes leaves no consent. [T][P]
+- AC-IDC-1. Before the Yes of the time zone, the database holds no account row. The set-up session of R-IDC-3 is the only record, and after 24 hours of abandonment that record is gone. [P]
+- AC-IDC-2. With one domain enabled, onboarding from `/start` to "Account ready" takes at most 8 taps and no typed text when the time zone is picked from the keyboard. The built path is 6 taps when the language suggests the zone and 7 with the picker (BOT_UX section 5.3). [T]
+- AC-IDC-3. A consent row is written from the single "I agree" tap. Onboarding writes it when the account is created, with both instants equal to that tap. "Not now" and leaving the card write no consent. An older "Confirm" button still records. [T][P]
 - AC-IDC-4. Each consent receipt names the purpose, the date, the notice version and the way to withdraw. [G]
 - AC-IDC-5. A command of a domain without consent returns the consent prompt and records nothing. [T]
 - AC-IDC-6. After withdrawal of a domain's consent no nudge of that domain is sent and its data is absent from Today, reports and the Mini App. [T][M]
