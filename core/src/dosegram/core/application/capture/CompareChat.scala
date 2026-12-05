@@ -6,6 +6,7 @@ import dosegram.contracts.Node
 import dosegram.contracts.Reply
 import dosegram.core.application.insights.CompareCards
 import dosegram.core.domain.copy.CompareCopy
+import dosegram.core.domain.copy.Labels
 import dosegram.core.domain.copy.ReminderCopy
 import dosegram.core.domain.copy.StatsCardCopy
 import dosegram.core.domain.insights.CompareSelection
@@ -39,29 +40,40 @@ private[capture] final class CompareChat(parts: CaptureParts, clock: Clock, toke
   def show(turn: Turn, code: Long): Reply =
     CompareSelection.of(code).fold(turn.toast(ReminderCopy.staleControlToast))(compare(turn, _))
 
-  /** The month picker: value 0 lists the first month, a month's index lists the second against it. The months are the
-    * current one and the eleven before it, newest first.
+  /** The month picker. Value 0 lists the first month. A month's index lists the second against it.
+    * [[CompareChat.BackToCard]] leaves the first list for the weeks comparison. The months are the current one and the
+    * eleven before it, newest first.
     */
   def pick(turn: Turn, value: Long): Reply =
-    val months = CompareSelection.pickable(YearMonth.from(clock.now().atZone(turn.zone)))
-    if value == 0 then
-      val choices = months.map(month =>
-        Choice.callback(
-          CompareCopy.monthLabel(month),
-          token(turn, CaptureActions.StatsComparePick, MonthAndInsightsChat.indexOf(month))
-        )
-      )
-      turn.show(turn.message("stats.compare.pick", List(CompareCopy.pickFirst), choices.grouped(3).toList))
+    if value == CompareChat.BackToCard then compare(turn, CompareSelection.Weeks)
     else
-      MonthAndInsightsChat.monthOf(value.toInt).filter(months.contains) match
-        case None        => turn.toast(ReminderCopy.staleControlToast)
-        case Some(first) =>
-          val choices = months
-            .flatMap(second => CompareSelection.twoMonths(first, second).map(second -> _))
-            .map((second, selection) =>
-              Choice.callback(CompareCopy.monthLabel(second), token(turn, CaptureActions.StatsCompare, selection.code))
-            )
-          turn.show(turn.message("stats.compare.pick", List(CompareCopy.pickSecond(first)), choices.grouped(3).toList))
+      val months = CompareSelection.pickable(YearMonth.from(clock.now().atZone(turn.zone)))
+      if value == 0 then
+        val choices = months.map(month =>
+          Choice.callback(
+            CompareCopy.monthLabel(month),
+            token(turn, CaptureActions.StatsComparePick, MonthAndInsightsChat.indexOf(month))
+          )
+        )
+        picker(turn, CompareCopy.pickFirst, choices, CompareChat.BackToCard.toInt)
+      else
+        MonthAndInsightsChat.monthOf(value.toInt).filter(months.contains) match
+          case None        => turn.toast(ReminderCopy.staleControlToast)
+          case Some(first) =>
+            val choices = months
+              .flatMap(second => CompareSelection.twoMonths(first, second).map(second -> _))
+              .map((second, selection) =>
+                Choice.callback(
+                  CompareCopy.monthLabel(second),
+                  token(turn, CaptureActions.StatsCompare, selection.code)
+                )
+              )
+            picker(turn, CompareCopy.pickSecond(first), choices, 0)
+
+  /** `backValue` 0 is the first-month list. [[CompareChat.BackToCard]] is the weeks comparison. */
+  private def picker(turn: Turn, line: String, choices: List[Choice], backValue: Int): Reply =
+    val back = List(Choice.callback(Labels.Back, token(turn, CaptureActions.StatsComparePick, backValue)))
+    turn.show(turn.message("stats.compare.pick", List(line), choices.grouped(3).toList :+ back))
 
   /** IMG-27 as a new message, captioned with its text equivalent. */
   def image(turn: Turn, selection: CompareSelection): Reply =
@@ -83,3 +95,8 @@ private[capture] object CompareChat:
 
   /** `/stats compare`, in either shipped language. */
   val Arguments: Set[String] = Set("compare", "порівняння")
+
+  /** `stats.compare_pick` value that leaves the first month list for the weeks comparison. A month index starts at
+    * January 1970, so this value is never a month. A picker already in the chat has no such button.
+    */
+  val BackToCard: Long = 1L

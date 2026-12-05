@@ -1205,6 +1205,21 @@ class CaptureFlowsSuite extends munit.FunSuite:
         pair
       )
 
+  test("Back on the month picker returns to the first list, then to the weeks comparison"):
+    withChat(Profile.Telegram): chat =>
+      chat.grant(ConsentPurpose.Medication, ConsentPurpose.Hydration)
+      chat.rig.line("/stats compare")
+      val first = chat.rig.tapOn("Compare two periods", "Pick two months")
+      assertEquals(labels(first).head, "Sep 2026")
+      assertEquals(labels(first).last, Labels.Back)
+      assertEquals(labels(first).count(_ == Labels.Back), 1)
+      val second = chat.rig.tapOn(CompareCopy.pickFirst, "Jul 2026")
+      assertEquals(labels(second).last, Labels.Back)
+      assertEquals(texts(chat.rig.tapOn("First month: Jul 2026", Labels.Back)), List(CompareCopy.pickFirst))
+      val weeks = texts(chat.rig.tapOn(CompareCopy.pickFirst, Labels.Back)).head.split("\n\n").toList
+      assert(weeks.exists(_.startsWith("Compare two periods")), weeks)
+      assert(weeks.exists(_.startsWith("Last week")), weeks)
+
   test("Show as image on the comparison asks the images consent, then sends IMG-27 captioned with its text"):
     val cards = RecordingCards()
     withChat(Profile.Telegram, cards): chat =>
