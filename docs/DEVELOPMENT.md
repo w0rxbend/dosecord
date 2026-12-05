@@ -109,6 +109,9 @@ scripts/rss-check.sh 200
 docker compose -f docker/compose.yml down -v
 ```
 
+`docker/compose.yml` is that local console stack. A virtual machine runs
+`docker/compose.production.yml`, documented in `docs/DEPLOY_HOST.md`.
+
 ## Generated files
 
 `.env.example` is generated from the settings and diff-checked in CI:

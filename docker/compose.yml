@@ -1,3 +1,5 @@
+# Local console stack. It publishes a throwaway key and does not talk to Telegram.
+# A host runs docker/compose.production.yml (docs/DEPLOY_HOST.md).
 services:
   postgres:
     image: postgres:18-alpine

@@ -1,0 +1,123 @@
+# Deploy on one host
+
+Status: written 2026-12-05. This is the polling subset of ARCHITECTURE section 17.1.
+It is the file to run on a virtual machine, including an Oracle Cloud instance.
+`docker/compose.yml` stays the local console stack. It publishes a throwaway key and
+does not talk to Telegram. Do not start that file on a host.
+
+The Mini App stays off. Long polling needs no public HTTP port. Webhook delivery,
+the TLS proxy and the Mini App stay in [DEPLOY_MINIAPP.md](DEPLOY_MINIAPP.md).
+WAL archiving is G11.9 and is not part of this file. The recovery point of the
+backup below is one night.
+
+This file does not tag `0.1.0`, open signup to strangers, or copy a database.
+
+## 1. The machine
+
+One virtual machine in an EU region, 2 virtual CPUs, 4 GB of memory, encrypted disk.
+Build the image on that machine so the CPU matches. An image built on this `x86_64`
+checkout does not run on an ARM shape.
+
+Open SSH for yourself. Do not open 5432 or 8080 in the cloud security list.
+The health port is published only on the machine's loopback.
+
+## 2. Once, on the machine
+
+From a checkout of `main`:
+
+```sh
+sudo install -d -o 10001 -g 10001 -m 700 /srv/dosegram/state
+sudo install -d -m 700 /srv/dosegram/secrets
+cp docker/production.env.example docker/production.env
+```
+
+Edit `docker/production.env`. Set `TELEGRAM_BOT_ID` and `TELEGRAM_ALLOWED_USER_IDS`
+to the real numbers. Leave `ONBOARDING_REGIONS` empty when you restore an existing
+database. Set it to `ua` only when this host must create your account. An empty
+value turns every new person away.
+
+## 3. Secret files
+
+Copy each `docker/secrets/*.example` to the same name without `.example`.
+One line, no quotes. Mode 600. The password line in `database_url` is the same
+text as `db_password`.
+
+```sh
+umask 077
+openssl rand -hex 24 > docker/secrets/db_password
+pass="$(tr -d '\n' < docker/secrets/db_password)"
+printf 'jdbc:postgresql://postgres:5432/dosegram?user=dosegram&password=%s\n' "$pass" \
+  > docker/secrets/database_url
+unset pass
+openssl rand -base64 32 | tr '+/' '-_' | tr -d '\n=' | sed 's/^/0:/' \
+  > docker/secrets/callback_keys
+printf '\n' >> docker/secrets/callback_keys
+openssl rand -base64 32 | tr -d '\n' | sed 's/^/kek-2026:/' > docker/secrets/kek
+printf '\n' >> docker/secrets/kek
+```
+
+Put the bot token from BotFather into `docker/secrets/telegram_token`, one line.
+
+Keep the key-encryption key. A later start with a different `kek` file cannot
+read rows this key sealed. Store a second copy offline, not in the database
+volume and not next to the backups. To keep an existing database, use that
+database's key here instead of generating a new one, and use the same bot token
+and the same callback key if buttons already in the chat must still answer.
+
+## 4. Start
+
+```sh
+docker compose -f docker/compose.production.yml --env-file docker/production.env config --quiet
+docker compose -f docker/compose.production.yml --env-file docker/production.env up -d --build --wait
+curl -fsS http://127.0.0.1:8080/readyz
+```
+
+`/readyz` answers 200 with `"database":"up"` and `"outbox_pending":0`.
+The first start applies the migrations. The app listens for health on
+`0.0.0.0` inside the container so the published loopback port can reach it.
+Nothing else is published.
+
+## 5. Bring an existing database
+
+Do this before the first app start. Start Postgres alone, restore, then start
+the app with the same key-encryption key the dump was sealed with.
+
+```sh
+docker compose -f docker/compose.production.yml --env-file docker/production.env up -d postgres
+docker exec -i dosegram-postgres-1 pg_restore --username=dosegram --dbname=dosegram --no-owner --exit-on-error \
+  < /path/to/the.dump
+docker compose -f docker/compose.production.yml --env-file docker/production.env up -d --wait
+```
+
+A new key, or a start on an empty volume, begins a new account and keeps none
+of the old rows. The local volume `dosegram-live-pgdata` is not moved by this
+file.
+
+## 6. Each night
+
+Make the backup key on a different machine. Copy only the public half to the
+host. The private half stays offline. [OPERATIONS.md](OPERATIONS.md) section 4
+is the procedure. The container name of this file is `dosegram-postgres-1`.
+
+```sh
+BACKUP_DIR=/srv/dosegram/backups \
+BACKUP_GPG_RECIPIENT_FILE=/srv/dosegram/dosegram-backup.pub.asc \
+PG_CONTAINER=dosegram-postgres-1 PGUSER=dosegram PGDATABASE=dosegram \
+scripts/backup.sh
+```
+
+Copy `/srv/dosegram/backups` off the machine after each run. A disk on this
+machine is not a second copy. Then run [OPERATIONS.md](OPERATIONS.md) section 5
+on another machine. A backup that has never been restored is not proven.
+
+## 7. Stop and roll back
+
+```sh
+docker compose -f docker/compose.production.yml --env-file docker/production.env stop
+```
+
+`down -v` deletes the database volume. Do not use it to stop the bot.
+A rollback is the previous image tag `dosegram:host` and the same key file.
+Schema changes after the freeze only add, so the previous image starts against
+the new schema. Restoring an older dump is a separate decision and replaces
+rows written after that dump.

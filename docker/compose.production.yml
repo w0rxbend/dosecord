@@ -1,0 +1,112 @@
+# One host, one owner, long polling. Mini App off. No public port.
+# Secrets are files under docker/secrets/ (docs/DEPLOY_HOST.md). This file has no key.
+name: dosegram
+
+x-log: &log
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  postgres:
+    <<: *log
+    image: postgres:18-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_USER: dosegram
+      POSTGRES_DB: dosegram
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    shm_size: 128mb
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dosegram -d dosegram"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+          pids: 256
+
+  app:
+    <<: *log
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: dosegram:host
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=1777
+      - /home/dosegram:uid=10001,gid=10001,mode=0700
+    environment:
+      ENABLED_ADAPTERS: telegram
+      ROLE: all
+      ENVIRONMENT: production
+      LOG_LEVEL: INFO
+      LOG_FORMAT: json
+      TELEGRAM_UPDATES_MODE: poll
+      TELEGRAM_BOT_ID: ${TELEGRAM_BOT_ID:?set TELEGRAM_BOT_ID}
+      TELEGRAM_ALLOWED_USER_IDS: ${TELEGRAM_ALLOWED_USER_IDS:?set TELEGRAM_ALLOWED_USER_IDS}
+      ONBOARDING_REGIONS: ${ONBOARDING_REGIONS:-}
+      MINIAPP_ENABLED: "false"
+      HEALTH_ADDRESS: 0.0.0.0
+      HEALTH_PORT: "8080"
+      DATABASE_URL_FILE: /run/secrets/database_url
+      CALLBACK_KEYS_FILE: /run/secrets/callback_keys
+      TELEGRAM_TOKEN_FILE: /run/secrets/telegram_token
+      KEK_FILE: /run/secrets/kek
+      PURGE_LIST_PATH: /var/lib/dosegram/purge-list.txt
+    secrets: [database_url, callback_keys, telegram_token, kek]
+    volumes:
+      - ${DOSEGRAM_STATE_DIR:?set DOSEGRAM_STATE_DIR}:/var/lib/dosegram
+    networks: [backend, egress]
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+          pids: 512
+
+networks:
+  backend:
+    internal: true
+  egress: {}
+
+volumes:
+  postgres_data: {}
+
+secrets:
+  database_url:
+    file: ./secrets/database_url
+  db_password:
+    file: ./secrets/db_password
+  callback_keys:
+    file: ./secrets/callback_keys
+  telegram_token:
+    file: ./secrets/telegram_token
+  kek:
+    file: ./secrets/kek
