@@ -1,5 +1,6 @@
 # One host, one owner, long polling. Mini App off. No public port.
-# Secrets are files under docker/secrets/ (docs/DEPLOY_HOST.md). This file has no key.
+# Build on the host. An x86_64 image does not start on ARM (docs/DEPLOY_HOST.md).
+# Secrets are files under docker/secrets/. This file has no key.
 name: dosegram
 
 x-log: &log

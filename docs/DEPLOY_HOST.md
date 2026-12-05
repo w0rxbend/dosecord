@@ -14,12 +14,35 @@ This file does not tag `0.1.0`, open signup to strangers, or copy a database.
 
 ## 1. The machine
 
-One virtual machine in an EU region, 2 virtual CPUs, 4 GB of memory, encrypted disk.
-Build the image on that machine so the CPU matches. An image built on this `x86_64`
-checkout does not run on an ARM shape.
+One ARM virtual machine in an EU region. On Oracle Cloud that shape is
+`VM.Standard.A1.Flex`: 2 OCPU and 8 GB of memory, Ubuntu 24.04 for `aarch64`,
+encrypted disk. 8 GB is for the image build. The running process keeps a 256 MB
+heap. A 4 GB shape can build only with the swap file below, and that build is slow.
 
 Open SSH for yourself. Do not open 5432 or 8080 in the cloud security list.
 The health port is published only on the machine's loopback.
+
+Install Docker Engine on that machine. Then build there. `uname -m` must print
+`aarch64`. The Dockerfile has no `amd64` pin. On 2026-12-05 the base images
+`postgres:18-alpine`, `node:22-alpine`, `rust:1.100.0-alpine`,
+`eclipse-temurin:25-jdk-alpine` and `eclipse-temurin:25-jre-alpine` each
+published `linux/arm64/v8`. Docker pulls that variant when the daemon is ARM.
+The Alpine build uses Mill's JVM launcher, because Alpine has no glibc, so the
+same file builds on both CPUs. resvg is compiled from the pinned source tarball
+inside the image. `scripts/fetch-resvg.sh` is the x86_64 test binary and is not
+used here.
+
+Do not `docker save` an image on an `x86_64` machine and `docker load` it on
+this one. The container exits at once with `exec format error`.
+
+A 4 GB machine needs swap before the build:
+
+```sh
+sudo fallocate -l 8G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+```
 
 ## 2. Once, on the machine
 
