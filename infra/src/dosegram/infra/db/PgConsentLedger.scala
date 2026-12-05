@@ -90,8 +90,8 @@ final class PgConsentLedger(conn: Connection, ids: IdSource, audit: AuditLog, re
   /** The ledger kind of the adult attestation, which is not a purpose (PRODUCT_SPEC R-IDC-6). */
   private val AttestationKind = "attestation"
 
-  /** What a grant or an attestation adds to its event: the hash and locale of the statement, and for a grant the first
-    * of the two taps.
+  /** What a grant or an attestation adds to its event: the hash and locale of the statement, and for a grant the
+    * instant of "I agree". On the one-tap card that instant is also the confirming one (PRODUCT_SPEC R-IDC-7).
     */
   private final case class ShownNotice(hash: Array[Byte], locale: String, agreedAt: Option[Instant])
 

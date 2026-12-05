@@ -78,7 +78,7 @@ Requirements are numbered `BUX-<area>-<nn>`. Each one is written so that a test 
 | The bot "should do everything". | 4096 characters per message, 1024 per caption, 64 bytes per button payload, about one message per second per chat `V[02 §5, §6, §7]`. | The chat does the daily loop. Complex schedules, history browsing, dashboards, imports and exports open the Mini App from a button in the relevant card. |
 | A daily dose checklist. | Native checklists need a Telegram Business connection `V[02 §6.5]`. | The slot card and the Today card, built from inline keyboards. |
 | Backend-generated images in chat. | Photos are stored in Telegram's cloud and on each device; they cannot be recalled after 48 hours `V[02 §16]`; a photo doubles send cost. | Images are sent for mood, reports and on request; never on reminders; always with a text equivalent; personal images need a one-time consent to delivery in chat (section 13). |
-| First medication in under a minute. | Explicit consent needs two taps and a notice that must be read (research 06 section 14.3). | The 60 second budget is measured from "Add medication" to "Medication saved". The whole path from `/start` has a separate target of 120 seconds (section 5.8). |
+| First medication in under a minute. | The consent notice must be read, and consent is one tap (research 06 section 14.3). Owner decision, 2026-12-04: the second tap is withdrawn. | The 60 second budget is measured from "Add medication" to "Medication saved". The whole path from `/start` has a separate target of 120 seconds (section 5.8). |
 
 ### 1.3 Hard limits this specification designs inside
 
