@@ -1,0 +1,149 @@
+# Publishes the Dosegram image and restarts it on the Oracle Cloud machine
+# that already runs the weather bot. The Mini App files are inside this image.
+# MINIAPP_ENABLED stays false in the compose file, so the process does not
+# serve them. App secrets stay on the machine. This file does not send them.
+name: Docker Image CI
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dosegram-oci
+  cancel-in-progress: false
+
+env:
+  APP_DIR: docker-deployments/apps/bots/telegram/dosegram
+
+jobs:
+  build-and-deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      SOURCE_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/dosegram:latest
+      IMAGE_SHA: ${{ secrets.DOCKERHUB_USERNAME }}/dosegram:${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      - name: Notify start
+        uses: appleboy/telegram-action@68ac04bda0e0f4755e24649161566b4b6732cc83 # master
+        with:
+          to: ${{ secrets.TELEGRAM_NOTIFY_CHAT }}
+          token: ${{ secrets.TELEGRAM_NOTIFY_TOKEN }}
+          message: |
+            #notifications
+            Dosegram image build started.
+            ${{ github.repository }} ${{ env.SOURCE_SHA }}
+      - name: Login to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image for scanning
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          platforms: linux/amd64
+          context: .
+          file: docker/Dockerfile
+          load: true
+          tags: ${{ env.IMAGE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Scan image (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          platforms: linux/amd64,linux/arm64/v8
+          context: .
+          file: docker/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}
+            ${{ env.IMAGE_SHA }}
+          cache-from: type=gha
+      - name: Notify image
+        uses: appleboy/telegram-action@68ac04bda0e0f4755e24649161566b4b6732cc83 # master
+        with:
+          to: ${{ secrets.TELEGRAM_NOTIFY_CHAT }}
+          token: ${{ secrets.TELEGRAM_NOTIFY_TOKEN }}
+          message: |
+            #notifications
+            Dosegram image published.
+            ${{ env.IMAGE_SHA }}
+            ${{ steps.build.outputs.digest }}
+      - name: Copy compose file to remote machine
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          source: docker/compose.production.yml
+          target: ${{ env.APP_DIR }}
+          strip_components: 1
+          overwrite: true
+      - name: Restart on the remote machine
+        env:
+          DOSEGRAM_IMAGE: ${{ env.IMAGE_SHA }}
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          script_stop: true
+          envs: DOSEGRAM_IMAGE
+          script: |
+            set -eu
+            cd "$HOME/docker-deployments/apps/bots/telegram/dosegram"
+            test -n "$DOSEGRAM_IMAGE"
+            test -f production.env
+            test -f secrets/kek
+            test -f secrets/telegram_token
+            test -f secrets/callback_keys
+            test -f secrets/database_url
+            test -f secrets/db_password
+            docker pull "$DOSEGRAM_IMAGE"
+            docker compose --env-file production.env -f compose.production.yml up -d --no-build
+            ready=0
+            i=0
+            while [ "$i" -lt 24 ]; do
+              if curl -fsS -o /dev/null http://127.0.0.1:8080/readyz; then
+                ready=1
+                break
+              fi
+              i=$((i + 1))
+              sleep 10
+            done
+            test "$ready" = 1
+            docker image prune -f
+      - name: Notify deploy
+        uses: appleboy/telegram-action@68ac04bda0e0f4755e24649161566b4b6732cc83 # master
+        with:
+          to: ${{ secrets.TELEGRAM_NOTIFY_CHAT }}
+          token: ${{ secrets.TELEGRAM_NOTIFY_TOKEN }}
+          message: |
+            #notifications
+            Dosegram deployed.
+            ${{ env.IMAGE_SHA }}

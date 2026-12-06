@@ -111,6 +111,8 @@ docker compose -f docker/compose.yml down -v
 
 `docker/compose.yml` is that local console stack. A virtual machine runs
 `docker/compose.production.yml`, documented in `docs/DEPLOY_HOST.md`.
+GitHub Actions publishes that image and restarts it on the Oracle host
+after the workflow named `CI` succeeds on `main`.
 
 ## Generated files
 

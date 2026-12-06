@@ -1,6 +1,7 @@
 # One host, one owner, long polling. Mini App off. No public port.
-# Build on the host. An x86_64 image does not start on ARM (docs/DEPLOY_HOST.md).
-# Secrets are files under docker/secrets/. This file has no key.
+# A checkout builds dosegram:host. CI sets DOSEGRAM_IMAGE and passes --no-build.
+# An x86_64 image does not start on ARM (docs/DEPLOY_HOST.md).
+# Secrets are files under ./secrets/ next to this file. This file has no key.
 name: dosegram
 
 x-log: &log
@@ -43,7 +44,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: dosegram:host
+    image: ${DOSEGRAM_IMAGE:-dosegram:host}
     restart: unless-stopped
     user: "10001:10001"
     read_only: true

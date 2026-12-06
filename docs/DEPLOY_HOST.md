@@ -1,6 +1,8 @@
 # Deploy on one host
 
-Status: written 2026-12-05. This is the polling subset of ARCHITECTURE section 17.1.
+Status: written 2026-12-05. Section 8, added 2026-12-07, is the GitHub
+Actions restart on the Oracle machine. This is the polling subset of
+ARCHITECTURE section 17.1.
 It is the file to run on a virtual machine, including an Oracle Cloud instance.
 `docker/compose.yml` stays the local console stack. It publishes a throwaway key and
 does not talk to Telegram. Do not start that file on a host.
@@ -14,17 +16,22 @@ This file does not tag `0.1.0`, open signup to strangers, or copy a database.
 
 ## 1. The machine
 
-One ARM virtual machine in an EU region. On Oracle Cloud that shape is
-`VM.Standard.A1.Flex`: 2 OCPU and 8 GB of memory, Ubuntu 24.04 for `aarch64`,
-encrypted disk. 8 GB is for the image build. The running process keeps a 256 MB
-heap. A 4 GB shape can build only with the swap file below, and that build is slow.
+Use the Oracle Cloud machine that already runs the weather bot. Do not create
+a second one. The size this file was written for is one ARM virtual machine
+in an EU region, `VM.Standard.A1.Flex`: 2 OCPU and 8 GB of memory, Ubuntu
+24.04 for `aarch64`, encrypted disk. 8 GB is for an image build on the
+machine. The running process keeps a 256 MB heap. A 4 GB shape can build
+only with the swap file below, and that build is slow.
 
 Open SSH for yourself. Do not open 5432 or 8080 in the cloud security list.
 The health port is published only on the machine's loopback.
 
-Install Docker Engine on that machine. Then build there. `uname -m` must print
-`aarch64`. The Dockerfile has no `amd64` pin. On 2026-12-05 the base images
-`postgres:18-alpine`, `node:22-alpine`, `rust:1.100.0-alpine`,
+Install Docker Engine on that machine. GitHub Actions can publish both
+`linux/amd64` and `linux/arm64/v8` and restart this file there (section 8).
+Building on the machine remains the fallback when that build does not finish.
+`uname -m` must print `aarch64`. The Dockerfile has no `amd64` pin. On
+2026-12-05 the base images `postgres:18-alpine`, `node:22-alpine`,
+`rust:1.100.0-alpine`,
 `eclipse-temurin:25-jdk-alpine` and `eclipse-temurin:25-jre-alpine` each
 published `linux/arm64/v8`. Docker pulls that variant when the daemon is ARM.
 The Alpine build uses Mill's JVM launcher, because Alpine has no glibc, so the
@@ -140,7 +147,76 @@ docker compose -f docker/compose.production.yml --env-file docker/production.env
 ```
 
 `down -v` deletes the database volume. Do not use it to stop the bot.
-A rollback is the previous image tag `dosegram:host` and the same key file.
+A rollback of a host build is the previous image tag `dosegram:host` and the
+same key file. A published image rolls back by the commit tag in section 8.
 Schema changes after the freeze only add, so the previous image starts against
 the new schema. Restoring an older dump is a separate decision and replaces
 rows written after that dump.
+
+## 8. GitHub Actions
+
+Added 2026-12-07. This is the same shape as the weather bot on this Oracle
+Cloud machine: Actions builds the image, copies this compose file, and
+restarts the container over SSH. The directory is
+`docker-deployments/apps/bots/telegram/dosegram` under the SSH user's home,
+beside the weather bot directory.
+
+The workflow is `.github/workflows/docker-ci.yml`. It runs after the workflow
+named `CI` succeeds on `main`, and from the Actions tab. It does not run the
+Mill tests again. It publishes `<Docker Hub user>/dosegram:latest` and
+`:<commit>` for `linux/amd64` and `linux/arm64/v8`. Trivy scans the amd64
+image first. A fixed high or critical finding stops the push, so the machine
+is not restarted. The machine pulls the arm64 variant. The first published build compiles Scala and Rust under QEMU
+and can take hours. The job stops at 6 hours. A manual run from the Actions
+tab builds the current `main` tip and does not wait for `CI`.
+
+The Mini App is built into that image. The compose file keeps
+`MINIAPP_ENABLED` false, so the process does not serve those files. DNS, the
+certificate and BotFather stay in [DEPLOY_MINIAPP.md](DEPLOY_MINIAPP.md).
+The workflow does not set `ONBOARDING_REGIONS`. An empty value still turns a
+new signup away.
+
+Create these once, in that directory, before the first successful restart.
+The workflow never writes them. A missing file stops the restart before
+`compose up`.
+
+```sh
+install -d -m 700 secrets
+```
+
+Copy `docker/production.env.example` to `production.env` in that directory
+and fill the two ids. Copy the five secret files from section 3 into
+`secrets/`. `DOSEGRAM_STATE_DIR` stays `/srv/dosegram/state` from section 2.
+Leave `DOSEGRAM_IMAGE` unset in the env file. The workflow exports the commit
+tag for that one restart.
+
+Copy these Actions secrets from the weather bot repository. Do not add the
+key-encryption key, the bot token, the callback keys or the database password
+as Actions secrets.
+
+- `DOCKERHUB_USERNAME`
+- `DOCKERHUB_PASSWORD`
+- `SSH_HOST`
+- `SSH_USERNAME`
+- `SSH_KEY`
+- `SSH_PORT`
+- `TELEGRAM_NOTIFY_CHAT`
+- `TELEGRAM_NOTIFY_TOKEN`
+
+The restart pulls the commit tag and runs `docker compose --env-file
+production.env -f compose.production.yml up -d --no-build`. Then it asks
+`http://127.0.0.1:8080/readyz` for up to four minutes. It prunes dangling
+images only. It does not delete volumes and it does not run `down -v`.
+
+To roll back while that tag is still on Docker Hub:
+
+```sh
+cd "$HOME/docker-deployments/apps/bots/telegram/dosegram"
+DOSEGRAM_IMAGE=<dockerhub-user>/dosegram:<commit> \
+  docker compose --env-file production.env -f compose.production.yml up -d --no-build
+```
+
+The first Actions run can publish an image before these files exist. That run
+fails at the file check and does not start Postgres. The workflow does not
+restore a database. Section 5 still applies, before the first app start, with
+the same key.
