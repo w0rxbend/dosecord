@@ -192,7 +192,11 @@ jobs:
       - run: npm install --global pnpm@12.18.0
       - run: pnpm --dir miniapp install --frozen-lockfile
       - run: pnpm --dir miniapp run check
+      # The day-detail night edit stores +02:00 and expects that wall clock.
+      # A UTC runner shows 21:00 instead, so this job uses the account zone.
       - run: pnpm --dir miniapp run test
+        env:
+          TZ: Europe/Kyiv
       - run: pnpm --dir miniapp run build
       # G3.1: the committed client types must equal the ones generated from api/openapi.json.
       - run: pnpm --dir miniapp run api:check
