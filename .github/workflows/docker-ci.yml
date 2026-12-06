@@ -113,6 +113,7 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT }}
           script_stop: true
+          command_timeout: 30m
           envs: DOSEGRAM_IMAGE
           script: |
             set -eu
@@ -124,6 +125,11 @@ jobs:
             test -f secrets/callback_keys
             test -f secrets/database_url
             test -f secrets/db_password
+            if [ -f hold ]; then
+              docker compose --env-file production.env -f compose.production.yml up -d --no-build postgres
+              echo "dosegram hold: postgres only"
+              exit 0
+            fi
             docker pull "$DOSEGRAM_IMAGE"
             docker compose --env-file production.env -f compose.production.yml up -d --no-build
             ready=0
@@ -138,6 +144,7 @@ jobs:
             done
             test "$ready" = 1
             docker image prune -f
+            echo "dosegram ready"
       - name: Notify deploy
         uses: appleboy/telegram-action@68ac04bda0e0f4755e24649161566b4b6732cc83 # master
         with:
@@ -145,5 +152,6 @@ jobs:
           token: ${{ secrets.TELEGRAM_NOTIFY_TOKEN }}
           message: |
             #notifications
-            Dosegram deployed.
+            Dosegram host step finished.
             ${{ env.IMAGE_SHA }}
+            A file named hold starts Postgres only. Remove it after a restore, then run this workflow again.
