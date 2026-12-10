@@ -14,7 +14,7 @@ x-log: &log
 services:
   postgres:
     <<: *log
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     environment:
