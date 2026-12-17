@@ -2,7 +2,7 @@
 # A host runs docker/compose.production.yml (docs/DEPLOY_HOST.md).
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: dosegram
       POSTGRES_PASSWORD: dosegram
